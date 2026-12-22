@@ -6,6 +6,6 @@ enum class AppPersonality {
     ;
 
     companion object {
-        fun fromName(name: String?): AppPersonality = entries.firstOrNull { it.name == name } ?: MANGA
+        fun fromName(name: String?): AppPersonality = entries.firstOrNull { it.name == name } ?: CLASSIC
     }
 }

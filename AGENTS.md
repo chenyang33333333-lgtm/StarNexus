@@ -1,3 +1,12 @@
+# Zentra（臻途）维护约定
+
+- 接手先读 [HANDOFF.md](HANDOFF.md) 最新状态、[重构计划](docs/REFACTOR_PLAN.md) 与 [开发日志](DEVLOG.md)。交接、说明、必要的新注释和本项目 Git 提交用中文。上游规范见下文和 [代码风格](docs/code-style.md)。
+- 用户与 Codex 共同维护。先盘点已有模块，再按缺口评估官方接口、CLI、设计借鉴和自研。引入依赖前记录许可与再分发、维护状态、平台、凭证边界和最小验证。沿用 Kotlin + Compose，Web 用 Compose/Wasm。Windows 首发，功能优先，保留现有视觉改动，最后统一液态玻璃。
+- 变更前核对目标、直接依赖与配置。Windows 依赖默认放在 `D:\开发环境`，使用官方来源并校验。新增界面文本同步英文、简体、繁体资源。已有上游名称、包标识、签名、数据路径和许可信息不得随意替换。
+- 以临时目录、模拟清单和受控安装包验证。开发授权不包括实际接管个人软件、安装、回退、上传数据、付费或发布。AI 只提供建议。用户确认与文件复核由管理层执行。不得提交凭证、个人数据库或本机构建缓存。
+- 每批完成后复测受影响入口，共享逻辑扩大验证。更新 DEVLOG、HANDOFF 与计划中的已验收范围、未验收项、失败原因和下一步。不要把编译成功写成端到端验收。提交或推送需用户授权，核对目标分支和远端，禁用强推。多机并行用独立分支。
+- Windows 正式交付时制作并核对图标，常规包之外另交付单文件 EXE，从仅含该文件的目录验证启动、记录 SHA-256、临时解包位置与运行环境。用户要求发布时将单文件 EXE 作为 Release 附件上传并核对大小和摘要。源码提交不带发行二进制。
+
 # Komi Store
 
 Open-source app store for apps released on GitHub, Codeberg and other Forgejo forges. Kotlin Multiplatform and Compose Multiplatform: one codebase for Android (min API 26) and Desktop (Windows, macOS, Linux). Package `zed.rainxch.githubstore`.

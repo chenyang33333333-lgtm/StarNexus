@@ -63,11 +63,12 @@ class DefaultDownloadOrchestratorParkTest {
         notifier: PendingInstallNotifier = RecordingPendingInstallNotifier(),
         installer: Installer = FakeInstaller,
         serializer: SystemInstallSerializer = FakeSystemInstallSerializer,
+        verifier: DigestVerifier = FakeDigestVerifier,
     ) = DefaultDownloadOrchestrator(
         downloader = FakeDownloader(parkedPath),
         multiSourceDownloader = FakeMultiSourceDownloader,
         assetSourceRefetcher = StubAssetSourceRefetcher,
-        digestVerifier = FakeDigestVerifier,
+        digestVerifier = verifier,
         installer = installer,
         installedAppsRepository = repository,
         pendingInstallNotifier = notifier,
@@ -75,6 +76,29 @@ class DefaultDownloadOrchestratorParkTest {
         systemInstallSerializer = serializer,
         tokenStore = FakeTokenStore,
     )
+
+    @Test
+    fun restoredPendingInstallMustMatchThePersistedDigest() = runBlocking {
+        val repository = RecordingInstalledAppsRepository()
+        repository.tracked = trackedRow().copy(
+            pendingInstallFilePath = parkedPath,
+            pendingInstallAssetDigest = "sha256:" + "a".repeat(64),
+        )
+        var expected: String? = null
+        val verifier = object : DigestVerifier by FakeDigestVerifier {
+            override suspend fun verify(filePath: String, expectedDigest: String): String? {
+                expected = expectedDigest
+                return "mismatch"
+            }
+        }
+        val queue = orchestrator(
+            repository, this, installer = SettlingInstaller(InstallOutcome.COMPLETED),
+            serializer = SettledSystemInstallSerializer, verifier = verifier,
+        )
+        assertEquals(null, queue.installPending("net.cozic.joplin"))
+        assertEquals(repository.tracked?.pendingInstallAssetDigest, expected)
+        assertTrue(repository.pendingInstallFilePathWrites.isEmpty())
+    }
 
     @Test
     fun parking_a_finished_download_goes_through_the_combined_write_only() =

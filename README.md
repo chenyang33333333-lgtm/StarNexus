@@ -1,3 +1,11 @@
+# Zentra（臻途）
+
+Windows 优先的七端应用管理工具，正在基于 Komi Store 重构。当前为第十五批开发快照。接手请先读 [交接与复现](HANDOFF.md)、[开发约定](AGENTS.md)、[范围与验收](docs/REFACTOR_PLAN.md) 和 [开发日志](DEVLOG.md)。
+
+以下保留上游介绍、下载链接和贡献说明。链接中的发行包属于 Komi Store，Zentra 尚未发布。
+
+---
+
 <div align="center">
   <br/>
   <img src="media-resources/app_icon.png" width="200" alt="Komi Store app icon" />

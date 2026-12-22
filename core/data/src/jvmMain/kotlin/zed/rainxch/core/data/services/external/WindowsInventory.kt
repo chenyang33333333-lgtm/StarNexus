@@ -1,0 +1,114 @@
+package zed.rainxch.core.data.services.external
+
+import zed.rainxch.core.data.local.DesktopAppDataPaths
+import zed.rainxch.core.data.services.windowsQuery
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+
+data class WindowsInventory(
+    val id: String,
+    val label: String,
+    val version: String,
+    val publisher: String,
+) {
+    companion object {
+        private val selection get() = File(DesktopAppDataPaths.appDataDir(), "windows-selection.txt")
+
+        fun scan(): List<WindowsInventory> =
+            parse(
+                windowsQuery(
+                    """
+                    ${'$'}roots = 'HKCU:\Software','HKLM:\Software','HKLM:\Software\WOW6432Node','HKCU:\Software\WOW6432Node'
+                    foreach (${'$'}root in ${'$'}roots) {
+                        ${'$'}path = ${'$'}root + '\Microsoft\Windows\CurrentVersion\Uninstall'
+                        if (!(Test-Path -LiteralPath ${'$'}path)) { continue }
+                        Get-ChildItem -LiteralPath ${'$'}path | ForEach-Object {
+                            ${'$'}a = Get-ItemProperty -LiteralPath ${'$'}_.PSPath
+                            if (${'$'}a.DisplayName -and ${'$'}a.SystemComponent -ne 1 -and !${'$'}a.ParentKeyName) {
+                                (@(${'$'}_.Name,${'$'}a.DisplayName,${'$'}a.DisplayVersion,${'$'}a.Publisher) | ForEach-Object {
+                                    ([string]${'$'}_) -replace '[\r\n\t]', ' '
+                                }) -join [char]9
+                            }
+                        }
+                    }
+                    """.trimIndent(),
+                ),
+            )
+
+        internal fun parse(rows: List<String>): List<WindowsInventory> =
+            rows.mapNotNull { row ->
+                val fields = row.split('\t')
+                if (fields.size != 4 || fields[0].isBlank() || fields[1].isBlank()) return@mapNotNull null
+                val id = MessageDigest.getInstance("SHA-256").digest(fields[0].lowercase().toByteArray()).toHexString()
+                WindowsInventory(id, fields[1].trim(), fields[2].trim(), fields[3].trim())
+            }.distinctBy { it.id }.sortedBy { it.label.lowercase() }
+
+        fun selected(): Set<String> = bindings().keys
+
+        fun bindings(): Map<String, String> = readBindings(selection)
+
+        internal fun readBindings(target: File): Map<String, String> {
+            if (!target.exists()) return emptyMap()
+            val result = mutableMapOf<String, String>()
+            for (line in target.readLines().filter { it.isNotBlank() }) {
+                val id = line.substringBefore('\t')
+                val source = line.substringAfter('\t', "")
+                if (id.isBlank() || id in result || (source.isNotEmpty() && WindowsSource.parse(source) == null)) {
+                    throw java.io.IOException("Invalid inventory")
+                }
+                result[id] = source
+            }
+            return result
+        }
+
+        internal fun backup(target: File): File = File(target.parentFile, target.name + ".bak")
+
+        fun previousBindings(): Map<String, String>? =
+            backup(selection).takeIf { it.isFile }?.let(::readBindings)
+
+        fun saveBindings(visible: List<WindowsInventory>, checked: Map<String, String>, original: Map<String, String>) {
+            saveTo(selection, visible, checked.keys, checked, original)
+        }
+
+        fun save(visible: List<WindowsInventory>, checked: Set<String>) {
+            saveTo(selection, visible, checked)
+        }
+
+        @Synchronized
+        internal fun saveTo(
+            target: File,
+            visible: List<WindowsInventory>,
+            checked: Set<String>,
+            sources: Map<String, String> = emptyMap(),
+            original: Map<String, String>? = null,
+        ) {
+            val ids = visible.map { it.id }.toSet()
+            require(ids.containsAll(checked))
+            val previous = readBindings(target)
+            if (original != null && previous != original) throw java.io.IOException("Inventory changed")
+            val next = (previous - ids) + checked.associateWith { id ->
+                val raw = sources[id] ?: previous[id].orEmpty()
+                if (raw.isBlank()) "" else requireNotNull(WindowsSource.parse(raw)).key
+            }
+            val keys = next.values.filter { it.isNotEmpty() }.map { it.lowercase() }
+            require(keys.size == keys.distinct().size)
+            if (next == previous) return
+            if (target.exists()) replace(backup(target), previous)
+            replace(target, next)
+        }
+
+        private fun replace(target: File, values: Map<String, String>) {
+            val tmp = File.createTempFile("inventory", ".tmp", target.parentFile)
+            try {
+                tmp.writeText(values.toSortedMap().entries.joinToString("\n") { (id, source) ->
+                    if (source.isEmpty()) id else id + "\t" + source
+                })
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                tmp.delete()
+            }
+        }
+    }
+}

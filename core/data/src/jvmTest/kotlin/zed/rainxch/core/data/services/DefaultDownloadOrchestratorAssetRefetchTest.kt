@@ -109,6 +109,22 @@ class DefaultDownloadOrchestratorAssetRefetchTest {
     )
 
     @Test
+    fun reviewedAssetDoesNotSwitchToNewReleaseOn404() = runBlocking {
+        val refetcher = RecordingRefetcher(spec().copy(asset = newAsset(), releaseTag = NEW_TAG))
+        val queue = orchestrator(
+            TrackingDownloader(), ThrowingOnceMultiSource(), RecordingVerifier(),
+            RecordingInstalledAppsRepository(), RecordingNotifier(), refetcher, this,
+        )
+        queue.enqueue(spec().copy(requireReviewedAsset = true))
+        val entry = withTimeout(AWAIT_MS) {
+            queue.downloads.first { it[PKG]?.stage == DownloadStage.Failed }.getValue(PKG)
+        }
+        assertEquals(0, refetcher.calls.size)
+        assertEquals(OLD_DIGEST, entry.assetDigest)
+        assertEquals(OLD_TAG, entry.releaseTag)
+    }
+
+    @Test
     fun theGoneAssetIsRefetchedFromTheHostAndTheDownloadEndsOnTheReplacement() =
         runBlocking {
             val downloader = TrackingDownloader()

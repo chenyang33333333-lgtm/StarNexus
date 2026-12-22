@@ -1,6 +1,7 @@
 package zed.rainxch.core.presentation.components.surfaces
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -252,8 +254,13 @@ private fun ClassicSurface(
     val colors = personality.colors
     val shape = remember(personality.shape.corner) { RoundedCornerShape(personality.shape.corner) }
     val fill = classicFill(personality, paper, elevation)
+    val glass = elevation == KomiSurfaceElevation.Card && paper == KomiSurfacePaper.Surface
     val border =
-        if (paper == KomiSurfacePaper.Background) BorderStroke(personality.shape.borderPanel, colors.outlineVariant) else null
+        when {
+            glass -> glassEdge(colors)
+            paper == KomiSurfacePaper.Background -> BorderStroke(personality.shape.borderPanel, colors.outlineVariant)
+            else -> null
+        }
     val shadowElevation =
         when (elevation) {
             KomiSurfaceElevation.Flat, KomiSurfaceElevation.Card -> 0.dp
@@ -261,21 +268,49 @@ private fun ClassicSurface(
             KomiSurfaceElevation.Modal -> 6.dp
         }
 
+    val interaction = remember { MutableInteractionSource() }
+    val clickable = onClick != null || onLongClick != null
     val clickModifier =
-        if (onClick != null || onLongClick != null) {
-            Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+        if (clickable) {
+            Modifier.combinedClickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick ?: {},
+                onLongClick = onLongClick,
+            )
+        } else {
+            Modifier
+        }
+    val motion =
+        if (glass && clickable) {
+            val pressed by interaction.collectIsPressedAsState()
+            val scale by animateFloatAsState(
+                if (pressed) 0.982f else 1f,
+                spring(dampingRatio = 0.64f, stiffness = 480f),
+                label = "glassScale",
+            )
+            Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
         } else {
             Modifier
         }
     Surface(
-        modifier = modifier,
+        modifier = modifier.then(motion),
         shape = shape,
-        color = fill,
+        color = if (glass) fill.copy(alpha = 0.62f) else fill,
         contentColor = if (paper == KomiSurfacePaper.Tinted) personality.colorScheme.onSecondaryContainer else colors.onSurface,
         border = border,
         shadowElevation = shadowElevation,
     ) {
-        Box(modifier = Modifier.then(clickModifier).padding(contentPadding)) { content() }
+        val sheen =
+            when {
+                glass && clickable -> Modifier.glassSheen(colors).pressLens(interaction, colors)
+                glass -> Modifier.glassSheen(colors)
+                else -> Modifier
+            }
+        Box(modifier = sheen.then(clickModifier).padding(contentPadding)) { content() }
     }
 }
 

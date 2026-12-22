@@ -32,6 +32,7 @@ import zed.rainxch.core.domain.model.account.github.GithubUser
 import zed.rainxch.core.domain.model.error.RateLimitException
 import zed.rainxch.core.domain.model.repository.DiscoveryPlatform
 import zed.rainxch.core.domain.model.repository.PaginatedDiscoveryRepositories
+import zed.rainxch.core.domain.utils.isWindowsPortableArchive
 import zed.rainxch.domain.model.ExploreResult
 import zed.rainxch.domain.model.ProgrammingLanguage
 import zed.rainxch.domain.model.SortBy
@@ -461,7 +462,7 @@ class SearchRepositoryImpl(
         return when (platform) {
             DiscoveryPlatform.All -> {
                 name.endsWith(".apk") ||
-                    name.endsWith(".msi") || name.endsWith(".exe") ||
+                    name.endsWith(".msi") || name.endsWith(".exe") || isWindowsPortableArchive(name) ||
                     name.endsWith(".dmg") || name.endsWith(".pkg") ||
                     name.endsWith(".appimage") || name.endsWith(".deb") ||
                     name.endsWith(".rpm") || name.endsWith(".pkg.tar.zst") ||
@@ -473,7 +474,7 @@ class SearchRepositoryImpl(
             }
 
             DiscoveryPlatform.Windows -> {
-                name.endsWith(".exe") || name.endsWith(".msi")
+                name.endsWith(".exe") || name.endsWith(".msi") || isWindowsPortableArchive(name)
             }
 
             DiscoveryPlatform.Macos -> {

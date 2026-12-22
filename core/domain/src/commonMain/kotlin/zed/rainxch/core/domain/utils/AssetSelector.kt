@@ -24,6 +24,21 @@ object AssetSelector {
         Regex("""(^|[^a-z0-9])(alpha|beta|rc|preview|pre)[-_.]?\d*([^a-z0-9]|$)""")
     private val mobileRegex = boundary("mobile")
     private val leanbackRegex = boundary("leanback")
+    private val windowsExtensions = listOf(".msi", ".exe")
+
+    fun chooseWindowsInstaller(
+        assets: List<GithubAsset>,
+        deviceArch: SystemArchitecture,
+    ): GithubAsset? =
+        assets
+            .filter { asset ->
+                windowsExtensions.any { asset.name.endsWith(it, ignoreCase = true) } &&
+                    AssetArchitectureMatcher.isCompatible(asset.name, deviceArch)
+            }.minWithOrNull(
+                compareByDescending<GithubAsset> { flavorRank(it.name) }
+                    .thenByDescending { archRank(it.name, deviceArch) }
+                    .then(comparator(deviceArch, windowsExtensions)),
+            )
 
     fun choose(
         assets: List<GithubAsset>,

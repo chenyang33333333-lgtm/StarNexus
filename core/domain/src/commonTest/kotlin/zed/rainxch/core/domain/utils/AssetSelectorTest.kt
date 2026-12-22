@@ -7,6 +7,41 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class AssetSelectorTest {
+    @Test
+    fun publishedSha256RequiresACompleteHexDigest() {
+        val file = asset("app.exe")
+        val digest = "aB09".repeat(16)
+        assertEquals(true, file.copy(digest = "sha256:$digest").hasPublishedSha256())
+        assertEquals(true, file.copy(digest = digest).hasPublishedSha256())
+        listOf(null, "", "sha256:1234", "sha512:$digest", "z".repeat(64)).forEach {
+            assertEquals(false, file.copy(digest = it).hasPublishedSha256())
+        }
+    }
+
+    @Test
+    fun windowsPrefersNativeStableExecutableOverFallbackAndDebugMsi() {
+        val files = listOf(asset("app-x86.msi"), asset("app-debug-x64.msi"), asset("app-x64.exe"))
+        assertEquals("app-x64.exe", AssetSelector.chooseWindowsInstaller(files, SystemArchitecture.X86_64)?.name)
+    }
+
+    @Test
+    fun windowsNeverOffersArchivesOrForeignBinariesAsInstallers() {
+        val files = listOf(asset("app-arm64.exe"), asset("app-win-x64-portable.zip"), asset("app.deb"), asset("app-riscv64.msi"))
+        assertNull(AssetSelector.chooseWindowsInstaller(files, SystemArchitecture.X86_64))
+    }
+
+    @Test
+    fun windowsKeepsMsiPriorityForEquivalentPackages() {
+        val files = listOf(asset("app-arm64.exe"), asset("app-ARM64.MSI"), asset("app-x64.msi"))
+        assertEquals("app-ARM64.MSI", AssetSelector.chooseWindowsInstaller(files, SystemArchitecture.AARCH64)?.name)
+    }
+
+    @Test
+    fun windowsAllowsCompatibleFallback() {
+        val files = listOf(asset("app-x86.exe"))
+        assertEquals("app-x86.exe", AssetSelector.chooseWindowsInstaller(files, SystemArchitecture.X86_64)?.name)
+    }
+
     private val apk = listOf(".apk")
 
     private fun asset(

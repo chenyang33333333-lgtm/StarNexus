@@ -47,6 +47,7 @@ import zed.rainxch.core.domain.model.installation.InstalledApp
 import zed.rainxch.core.domain.model.repository.DiscoveryPlatform
 import zed.rainxch.core.domain.utils.AssetOwnership
 import zed.rainxch.core.domain.utils.AssetVariant
+import zed.rainxch.core.domain.utils.isWindowsPortableArchive
 import zed.rainxch.core.presentation.components.buttons.KomiButton
 import zed.rainxch.core.presentation.components.buttons.KomiButtonSize
 import zed.rainxch.core.presentation.components.buttons.KomiButtonVariant
@@ -513,11 +514,23 @@ private fun ReleaseAssetItem(
                 }
             }
             KomiText(
-                text = formatFileSize(asset.size),
+                text =
+                    if (isWindowsPortableArchive(asset.name)) {
+                        stringResource(Res.string.windows_portable_archive_size, formatFileSize(asset.size))
+                    } else {
+                        formatFileSize(asset.size)
+                    },
                 role = KomiTextRole.Body,
                 color = colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+            KomiText(
+                text = stringResource(
+                    if (asset.hasPublishedSha256()) Res.string.asset_hash_provided else Res.string.asset_hash_unknown,
+                ),
+                role = KomiTextRole.Caption,
+                color = colors.onSurfaceVariant,
             )
         }
         if (isSelected) {

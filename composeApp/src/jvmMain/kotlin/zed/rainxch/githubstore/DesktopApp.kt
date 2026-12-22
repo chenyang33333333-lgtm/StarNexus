@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.key.Key
@@ -22,6 +23,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -30,6 +32,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import zed.rainxch.core.data.network.ProxyManager
 import zed.rainxch.core.data.services.LocalizationManager
+import zed.rainxch.core.data.services.WindowsPackageReview
 import zed.rainxch.core.domain.logging.KomiStoreLogger
 import zed.rainxch.core.domain.repository.ProxyRepository
 import zed.rainxch.core.domain.repository.TweaksRepository
@@ -53,6 +56,11 @@ import zed.rainxch.githubstore.core.presentation.res.menubar_help_menu
 import zed.rainxch.githubstore.core.presentation.res.menubar_help_privacy
 import zed.rainxch.githubstore.core.presentation.res.recently_viewed
 import zed.rainxch.githubstore.core.presentation.res.tweaks_title
+import zed.rainxch.githubstore.core.presentation.res.win_inventory
+import zed.rainxch.githubstore.core.presentation.res.win_lookup
+import zed.rainxch.githubstore.core.presentation.res.zentra_backup_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_setup_list
+import zed.rainxch.githubstore.core.presentation.res.zentra_queue_title
 import zed.rainxch.githubstore.desktop.WindowStateStore
 import zed.rainxch.githubstore.desktop.applyMacosWindowAppearance
 import zed.rainxch.githubstore.desktop.applyWindowsImmersiveDarkMode
@@ -180,8 +188,37 @@ fun main(args: Array<String>) {
                 applyWindowsImmersiveDarkMode(window, dark)
                 applyMacosWindowAppearance(window, dark)
             }
+            val desktopScope = rememberCoroutineScope()
+            val owner = window
+            val setupQueue = remember(owner) { SetupQueueDialog(owner, desktopScope) }
+            DisposableEffect(owner) {
+                WindowsPackageReview.confirm = { owner.reviewInstaller(it) }
+                onDispose { WindowsPackageReview.confirm = { false } }
+            }
             MenuBar {
                 Menu(text = stringResource(Res.string.menubar_file_menu)) {
+                    Item(
+                        text = stringResource(Res.string.zentra_setup_list),
+                        onClick = { desktopScope.launch { owner.editSetupList { deepLinkUri = it } } },
+                    )
+                    if (DesktopOs.isWindows) {
+                        Item(
+                            text = stringResource(Res.string.zentra_backup_title),
+                            onClick = { desktopScope.launch { owner.manageBackups() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.zentra_queue_title),
+                            onClick = { desktopScope.launch { setupQueue.show() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.win_lookup),
+                            onClick = { desktopScope.launch { owner.lookupWinGet() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.win_inventory),
+                            onClick = { desktopScope.launch { owner.chooseWindowsApps() } },
+                        )
+                    }
                     Item(
                         text = stringResource(Res.string.tweaks_title),
                         onClick = { deepLinkUri = "githubstore://tweaks" },

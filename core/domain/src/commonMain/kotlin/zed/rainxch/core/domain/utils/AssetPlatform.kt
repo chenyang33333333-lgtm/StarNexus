@@ -2,6 +2,18 @@ package zed.rainxch.core.domain.utils
 
 import zed.rainxch.core.domain.model.repository.DiscoveryPlatform
 
+private val windowsToken = Regex("""(?:^|[^a-z0-9])(?:windows|win|win32|win64|winx64|winarm64)(?:[^a-z0-9]|$)""")
+private val portableToken = Regex("""(?:^|[^a-z0-9])portable(?:[^a-z0-9]|$)""")
+private val nonPackage = Regex("""(?:^|[^a-z0-9])(?:src|source|sources|symbols|pdb|debug|linux|macos|darwin|android)(?:[^a-z0-9]|$)""")
+
+fun isWindowsPortableArchive(assetName: String): Boolean {
+    val name = assetName.lowercase()
+    return name.endsWith(".zip") &&
+        windowsToken.containsMatchIn(name) &&
+        portableToken.containsMatchIn(name) &&
+        !nonPackage.containsMatchIn(name)
+}
+
 private val alpineApkSignature =
     Regex(
         "(^|[^a-z0-9])(" +
@@ -28,7 +40,7 @@ fun assetPlatformOf(assetName: String): DiscoveryPlatform? {
             DiscoveryPlatform.Ios
         }
 
-        lower.endsWith(".exe") || lower.endsWith(".msi") -> {
+        lower.endsWith(".exe") || lower.endsWith(".msi") || isWindowsPortableArchive(lower) -> {
             DiscoveryPlatform.Windows
         }
 

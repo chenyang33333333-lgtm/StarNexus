@@ -2,6 +2,7 @@ package zed.rainxch.core.data.services
 
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import zed.rainxch.core.data.model.LinuxPackageType
 import zed.rainxch.core.data.model.LinuxTerminal
@@ -9,7 +10,7 @@ import zed.rainxch.core.domain.model.account.github.GithubAsset
 import zed.rainxch.core.domain.model.system.Platform
 import zed.rainxch.core.domain.model.system.SystemArchitecture
 import zed.rainxch.core.domain.system.InstallOutcome
-import zed.rainxch.core.domain.system.Installer
+import zed.rainxch.core.domain.system.DigestAwareInstaller
 import zed.rainxch.core.domain.system.InstallerInfoExtractor
 import zed.rainxch.core.domain.utils.AssetArchitectureMatcher
 import zed.rainxch.core.domain.utils.AssetSelector
@@ -24,7 +25,7 @@ import kotlin.getValue
 class DesktopInstaller(
     private val platform: Platform,
     private val installerInfoExtractor: InstallerInfoExtractor,
-) : Installer {
+) : DigestAwareInstaller {
     private val linuxPackageType: LinuxPackageType by lazy {
         determineLinuxPackageType()
     }
@@ -111,7 +112,7 @@ class DesktopInstaller(
                 }
 
                 Platform.WINDOWS -> {
-                    listOf(".msi", ".exe")
+                    return AssetSelector.chooseWindowsInstaller(assets, systemArchitecture)
                 }
 
                 Platform.MACOS -> {
@@ -437,6 +438,12 @@ class DesktopInstaller(
     override suspend fun install(
         filePath: String,
         extOrMime: String,
+    ): InstallOutcome = installWithDigest(filePath, extOrMime, null)
+
+    override suspend fun installWithDigest(
+        filePath: String,
+        extOrMime: String,
+        expectedDigest: String?,
     ): InstallOutcome =
         withContext(Dispatchers.IO) {
             val file = File(filePath)
@@ -452,7 +459,12 @@ class DesktopInstaller(
             }
 
             when (platform) {
-                Platform.WINDOWS -> installWindows(file, ext)
+                Platform.WINDOWS -> {
+                    require(ext in listOf("msi", "exe") && file.extension.equals(ext, ignoreCase = true))
+                    if (!WindowsPackageReview.check(file, expectedDigest)) throw IOException("Windows package not approved")
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    installWindows(file, ext)
+                }
                 Platform.MACOS -> installMacOS(file, ext)
                 Platform.LINUX -> installLinux(file, ext)
                 else -> throw UnsupportedOperationException("Installation not supported on $platform")
@@ -625,21 +637,12 @@ class DesktopInstaller(
     ) {
         when (ext) {
             "msi" -> {
-                val pb = ProcessBuilder("msiexec", "/i", file.absolutePath)
+                val pb = ProcessBuilder(File(System.getenv("SystemRoot"), "System32/msiexec.exe").absolutePath, "/i", file.absolutePath)
                 pb.start()
             }
 
             "exe" -> {
-                try {
-                    ProcessBuilder("cmd", "/c", "start", "", file.absolutePath).start()
-                } catch (e: IOException) {
-                    Logger.w { "Failed to launch installer via cmd start: ${e.message}, falling back to Desktop.open" }
-                    if (Desktop.isDesktopSupported()) {
-                        Desktop.getDesktop().open(file)
-                    } else {
-                        ProcessBuilder(file.absolutePath).start()
-                    }
-                }
+                Desktop.getDesktop().open(file)
             }
 
             else -> {

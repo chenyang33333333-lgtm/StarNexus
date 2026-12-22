@@ -10,6 +10,8 @@ interface DownloadOrchestrator {
 
     suspend fun enqueue(spec: DownloadSpec): String
 
+    suspend fun restoreReviewed(spec: DownloadSpec): Boolean = false
+
     suspend fun downgradeToDeferred(packageName: String)
 
     suspend fun cancel(packageName: String)

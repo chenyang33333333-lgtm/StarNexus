@@ -65,6 +65,7 @@ import zed.rainxch.core.presentation.components.text.KomiText
 import zed.rainxch.core.presentation.components.text.KomiTextRole
 import zed.rainxch.core.presentation.locals.LocalAnimatedVisibilityScope
 import zed.rainxch.core.presentation.locals.LocalPersonality
+import zed.rainxch.core.presentation.components.surfaces.glassEdge
 import zed.rainxch.core.presentation.locals.LocalSharedTransitionScope
 import zed.rainxch.core.presentation.personality.ClassicPersonality
 import zed.rainxch.core.presentation.spacing.Spacing
@@ -266,7 +267,8 @@ private fun CardSurface(
 ) {
     Surface(
         shape = RoundedCornerShape(CardCorner),
-        color = LocalPersonality.current.colors.surfaceContainerHigh,
+        color = LocalPersonality.current.colors.surfaceContainerHigh.copy(alpha = 0.94f),
+        border = glassEdge(LocalPersonality.current.colors),
         shadowElevation = CardElevation,
         modifier = modifier.fillMaxWidth(),
         content = content,

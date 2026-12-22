@@ -12,4 +12,9 @@ data class GithubAsset(
     val uploader: GithubUser? = null,
     val downloadCount: Long = 0,
     val digest: String? = null,
-)
+) {
+    fun hasPublishedSha256(): Boolean {
+        val value = digest?.removePrefix("sha256:") ?: return false
+        return value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+    }
+}

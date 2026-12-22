@@ -1,6 +1,7 @@
 package zed.rainxch.core.data.services
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -35,6 +36,9 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import zed.rainxch.core.data.network.DesktopDigestVerifier
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
@@ -127,12 +131,120 @@ class DownloadLifecycleTest {
             assertEquals(2, source.calls)
         }
 
-    private fun kotlinx.coroutines.CoroutineScope.orchestrator(source: FileWritingSource) =
+    @Test
+    fun cancelDuringVerificationPreventsHandoff() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val verifier = object : DigestVerifier {
+            override suspend fun computeSha256(filePath: String): String = "sha256:" + "a".repeat(64)
+
+            override suspend fun verify(filePath: String, expectedDigest: String): String? {
+                started.complete(Unit)
+                release.await()
+                return null
+            }
+        }
+        val queue = orchestrator(FileWritingSource(dir), verifier)
+        queue.enqueue(spec())
+        awaitStage(queue, DownloadStage.AwaitingInstall)
+        val result = async { queue.installPending(PACKAGE) }
+        withTimeout(AWAIT_MS) { started.await() }
+        queue.cancel(PACKAGE)
+        release.complete(Unit)
+        assertNull(result.await())
+        assertNull(queue.downloads.value[PACKAGE])
+    }
+
+    @Test
+    fun restoresOnlyMatchingFileWithoutRunningIt() = runBlocking {
+        val source = FileWritingSource(dir)
+        val reviewed = spec().copy(
+            installPolicy = InstallPolicy.DeferUntilUserAction,
+            requireReviewedAsset = true,
+            asset = spec().asset.copy(digest = "sha256:9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a"),
+        )
+        val first = orchestrator(source, DesktopDigestVerifier())
+        assertTrue(first.restoreReviewed(reviewed))
+        assertEquals(DownloadStage.Paused, first.downloads.value[PACKAGE]?.stage)
+        assertEquals(0, source.calls)
+        first.resume(PACKAGE)
+        awaitStage(first, DownloadStage.AwaitingInstall)
+        val second = orchestrator(source, DesktopDigestVerifier())
+        assertTrue(second.restoreReviewed(reviewed))
+        assertFalse(second.restoreReviewed(reviewed))
+        val entry = second.downloads.value.getValue(PACKAGE)
+        assertEquals(DownloadStage.AwaitingInstall, entry.stage)
+        File(requireNotNull(entry.filePath)).writeBytes(byteArrayOf(4, 3, 2, 1))
+        val third = orchestrator(source, DesktopDigestVerifier())
+        assertFalse(third.restoreReviewed(reviewed))
+        assertTrue(third.downloads.value.isEmpty())
+        assertEquals(1, source.calls)
+    }
+
+    @Test
+    fun changedParkedBytesRequireFreshDownload() = runBlocking {
+        val source = FileWritingSource(dir)
+        val queue = orchestrator(source, DesktopDigestVerifier())
+        queue.enqueue(spec())
+        awaitStage(queue, DownloadStage.AwaitingInstall)
+        val entry = queue.downloads.value.getValue(PACKAGE)
+        assertNull(entry.assetDigest)
+        assertTrue(entry.parkedFileDigest != null)
+        File(requireNotNull(entry.filePath)).writeBytes(byteArrayOf(4, 3, 2, 1))
+        assertNull(queue.installPending(PACKAGE))
+        assertEquals(DownloadStage.Failed, queue.downloads.value[PACKAGE]?.stage)
+        queue.retry(PACKAGE)
+        awaitStage(queue, DownloadStage.AwaitingInstall)
+        assertEquals(InstallOutcome.DELEGATED_TO_SYSTEM, queue.installPending(PACKAGE))
+        assertNull(queue.installPending(PACKAGE))
+    }
+
+    @Test
+    fun activeDownloadCannotBeReassignedAcrossSourcesOrVersions() = runBlocking {
+        val source = FileWritingSource(dir).apply { gate = CompletableDeferred() }
+        val queue = orchestrator(source)
+        val original = queue.enqueue(spec())
+        awaitStage(queue, DownloadStage.Downloading)
+        assertFailsWith<IllegalArgumentException> { queue.enqueue(spec().copy(sourceHost = "codeberg.org")) }
+        assertFailsWith<IllegalArgumentException> { queue.enqueue(spec().copy(releaseTag = "v2")) }
+        assertEquals(original, queue.enqueue(spec().copy(sourceHost = "github.com")))
+        assertNull(queue.installPending(PACKAGE))
+        queue.cancel(PACKAGE)
+        assertEquals(DownloadStage.Paused, queue.downloads.value[PACKAGE]?.stage)
+    }
+
+    @Test
+    fun reviewPersistsThroughRetryAndCannotBecomeAutomatic() = runBlocking {
+        val source = FileWritingSource(dir).apply { failNext = true }
+        val queue = orchestrator(source, DesktopDigestVerifier())
+        val reviewed = spec().copy(
+            installPolicy = InstallPolicy.DeferUntilUserAction,
+            requireReviewedAsset = true,
+            asset = spec().asset.copy(digest = "sha256:9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a"),
+        )
+        queue.enqueue(reviewed)
+        awaitStage(queue, DownloadStage.Failed)
+        queue.retry(PACKAGE)
+        awaitStage(queue, DownloadStage.AwaitingInstall)
+        val entry = queue.downloads.value.getValue(PACKAGE)
+        assertTrue(entry.requireReviewedAsset)
+        assertEquals(reviewed.asset.digest, entry.parkedFileDigest)
+        assertFailsWith<IllegalArgumentException> {
+            queue.enqueue(reviewed.copy(requireReviewedAsset = false, installPolicy = InstallPolicy.AlwaysInstall))
+        }
+        queue.cancel(PACKAGE)
+        assertNull(queue.installPending(PACKAGE))
+    }
+
+    private fun kotlinx.coroutines.CoroutineScope.orchestrator(
+        source: FileWritingSource,
+        verifier: DigestVerifier = UnusedVerifier,
+    ) =
         DefaultDownloadOrchestrator(
             downloader = DirDownloader(dir),
             multiSourceDownloader = source,
             assetSourceRefetcher = StubAssetSourceRefetcher,
-            digestVerifier = UnusedVerifier,
+            digestVerifier = verifier,
             installer = HandOffInstaller,
             installedAppsRepository = StubInstalledAppsRepository,
             pendingInstallNotifier = StubNotifier,

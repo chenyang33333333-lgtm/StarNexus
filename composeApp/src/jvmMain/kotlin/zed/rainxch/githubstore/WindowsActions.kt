@@ -1,0 +1,140 @@
+package zed.rainxch.githubstore
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import zed.rainxch.core.data.services.WindowsPackageReview
+import zed.rainxch.core.data.services.external.WindowsInventory
+import zed.rainxch.core.data.services.external.WindowsSource
+import zed.rainxch.githubstore.core.presentation.res.win_lookup
+import zed.rainxch.githubstore.core.presentation.res.win_input
+import zed.rainxch.githubstore.core.presentation.res.win_lookup_failed
+import zed.rainxch.githubstore.core.presentation.res.win_binding
+import zed.rainxch.githubstore.core.presentation.res.win_conflict
+import zed.rainxch.githubstore.core.presentation.res.Res
+import zed.rainxch.githubstore.core.presentation.res.win_review
+import zed.rainxch.githubstore.core.presentation.res.win_unsigned
+import zed.rainxch.githubstore.core.presentation.res.win_blocked
+import zed.rainxch.githubstore.core.presentation.res.win_signed
+import zed.rainxch.githubstore.core.presentation.res.win_matched
+import zed.rainxch.githubstore.core.presentation.res.win_different
+import zed.rainxch.githubstore.core.presentation.res.win_unknown
+import zed.rainxch.githubstore.core.presentation.res.win_inventory
+import zed.rainxch.githubstore.core.presentation.res.win_notice
+import zed.rainxch.githubstore.core.presentation.res.win_failed
+import zed.rainxch.githubstore.core.presentation.res.win_proceed
+import zed.rainxch.githubstore.core.presentation.res.win_cancel
+import zed.rainxch.githubstore.core.presentation.res.win_saved
+import zed.rainxch.githubstore.core.presentation.res.zentra_setup_previous
+import zed.rainxch.githubstore.core.presentation.res.zentra_setup_save
+import java.awt.Dimension
+import java.awt.BorderLayout
+import javax.swing.JTextField
+import java.awt.Window
+import java.io.IOException
+import javax.swing.BoxLayout
+import javax.swing.JCheckBox
+import javax.swing.JOptionPane
+import javax.swing.JPanel
+import javax.swing.JScrollPane
+import javax.swing.JTextArea
+
+internal suspend fun Window.reviewInstaller(review: WindowsPackageReview): Boolean =
+    withContext(Dispatchers.Main) {
+        val title = getString(Res.string.win_review)
+        val signature = when {
+            review.status == "Valid" && !review.publisher.isNullOrBlank() ->
+                getString(Res.string.win_signed) + "\n" + review.publisher
+            review.status == "NotSigned" -> getString(Res.string.win_unsigned)
+            else -> getString(Res.string.win_blocked)
+        }
+        val digest = when (review.matches) {
+            true -> getString(Res.string.win_matched)
+            false -> getString(Res.string.win_different)
+            null -> getString(Res.string.win_unknown)
+        }
+        val message = JTextArea(listOf(review.file.absolutePath, signature, digest, review.sha256).joinToString("\n\n"), 12, 48)
+        message.isEditable = false
+        message.lineWrap = true
+        message.wrapStyleWord = true
+        if (!review.allowed) {
+            JOptionPane.showMessageDialog(this@reviewInstaller, JScrollPane(message), title, JOptionPane.ERROR_MESSAGE)
+            return@withContext false
+        }
+        val options = arrayOf(getString(Res.string.win_cancel), getString(Res.string.win_proceed))
+        JOptionPane.showOptionDialog(
+            this@reviewInstaller, JScrollPane(message), title, JOptionPane.DEFAULT_OPTION,
+            JOptionPane.WARNING_MESSAGE, null, options, options.first(),
+        ) == 1
+    }
+
+internal suspend fun Window.lookupWinGet() {
+    val title = getString(Res.string.win_lookup)
+    val id = JOptionPane.showInputDialog(this, getString(Res.string.win_input)) ?: return
+    val source = WindowsSource.parse("winget:" + id.trim())
+    try {
+        val result = withContext(Dispatchers.IO) { source?.queryWinGet() ?: throw IOException() }
+        val output = JTextArea(result, 22, 70)
+        output.isEditable = false
+        output.caretPosition = 0
+        JOptionPane.showMessageDialog(this, JScrollPane(output), title, JOptionPane.PLAIN_MESSAGE)
+    } catch (_: IOException) {
+        JOptionPane.showMessageDialog(this, getString(Res.string.win_lookup_failed), title, JOptionPane.ERROR_MESSAGE)
+    }
+}
+
+internal suspend fun Window.chooseWindowsApps() {
+    val title = getString(Res.string.win_inventory)
+    if (JOptionPane.showConfirmDialog(this, getString(Res.string.win_notice), title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+    try {
+        val (apps, saved) = withContext(Dispatchers.IO) { WindowsInventory.scan() to WindowsInventory.bindings() }
+        val panel = JPanel()
+        panel.layout = BoxLayout(panel, BoxLayout.Y_AXIS)
+        val boxes = apps.associate { app ->
+            val label = listOf(app.label, app.version, app.publisher).filter { it.isNotBlank() }.joinToString("    ·    ")
+            val box = JCheckBox()
+            box.putClientProperty("html.disable", true)
+            box.text = label
+            box.isSelected = app.id in saved
+            val field = JTextField(saved[app.id].orEmpty(), 26)
+            field.isEnabled = box.isSelected
+            box.addItemListener { field.isEnabled = box.isSelected }
+            val row = JPanel(BorderLayout())
+            row.add(box, BorderLayout.CENTER)
+            row.add(field, BorderLayout.EAST)
+            row.maximumSize = Dimension(Int.MAX_VALUE, row.preferredSize.height)
+            panel.add(row)
+            app.id to (box to field)
+        }
+        val scroll = JScrollPane(panel)
+        scroll.preferredSize = Dimension(820, 440)
+        val content = arrayOf(getString(Res.string.win_binding), scroll)
+        val previous = withContext(Dispatchers.IO) { WindowsInventory.previousBindings() }
+        val options = mutableListOf(getString(Res.string.win_cancel), getString(Res.string.zentra_setup_save))
+        if (previous != null) options.add(getString(Res.string.zentra_setup_previous))
+        while (true) {
+            val action = JOptionPane.showOptionDialog(
+                this, content, title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
+                null, options.toTypedArray(), options.first(),
+            )
+            if (action <= 0) return
+            if (action == 2 && previous != null) {
+                boxes.forEach { (id, pair) ->
+                    pair.first.isSelected = id in previous
+                    pair.second.text = previous[id].orEmpty()
+                }
+                continue
+            }
+            val checked = boxes.filterValues { it.first.isSelected }.mapValues { it.value.second.text.trim() }
+            try {
+                withContext(Dispatchers.IO) { WindowsInventory.saveBindings(apps, checked, saved) }
+                JOptionPane.showMessageDialog(this, getString(Res.string.win_saved))
+                return
+            } catch (_: IllegalArgumentException) {
+                JOptionPane.showMessageDialog(this, getString(Res.string.win_conflict), title, JOptionPane.ERROR_MESSAGE)
+            }
+        }
+    } catch (_: IOException) {
+        JOptionPane.showMessageDialog(this, getString(Res.string.win_failed), title, JOptionPane.ERROR_MESSAGE)
+    }
+}

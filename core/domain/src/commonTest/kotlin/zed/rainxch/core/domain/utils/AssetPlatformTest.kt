@@ -8,6 +8,25 @@ import kotlin.test.assertTrue
 
 class AssetPlatformTest {
     @Test
+    fun portableWindowsArchivesAreDiscoverable() {
+        listOf("Komi-Store-1.9.4-windows-portable.zip", "app_PORTABLE_win64.ZIP", "app-win-arm64-portable.zip").forEach {
+            assertEquals(DiscoveryPlatform.Windows, assetPlatformOf(it))
+        }
+    }
+
+    @Test
+    fun ambiguousOrNonRuntimeArchivesStayUnclassified() {
+        listOf(
+            "app.zip",
+            "app-portable.zip",
+            "app-win-source-portable.zip",
+            "app-darwin-portable.zip",
+            "app-win-portable-symbols.zip",
+            "app-win-portable.zip.sha256",
+        ).forEach { assertEquals(null, assetPlatformOf(it)) }
+    }
+
+    @Test
     fun alpine_nfpm_apks_are_not_android() {
         assertFalse(isAndroidApk("task_3.51.1_linux_arm64.apk"))
         assertFalse(isAndroidApk("task_3.51.1_linux_386.apk"))

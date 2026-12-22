@@ -44,6 +44,7 @@ import zed.rainxch.core.presentation.components.surfaces.KomiSurfaceElevation
 import zed.rainxch.core.presentation.components.text.KomiText
 import zed.rainxch.core.presentation.components.text.KomiTextRole
 import zed.rainxch.core.presentation.locals.LocalPersonality
+import zed.rainxch.core.presentation.components.surfaces.glassBackdrop
 import zed.rainxch.core.presentation.personality.MangaPersonality
 import zed.rainxch.core.presentation.personality.classicPersonality
 import zed.rainxch.core.presentation.personality.manga.decoration.gridPaper
@@ -80,7 +81,8 @@ fun KomiScaffold(
     Box(modifier = modifier.fillMaxSize().scrollsChrome(chrome).foldsTabCard(tabCard)) {
         HandTopBarToTabCard(slot = tabCard, topBar = topBar)
         Scaffold(
-            containerColor = colors.background,
+            modifier = if (isManga) Modifier else Modifier.glassBackdrop(colors),
+            containerColor = if (isManga) colors.background else androidx.compose.ui.graphics.Color.Transparent,
             contentColor = colors.onBackground,
             contentWindowInsets = tabCardContentInsets(tabCard),
             topBar = {

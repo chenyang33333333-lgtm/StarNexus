@@ -33,6 +33,7 @@ import zed.rainxch.core.domain.system.DownloadStage
 import zed.rainxch.core.domain.system.InstallOutcome
 import zed.rainxch.core.domain.system.InstallPolicy
 import zed.rainxch.core.domain.system.Installer
+import zed.rainxch.core.domain.system.installWithDigest
 import zed.rainxch.core.domain.system.MultiSourceDownloader
 import zed.rainxch.core.domain.system.OrchestratedDownload
 import zed.rainxch.core.domain.system.PendingInstallNotifier
@@ -73,9 +74,7 @@ class DefaultDownloadOrchestrator(
             .map { it[packageName] }
             .distinctUntilChanged()
 
-    override suspend fun enqueue(spec: DownloadSpec): String {
-        val id = generateId()
-        val initial =
+    private fun initialEntry(spec: DownloadSpec, id: String): OrchestratedDownload =
             OrchestratedDownload(
                 id = id,
                 packageName = spec.packageName,
@@ -96,16 +95,69 @@ class DefaultDownloadOrchestrator(
                 filePath = null,
                 installPolicy = spec.installPolicy,
                 stage = DownloadStage.Queued,
+                requireReviewedAsset = spec.requireReviewedAsset,
                 progressPercent = null,
             )
+
+    override suspend fun restoreReviewed(spec: DownloadSpec): Boolean {
+        if (!spec.requireReviewedAsset || spec.installPolicy != InstallPolicy.DeferUntilUserAction) return false
+        if (!spec.asset.hasPublishedSha256() || spec.asset.size <= 0) return false
+        val name = AssetFileName.scoped(spec.repoOwner, spec.repoName, spec.asset.name)
+        val path = downloader.getDownloadedFilePath(name)
+        val initial = initialEntry(spec, generateId())
+        val restored =
+            if (path == null) {
+                initial.copy(stage = DownloadStage.Paused)
+            } else {
+                val file = java.io.File(path)
+                if (!file.isFile || file.name != name || file.length() != spec.asset.size) return false
+                if (digestVerifier.verify(path, requireNotNull(spec.asset.digest)) != null) return false
+                initial.copy(
+                    stage = DownloadStage.AwaitingInstall,
+                    filePath = path,
+                    parkedFileDigest = spec.asset.digest,
+                    bytesDownloaded = spec.asset.size,
+                    progressPercent = 100,
+                )
+            }
+        return stateMutex.withLock {
+            if (_downloads.value.values.any {
+                    it.packageName.equals(spec.packageName, true) ||
+                        AssetFileName.scoped(it.repoOwner, it.repoName, it.assetName) == name
+                }
+            ) return@withLock false
+            _downloads.update { it + (spec.packageName to restored) }
+            true
+        }
+    }
+
+    override suspend fun enqueue(spec: DownloadSpec): String {
+        if (spec.requireReviewedAsset) {
+            require(spec.installPolicy == InstallPolicy.DeferUntilUserAction && spec.asset.hasPublishedSha256())
+        }
+        val id = generateId()
+        val initial = initialEntry(spec, id)
         stateMutex.withLock {
             val existing = _downloads.value[spec.packageName]
+            if (existing != null && existing.stage !in listOf(DownloadStage.Completed, DownloadStage.Cancelled)) {
+                val sameSource =
+                    (existing.sourceHost ?: "github.com").equals(spec.sourceHost ?: "github.com", true) &&
+                        existing.repoOwner.equals(spec.repoOwner, true) &&
+                        existing.repoName.equals(spec.repoName, true) &&
+                        (existing.repoId == null || spec.repoId == null || existing.repoId == spec.repoId)
+                require(sameSource) { "Download source conflict" }
+            }
             if (existing != null && existing.stage != DownloadStage.Failed &&
                 existing.stage != DownloadStage.Cancelled &&
                 existing.stage != DownloadStage.Paused &&
                 existing.stage != DownloadStage.Completed &&
                 !existing.lostItsFile()
             ) {
+                require(existing.assetName == spec.asset.name && existing.releaseTag == spec.releaseTag &&
+                    existing.assetId == spec.asset.id && existing.assetDigest == spec.asset.digest &&
+                    existing.downloadUrl == spec.asset.downloadUrl
+                ) { "Download asset conflict" }
+                require(existing.requireReviewedAsset == spec.requireReviewedAsset) { "Download approval conflict" }
                 if (existing.installPolicy != spec.installPolicy &&
                     existing.installPolicy.priority < spec.installPolicy.priority
                 ) {
@@ -254,6 +306,10 @@ class DefaultDownloadOrchestrator(
         } catch (e: CancellationException) {
             throw e
         } catch (e: AssetSourceGoneException) {
+            if (spec.requireReviewedAsset) {
+                markFailed(spec.packageName, "Reviewed release unavailable")
+                return
+            }
             // The same-name replacement covers a rebuilt asset. A renamed one only shows up when
             // the app's tracked release is resolved again, so fall back to that before giving up.
             val refetched = assetSourceRefetcher.refetch(spec) ?: resolveTrackedReplacement(spec)
@@ -460,7 +516,7 @@ class DefaultDownloadOrchestrator(
             installer.ensurePermissionsOrThrow(ext)
             parkedTarget = parkTargetIdentity(spec, filePath)
             systemInstallSerializer.awaitFreeAndMarkPending(spec.packageName)
-            val outcome = installer.install(filePath, ext)
+            val outcome = installer.installWithDigest(filePath, ext, spec.asset.digest)
             delegated = outcome == InstallOutcome.DELEGATED_TO_SYSTEM
             when (outcome) {
                 InstallOutcome.COMPLETED -> {
@@ -543,7 +599,7 @@ class DefaultDownloadOrchestrator(
         notify: Boolean,
     ) {
         val downloadedDigest =
-            try {
+            spec.asset.digest ?: try {
                 digestVerifier.computeSha256(filePath)
             } catch (e: CancellationException) {
                 throw e
@@ -577,7 +633,9 @@ class DefaultDownloadOrchestrator(
                 versionTag = spec.releaseTag,
             )
         }
-        updateEntry(spec.packageName) { it.copy(stage = DownloadStage.AwaitingInstall) }
+        updateEntry(spec.packageName) {
+            it.copy(stage = DownloadStage.AwaitingInstall, parkedFileDigest = downloadedDigest)
+        }
     }
 
     private suspend fun parkedReleasePublishedAt(spec: DownloadSpec): String? =
@@ -753,6 +811,7 @@ class DefaultDownloadOrchestrator(
                     ),
                 displayAppName = entry.displayAppName,
                 installPolicy = entry.installPolicy,
+                requireReviewedAsset = entry.requireReviewedAsset,
                 releaseTag = entry.releaseTag,
                 releaseId = entry.releaseId,
             )
@@ -805,9 +864,10 @@ class DefaultDownloadOrchestrator(
                         }
                     val filePath = app?.pendingInstallFilePath ?: return null
                     val ext = filePath.substringAfterLast('.', "").lowercase()
-                    return runStandaloneInstall(packageName, filePath, ext)
+                    return runStandaloneInstall(packageName, filePath, ext, savedDigest = app.pendingInstallAssetDigest)
                 }
 
+        if (entry.stage != DownloadStage.AwaitingInstall) return null
         val filePath = entry.filePath ?: return null
         val ext = entry.assetName.substringAfterLast('.', "").lowercase()
         return runStandaloneInstall(packageName, filePath, ext, entry)
@@ -818,14 +878,30 @@ class DefaultDownloadOrchestrator(
         filePath: String,
         ext: String,
         entry: OrchestratedDownload? = null,
+        savedDigest: String? = null,
     ): InstallOutcome? {
-        val entryId = _downloads.value[packageName]?.id
-        updateEntry(packageName) { it.copy(stage = DownloadStage.Installing) }
+        val entryId = entry?.id
+        stateMutex.withLock {
+            val current = _downloads.value[packageName]
+            if (current?.id != entryId || (current != null && current.stage != DownloadStage.AwaitingInstall)) return null
+            if (current != null) {
+                _downloads.update { it + (packageName to current.copy(stage = DownloadStage.Installing)) }
+            }
+        }
         var delegated = false
         return try {
+            val expected = entry?.assetDigest ?: entry?.parkedFileDigest ?: savedDigest
+            if (expected != null && digestVerifier.verify(filePath, expected) != null) {
+                if (entryId != null) markFailed(packageName, "Checksum mismatch", onlyId = entryId)
+                return null
+            }
             installer.ensurePermissionsOrThrow(ext)
             systemInstallSerializer.awaitFreeAndMarkPending(packageName, timeoutMs = 0L)
-            val outcome = installer.install(filePath, ext)
+            if (entryId != null && _downloads.value[packageName]?.id != entryId) {
+                systemInstallSerializer.markCompleted(packageName)
+                return null
+            }
+            val outcome = installer.installWithDigest(filePath, ext, entry?.assetDigest)
             delegated = outcome == InstallOutcome.DELEGATED_TO_SYSTEM
             adoptUntrackedDownload(entry, filePath, outcome)
             when (outcome) {

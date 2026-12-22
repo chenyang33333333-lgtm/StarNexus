@@ -25,4 +25,6 @@ data class OrchestratedDownload(
     val totalBytes: Long? = null,
     val errorMessage: String? = null,
     val installOutcome: InstallOutcome? = null,
+    val parkedFileDigest: String? = null,
+    val requireReviewedAsset: Boolean = false,
 )
