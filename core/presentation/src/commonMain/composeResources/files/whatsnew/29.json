@@ -1,0 +1,15 @@
+{
+  "versionCode": 29,
+  "versionName": "2.0.0",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "When a managed MSI update fails, Windows offers to reinstall the backed-up previous version.",
+        "Recovery verifies the backup before running, warns that the old installer may refuse a downgrade, and checks the installed version afterwards."
+      ]
+    }
+  ]
+}

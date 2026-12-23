@@ -1034,6 +1034,12 @@
     <string name="zentra_install_signature">Blocked. File or signing certificate verification failed.</string>
     <string name="zentra_install_product">Blocked. MSI product identity or version could not be confirmed. EXE updates are download only.</string>
     <string name="zentra_install_publisher">Blocked. The signing certificate differs from the publisher recorded for this source. Only a changed certificate that someone verified elsewhere can be accepted, and that needs its own decision.</string>
+    <string name="zentra_recover_title">Restore previous version</string>
+    <string name="zentra_recover_offer">The update failed. The backup holds an intact installer of the previous version, so it can be reinstalled. The old installer may refuse a downgrade, and a failure is reported.</string>
+    <string name="zentra_recover_done">The previous version is installed again.</string>
+    <string name="zentra_recover_failed">Recovery failed. The previous installer returned a non-zero exit code.</string>
+    <string name="zentra_recover_unverified">Recovery ran, but the installed software list does not show the previous version. Check it manually.</string>
+    <string name="zentra_recover_unavailable">The backup is incomplete or has no previous installer, so recovery cannot run.</string>
     <string name="zentra_install_confirm">Open Windows Installer after rechecking this update? The backup contains only the files you selected.</string>
     <string name="zentra_install_launch">Start Windows Installer</string>
     <string name="zentra_result_installed">Installed version verified.</string>

@@ -15,6 +15,7 @@ import zed.rainxch.core.data.services.external.SetupList
 import zed.rainxch.core.data.services.external.UpdateBackup
 import zed.rainxch.core.data.services.external.UpdateBatch
 import zed.rainxch.core.data.services.external.UpdatePreparation
+import zed.rainxch.core.data.services.external.UpdateRecovery
 import zed.rainxch.core.data.services.external.WinGetInstall
 import zed.rainxch.core.data.services.external.WinGetReview
 import zed.rainxch.core.data.services.external.WinGetUpgrade
@@ -69,6 +70,12 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_prepare_backup
 import zed.rainxch.githubstore.core.presentation.res.zentra_prepare_one
 import zed.rainxch.githubstore.core.presentation.res.zentra_prepare_retry
 import zed.rainxch.githubstore.core.presentation.res.zentra_prepare_review
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_done
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_failed
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_offer
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_unavailable
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_unverified
 import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_notice
 import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_recover
 import zed.rainxch.githubstore.core.presentation.res.zentra_result_busy
@@ -496,6 +503,7 @@ private suspend fun Window.reviewManagedUpdate(
     busy.title = title
     busy.isVisible = true
     var state = UpdateBatch.State.VERIFY
+    var outcomeSeen: ManagedInstall.Outcome? = null
     val message =
         try {
             val installer = GlobalContext.get().get<Installer>() as DesktopInstaller
@@ -545,6 +553,7 @@ private suspend fun Window.reviewManagedUpdate(
                     }
                 }
             state = UpdateBatch.installation(outcome)
+            outcomeSeen = outcome
             when (outcome) {
                 ManagedInstall.Outcome.CANCELLED -> return state
                 ManagedInstall.Outcome.SIGNATURE -> Res.string.zentra_install_signature
@@ -588,7 +597,50 @@ private suspend fun Window.reviewManagedUpdate(
     } else {
         JOptionPane.showMessageDialog(this, content, title, JOptionPane.PLAIN_MESSAGE)
     }
+    if (outcomeSeen == ManagedInstall.Outcome.FAILED) offerMsiRecovery(plan, saved, busy, row.local)
     return state
+}
+
+private suspend fun Window.offerMsiRecovery(
+    plan: UpdatePreparation,
+    saved: File,
+    busy: JDialog,
+    local: WindowsInventory?,
+) {
+    val title = getString(Res.string.zentra_recover_title)
+    try {
+        busy.title = title
+        busy.isVisible = true
+        val report = UpdateBackup.verify(saved, plan.snapshot)
+        busy.isVisible = false
+        val ready = UpdateRecovery.availability(ManagedInstall.Outcome.FAILED, plan.snapshot, report.intact)
+        if (ready != UpdateRecovery.Availability.READY || local == null) return
+        val prompt =
+            arrayOf(
+                getString(Res.string.zentra_recover_offer),
+                plan.snapshot.version,
+                JTextField(saved.absolutePath, 52).apply { isEditable = false },
+            )
+        val answer =
+            JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE)
+        if (answer != JOptionPane.OK_OPTION) return
+        busy.isVisible = true
+        val result = UpdateRecovery.attempt(plan.snapshot, local, saved)
+        busy.isVisible = false
+        val message =
+            when (result) {
+                UpdateRecovery.Result.RECOVERED -> Res.string.zentra_recover_done
+                UpdateRecovery.Result.FAILED -> Res.string.zentra_recover_failed
+                UpdateRecovery.Result.UNVERIFIED -> Res.string.zentra_recover_unverified
+                UpdateRecovery.Result.UNAVAILABLE -> Res.string.zentra_recover_unavailable
+            }
+        JOptionPane.showMessageDialog(this, getString(message), title, JOptionPane.INFORMATION_MESSAGE)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        busy.isVisible = false
+        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_recover_unavailable), title, JOptionPane.ERROR_MESSAGE)
+    }
 }
 
 private suspend fun Window.recoverUpdateSettings(

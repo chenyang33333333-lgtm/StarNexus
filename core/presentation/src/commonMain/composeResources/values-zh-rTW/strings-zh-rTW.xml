@@ -757,6 +757,12 @@
     <string name="zentra_install_signature">檔案或簽章憑證未通過驗證，已阻止安裝。</string>
     <string name="zentra_install_product">無法確認 MSI 產品身分或版本，已阻止安裝。EXE 僅支援下載。</string>
     <string name="zentra_install_publisher">簽章憑證與來源已記錄的發佈者不一致，已停止。憑證變更需另行核實並單獨決定是否接受。</string>
+    <string name="zentra_recover_title">還原上一版</string>
+    <string name="zentra_recover_offer">更新失敗。備份中的舊版安裝套件完整，可以重新安裝舊版。舊版安裝程式可能拒絕降級，失敗時會告知。</string>
+    <string name="zentra_recover_done">已還原上一版。</string>
+    <string name="zentra_recover_failed">還原失敗，舊版安裝程式回傳了非零結束碼。</string>
+    <string name="zentra_recover_unverified">還原已執行，但本機軟體清單未回到舊版，請手動核對。</string>
+    <string name="zentra_recover_unavailable">備份不完整或沒有舊版安裝套件，無法自動還原。</string>
     <string name="zentra_install_confirm">是否在複核後啟動 Windows 安裝程式？備份僅包含之前選擇的檔案。</string>
     <string name="zentra_install_launch">啟動 Windows 安裝程式</string>
     <string name="zentra_result_installed">已確認本機安裝版本與目標版本一致。</string>
