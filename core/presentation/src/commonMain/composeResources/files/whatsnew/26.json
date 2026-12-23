@@ -1,0 +1,16 @@
+{
+  "versionCode": 26,
+  "versionName": "1.9.7",
+  "releaseDate": "2026-12-23",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Windows Sandbox trial entry with a read-only preflight script.",
+        "Large Windows downloads use up to four range segments and fall back to a single stream.",
+        "Windows records each source's signing certificate and blocks an update whose publisher changed."
+      ]
+    }
+  ]
+}

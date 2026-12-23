@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.imageResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
@@ -37,6 +39,8 @@ import zed.rainxch.core.domain.logging.KomiStoreLogger
 import zed.rainxch.core.domain.repository.ProxyRepository
 import zed.rainxch.core.domain.repository.TweaksRepository
 import zed.rainxch.core.domain.system.DesktopOs
+import zed.rainxch.core.domain.system.DownloadOrchestrator
+import zed.rainxch.core.domain.system.TrayExitPolicy
 import zed.rainxch.githubstore.app.desktop.KeyboardNavigation
 import zed.rainxch.githubstore.app.desktop.KeyboardNavigationEvent
 import zed.rainxch.githubstore.app.di.initKoin
@@ -56,6 +60,7 @@ import zed.rainxch.githubstore.core.presentation.res.menubar_help_menu
 import zed.rainxch.githubstore.core.presentation.res.menubar_help_privacy
 import zed.rainxch.githubstore.core.presentation.res.recently_viewed
 import zed.rainxch.githubstore.core.presentation.res.sandbox_title
+import zed.rainxch.githubstore.core.presentation.res.tray_open
 import zed.rainxch.githubstore.core.presentation.res.tweaks_title
 import zed.rainxch.githubstore.core.presentation.res.win_inventory
 import zed.rainxch.githubstore.core.presentation.res.win_lookup
@@ -68,6 +73,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_setup_list
 import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
+import zed.rainxch.githubstore.desktop.TraySupport
 import zed.rainxch.githubstore.desktop.WindowStateStore
 import zed.rainxch.githubstore.desktop.applyMacosWindowAppearance
 import zed.rainxch.githubstore.desktop.applyWindowsImmersiveDarkMode
@@ -123,6 +129,67 @@ fun main(args: Array<String>) {
     application {
         var deepLinkUri by mutableStateOf(deepLinkArg)
         val windowState = remember { WindowStateStore.load() }
+        val desktopScope = rememberCoroutineScope()
+        var windowVisible by remember { mutableStateOf(true) }
+        var mainWindow by remember { mutableStateOf<java.awt.Window?>(null) }
+        var activeTasks by remember { mutableStateOf(TrayExitPolicy.Tasks(0, 0)) }
+        val orchestrator = remember { GlobalContext.get().get<DownloadOrchestrator>() }
+        val trayAvailable = remember { TraySupport.isAvailable() }
+
+        LaunchedEffect(Unit) {
+            orchestrator.downloads.collect { entries ->
+                activeTasks = TrayExitPolicy.count(entries.values.map { it.stage })
+            }
+        }
+
+        val cancelTasksAndExit: () -> Unit = {
+            desktopScope.launch {
+                TrayExitPolicy.activeKeys(orchestrator.downloads.value).forEach { orchestrator.cancel(it) }
+                WindowStateStore.save(windowState)
+                exitApplication()
+            }
+        }
+        val requestClose: () -> Unit = {
+            when (TrayExitPolicy.onClose(activeTasks)) {
+                TrayExitPolicy.CloseAction.EXIT -> {
+                    WindowStateStore.save(windowState)
+                    exitApplication()
+                }
+
+                TrayExitPolicy.CloseAction.ASK -> {
+                    desktopScope.launch {
+                        when (confirmTrayExit(if (windowVisible) mainWindow else null, activeTasks, trayAvailable)) {
+                            TrayExitPolicy.Choice.HIDE_TO_TRAY -> windowVisible = false
+                            TrayExitPolicy.Choice.CANCEL_AND_EXIT -> cancelTasksAndExit()
+                            TrayExitPolicy.Choice.STAY -> Unit
+                        }
+                    }
+                }
+            }
+        }
+
+        if (trayAvailable) {
+            val trayImage = imageResource(Res.drawable.app_icon).toAwtImage()
+            val trayAppName = stringResource(Res.string.app_name)
+            val trayOpen = stringResource(Res.string.tray_open)
+            val trayQuit = stringResource(Res.string.menubar_file_quit)
+            val tray =
+                remember(trayImage, trayAppName, trayOpen, trayQuit) {
+                    TraySupport(
+                        image = trayImage,
+                        appName = trayAppName,
+                        openLabel = trayOpen,
+                        quitLabel = trayQuit,
+                        onOpen = { windowVisible = true },
+                        onQuit = requestClose,
+                    )
+                }
+            DisposableEffect(tray) {
+                tray.install()
+                onDispose { tray.dispose() }
+            }
+            LaunchedEffect(tray, activeTasks) { tray.updateTasks(activeTasks.total) }
+        }
 
         DisposableEffect(windowState) {
             val hook = Thread { WindowStateStore.save(windowState) }
@@ -169,10 +236,8 @@ fun main(args: Array<String>) {
         }
 
         Window(
-            onCloseRequest = {
-                WindowStateStore.save(windowState)
-                exitApplication()
-            },
+            onCloseRequest = requestClose,
+            visible = windowVisible,
             state = windowState,
             title = stringResource(Res.string.app_name),
             icon = painterResource(Res.drawable.app_icon),
@@ -195,12 +260,15 @@ fun main(args: Array<String>) {
                 applyWindowsImmersiveDarkMode(window, dark)
                 applyMacosWindowAppearance(window, dark)
             }
-            val desktopScope = rememberCoroutineScope()
             val owner = window
             val setupQueue = remember(owner) { SetupQueueDialog(owner, desktopScope) }
             DisposableEffect(owner) {
+                mainWindow = owner
                 WindowsPackageReview.confirm = { owner.reviewInstaller(it) }
-                onDispose { WindowsPackageReview.confirm = { false } }
+                onDispose {
+                    mainWindow = null
+                    WindowsPackageReview.confirm = { false }
+                }
             }
             MenuBar {
                 Menu(text = stringResource(Res.string.menubar_file_menu)) {
@@ -261,10 +329,7 @@ fun main(args: Array<String>) {
                     Separator()
                     Item(
                         text = stringResource(Res.string.menubar_file_quit),
-                        onClick = {
-                            WindowStateStore.save(windowState)
-                            exitApplication()
-                        },
+                        onClick = requestClose,
                     )
                 }
                 Menu(text = stringResource(Res.string.menubar_go_menu)) {

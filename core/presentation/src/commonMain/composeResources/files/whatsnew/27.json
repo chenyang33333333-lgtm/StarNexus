@@ -1,0 +1,15 @@
+{
+  "versionCode": 27,
+  "versionName": "1.9.8",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Windows shows a tray icon with open and quit actions, and the number of running tasks in its tooltip.",
+        "Closing the window while downloads or installs are running offers the tray, cancelling the tasks, or staying open."
+      ]
+    }
+  ]
+}

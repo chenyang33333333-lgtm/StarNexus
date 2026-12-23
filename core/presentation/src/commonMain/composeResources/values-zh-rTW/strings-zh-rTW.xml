@@ -578,6 +578,12 @@
     <string name="win_publisher_new">首次記錄此簽章憑證。</string>
     <string name="win_publisher_changed">簽章憑證與已記錄的發佈者不一致，已阻止安裝。</string>
     <string name="win_publisher_unknown">沒有可比的發佈者記錄，無法判斷憑證歸屬。</string>
+    <string name="tray_open">開啟主視窗</string>
+    <string name="close_tasks_title">仍有任務在進行</string>
+    <string name="close_tasks_message">還有 %1$d 個下載或安裝任務在進行。移到系統匣會繼續執行，取消任務並結束將中止它們。</string>
+    <string name="close_tasks_background">移到系統匣繼續</string>
+    <string name="close_tasks_exit">取消任務並結束</string>
+    <string name="close_tasks_stay">返回</string>
     <string name="win_inventory">選擇已安裝的 Windows 軟體…</string>
     <string name="win_notice">讀取本機解除安裝清單？勾選項識別碼和手動指定的來源僅儲存在本機，不自動更新。</string>
     <string name="win_lookup">查詢 WinGet 軟體包…</string>

@@ -855,6 +855,12 @@
     <string name="win_publisher_new">First time this signing certificate is recorded.</string>
     <string name="win_publisher_changed">The signing certificate differs from the recorded publisher. Installation blocked.</string>
     <string name="win_publisher_unknown">No recorded publisher to compare with. The certificate cannot be judged.</string>
+    <string name="tray_open">Open Zentra</string>
+    <string name="close_tasks_title">Tasks still running</string>
+    <string name="close_tasks_message">%1$d download or install tasks are still running. Moving to the tray keeps them running; cancelling them and quitting stops them.</string>
+    <string name="close_tasks_background">Run in tray</string>
+    <string name="close_tasks_exit">Cancel tasks and quit</string>
+    <string name="close_tasks_stay">Stay</string>
     <string name="win_inventory">Select installed Windows apps…</string>
     <string name="win_notice">Read local uninstall entries? Checked IDs and manual sources stay local. No automatic updates.</string>
     <string name="win_lookup">Look up WinGet package…</string>
