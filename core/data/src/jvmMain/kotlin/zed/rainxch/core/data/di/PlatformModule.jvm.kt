@@ -39,6 +39,7 @@ import zed.rainxch.core.domain.repository.ExternalInstallerRepository
 import zed.rainxch.core.domain.system.ApkInspector
 import zed.rainxch.core.domain.system.DownloadProgressNotifier
 import zed.rainxch.core.domain.system.ExternalAppScanner
+import zed.rainxch.core.domain.system.InstallSourceBinder
 import zed.rainxch.core.domain.system.Installer
 import zed.rainxch.core.domain.system.InstallerStatusProvider
 import zed.rainxch.core.domain.system.PackageMonitor
@@ -57,6 +58,11 @@ actual val corePlatformModule =
         }
 
         single<ExternalInstallerRepository> { DesktopExternalInstallerRepository() }
+
+        single<InstallSourceBinder> {
+            zed.rainxch.core.data.services.external
+                .WindowsInstallSourceBinder()
+        }
 
         single<Installer> {
             DesktopInstaller(

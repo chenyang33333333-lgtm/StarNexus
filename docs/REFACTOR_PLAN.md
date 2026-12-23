@@ -1,5 +1,9 @@
 # Zentra（臻途）重构计划
 
+## 2026-12-24 功能第六十五批 | 2.0.3（32） | 普通下载安装的来源绑定
+
+详情页安装成功后自动把安装结果绑定回仓库来源：按托管平台生成来源键，本机清单规范化名称唯一匹配才写入，重名、无匹配、冲突均跳过。接口在 core:domain 的 InstallSourceBinder，JVM 实现 WindowsInstallSourceBinder，WindowsInventory 新增 bind/bindTo，Android 空实现。桌面 JVM 编译通过，domain 360、data 336 项通过，spotlessApply 通过。Android 编译因本机无 SDK 未验证，自建 Forgejo 不支持来源键，真实安装绑定未实测。
+
 ## 2026-12-24 功能第六十四批 | 2.0.2（31） | 详情页并入异常发布证据
 
 来源证据区块新增发布者不一致、未来发布时间、重复版本标签三类异常提示，判定在 SourceEvidence.Notice，DetailsViewModel 监听全部发布标签与选中发布时间。三语各新增 3 条，补登 whatsnew 31。桌面 JVM 编译通过，domain 360、data 331 项通过，spotlessApply 通过。未实测真实异常仓库渲染；Windows 更新链路的 ReleaseEvidence 保持独立用于更新前复核。「详情与风险」的异常发布证据已进入详情页。

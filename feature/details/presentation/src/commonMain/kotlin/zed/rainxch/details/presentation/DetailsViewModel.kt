@@ -66,6 +66,7 @@ import zed.rainxch.core.domain.system.DownloadSpec
 import zed.rainxch.core.domain.system.DownloadStagePhase
 import zed.rainxch.core.domain.system.InstallOutcome
 import zed.rainxch.core.domain.system.InstallPolicy
+import zed.rainxch.core.domain.system.InstallSourceBinder
 import zed.rainxch.core.domain.system.Installer
 import zed.rainxch.core.domain.system.OrchestratedDownload
 import zed.rainxch.core.domain.system.PackageMonitor
@@ -146,6 +147,7 @@ class DetailsViewModel(
     private val detailsRepository: DetailsRepository,
     private val downloader: Downloader,
     private val installer: Installer,
+    private val installSourceBinder: InstallSourceBinder,
     private val platform: Platform,
     private val helper: BrowserHelper,
     private val shareManager: ShareManager,
@@ -2550,6 +2552,10 @@ class DetailsViewModel(
         } else if (platform != Platform.ANDROID) {
             viewModelScope.launch {
                 _events.send(DetailsEvent.OnMessage(getString(Res.string.installer_saved_downloads)))
+            }
+            _state.value.repository?.let { repo ->
+                val bound = installSourceBinder.bindInstalled(repo.sourceHost, repo.owner.login, repo.name)
+                if (!bound) logger.info("Source binding skipped for ${repo.name}")
             }
         }
 

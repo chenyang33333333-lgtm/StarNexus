@@ -55,6 +55,7 @@ val viewModelsModule =
                 detailsRepository = get(),
                 downloader = get(),
                 installer = get(),
+                installSourceBinder = get(),
                 platform = get(),
                 helper = get(),
                 shareManager = get(),

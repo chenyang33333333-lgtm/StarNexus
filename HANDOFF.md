@@ -1,5 +1,15 @@
 # 交接
 
+## 2026-12-24 功能第六十五批 | 2.0.3（32） | 普通下载安装的来源绑定
+
+桌面端从详情页安装成功后自动绑定来源：github/codeberg/gitlab 生成来源键，本机清单按规范化名称唯一匹配后写入，重名、无匹配、来源冲突都跳过。绑定后软件进入更新中心并关联发布者记录。
+
+接口在 core:domain 的 InstallSourceBinder，实现为 WindowsInstallSourceBinder（core:data jvmMain），WindowsInventory 新增 bind/bindTo；Android 在 PlatformModule.android.kt 注册空实现，DetailsViewModel 增加 installSourceBinder 参数并在非 Android 安装成功后调用，ViewModelsModule 同步加 get()。补登 whatsnew 32。
+
+桌面 JVM 编译通过，domain 360、data 336 项通过，spotlessApply 通过。本机无 Android SDK，Android 编译未验证；自建 Forgejo 无来源键格式，仍跳过。未实测真实安装绑定与名称匹配准确率。下一步可扩展 WindowsSource 支持自建 Forgejo，或把 WinGet、Scoop 目录纳入来源证据模型。
+
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例。第 57 至 64 批已本地提交，第 65 批未提交，远端 origin 未推送。
+
 ## 2026-12-24 功能第六十四批 | 2.0.2（31） | 详情页并入异常发布证据
 
 来源证据区块新增三类异常提示：发布者与所有者不一致、发布时间在未来、全部发布里重复版本标签，逐行以错误色显示。判定在 SourceEvidence.Notice（PUBLISHER_MISMATCH / FUTURE_RELEASE / DUPLICATE_TAG），DetailsViewModel 的监听输入扩展为仓库、选中发布、全部发布标签，发布时间用 kotlin.time.Instant 解析，失败按无证据。三语各新增 3 条，补登 whatsnew 31。

@@ -14,7 +14,9 @@ data class WindowsInventory(
     val publisher: String,
     val msiCode: String? = null,
 ) {
-    class BindingConflict(val conflicts: Map<String, String>) : IllegalArgumentException()
+    class BindingConflict(
+        val conflicts: Map<String, String>,
+    ) : IllegalArgumentException()
 
     companion object {
         private val selection get() = File(DesktopAppDataPaths.appDataDir(), "windows-selection.txt")
@@ -41,13 +43,15 @@ data class WindowsInventory(
             )
 
         internal fun parse(rows: List<String>): List<WindowsInventory> =
-            rows.mapNotNull { row ->
-                val fields = row.split('\t')
-                if (fields.size !in 4..5 || fields[0].isBlank() || fields[1].isBlank()) return@mapNotNull null
-                val id = MessageDigest.getInstance("SHA-256").digest(fields[0].lowercase().toByteArray()).toHexString()
-                val code = if (fields.getOrNull(4) == "1") BackupProduct.guid(fields[0].substringAfterLast('\\')) else null
-                WindowsInventory(id, fields[1].trim(), fields[2].trim(), fields[3].trim(), code)
-            }.distinctBy { it.id }.sortedBy { it.label.lowercase() }
+            rows
+                .mapNotNull { row ->
+                    val fields = row.split('\t')
+                    if (fields.size !in 4..5 || fields[0].isBlank() || fields[1].isBlank()) return@mapNotNull null
+                    val id = MessageDigest.getInstance("SHA-256").digest(fields[0].lowercase().toByteArray()).toHexString()
+                    val code = if (fields.getOrNull(4) == "1") BackupProduct.guid(fields[0].substringAfterLast('\\')) else null
+                    WindowsInventory(id, fields[1].trim(), fields[2].trim(), fields[3].trim(), code)
+                }.distinctBy { it.id }
+                .sortedBy { it.label.lowercase() }
 
         fun selected(): Set<String> = bindings().keys
 
@@ -69,11 +73,37 @@ data class WindowsInventory(
 
         internal fun backup(target: File): File = File(target.parentFile, target.name + ".bak")
 
-        fun previousBindings(): Map<String, String>? =
-            backup(selection).takeIf { it.isFile }?.let(::readBindings)
+        fun previousBindings(): Map<String, String>? = backup(selection).takeIf { it.isFile }?.let(::readBindings)
 
-        fun saveBindings(visible: List<WindowsInventory>, checked: Map<String, String>, original: Map<String, String>) =
-            saveReviewed(visible, checked, original, emptySet())
+        fun saveBindings(
+            visible: List<WindowsInventory>,
+            checked: Map<String, String>,
+            original: Map<String, String>,
+        ) = saveReviewed(visible, checked, original, emptySet())
+
+        @Synchronized
+        fun bind(
+            id: String,
+            source: WindowsSource,
+        ) = bindTo(selection, id, source)
+
+        @Synchronized
+        internal fun bindTo(
+            target: File,
+            id: String,
+            source: WindowsSource,
+        ) {
+            val previous = readBindings(target)
+            if (previous[id] == source.key) return
+            val conflict =
+                previous.entries.firstOrNull {
+                    it.key != id && it.value.equals(source.key, ignoreCase = true)
+                }
+            if (conflict != null) throw BindingConflict(mapOf(conflict.key to conflict.value, id to source.key))
+            val next = previous + (id to source.key)
+            if (target.exists()) replace(backup(target), previous)
+            replace(target, next)
+        }
 
         fun saveReviewed(
             visible: List<WindowsInventory>,
@@ -82,7 +112,10 @@ data class WindowsInventory(
             clearMissing: Set<String>,
         ) = saveTo(selection, visible, checked.keys, checked, original, SetupList.current(), clearMissing)
 
-        fun save(visible: List<WindowsInventory>, checked: Set<String>) {
+        fun save(
+            visible: List<WindowsInventory>,
+            checked: Set<String>,
+        ) {
             saveTo(selection, visible, checked, setup = SetupList.current())
         }
 
@@ -102,13 +135,16 @@ data class WindowsInventory(
             if (original != null && previous != original) throw java.io.IOException("Inventory changed")
             require(clearMissing.all { original != null && it !in ids && !previous[it].isNullOrBlank() })
             val retained = (previous - ids).mapValues { (id, value) -> if (id in clearMissing) "" else value }
-            val next = retained + checked.associateWith { id ->
-                val raw = sources[id] ?: previous[id].orEmpty()
-                if (raw.isBlank()) "" else WindowsSource.parse(raw)?.key ?: throw BindingConflict(mapOf(id to raw))
-            }
-            val groups = next.entries.filter { it.value.isNotEmpty() }.groupBy {
-                setup?.identityOf(it.value) ?: it.value.lowercase()
-            }
+            val next =
+                retained +
+                    checked.associateWith { id ->
+                        val raw = sources[id] ?: previous[id].orEmpty()
+                        if (raw.isBlank()) "" else WindowsSource.parse(raw)?.key ?: throw BindingConflict(mapOf(id to raw))
+                    }
+            val groups =
+                next.entries.filter { it.value.isNotEmpty() }.groupBy {
+                    setup?.identityOf(it.value) ?: it.value.lowercase()
+                }
             groups.values.firstOrNull { it.size > 1 }?.let { group ->
                 throw BindingConflict(group.associate { it.key to it.value })
             }
@@ -117,12 +153,17 @@ data class WindowsInventory(
             replace(target, next)
         }
 
-        private fun replace(target: File, values: Map<String, String>) {
+        private fun replace(
+            target: File,
+            values: Map<String, String>,
+        ) {
             val tmp = File.createTempFile("inventory", ".tmp", target.parentFile)
             try {
-                tmp.writeText(values.toSortedMap().entries.joinToString("\n") { (id, source) ->
-                    if (source.isEmpty()) id else id + "\t" + source
-                })
+                tmp.writeText(
+                    values.toSortedMap().entries.joinToString("\n") { (id, source) ->
+                        if (source.isEmpty()) id else id + "\t" + source
+                    },
+                )
                 Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             } finally {
                 tmp.delete()

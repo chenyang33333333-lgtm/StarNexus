@@ -48,6 +48,7 @@ import zed.rainxch.core.domain.system.ApkInspector
 import zed.rainxch.core.domain.system.DownloadOrchestrator
 import zed.rainxch.core.domain.system.DownloadProgressNotifier
 import zed.rainxch.core.domain.system.ExternalAppScanner
+import zed.rainxch.core.domain.system.InstallSourceBinder
 import zed.rainxch.core.domain.system.Installer
 import zed.rainxch.core.domain.system.InstallerStatusProvider
 import zed.rainxch.core.domain.system.PackageMonitor
@@ -56,6 +57,16 @@ import zed.rainxch.core.domain.system.UpdateScheduleManager
 
 actual val corePlatformModule =
     module {
+
+        single<InstallSourceBinder> {
+            object : InstallSourceBinder {
+                override suspend fun bindInstalled(
+                    sourceHost: String?,
+                    owner: String,
+                    name: String,
+                ): Boolean = false
+            }
+        }
 
         single<Downloader> {
             AndroidDownloader(

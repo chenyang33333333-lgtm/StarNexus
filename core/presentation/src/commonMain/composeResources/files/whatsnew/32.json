@@ -1,0 +1,15 @@
+{
+  "versionCode": 32,
+  "versionName": "2.0.3",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "After a desktop install from a repository page, Windows binds the installed program to that repository when exactly one installed entry matches.",
+        "Bound programs show up for managed updates with publisher records, instead of staying unknown. Ambiguous or self-hosted sources are skipped."
+      ]
+    }
+  ]
+}

@@ -1,5 +1,13 @@
 # 开发日志
 
+## 2026-12-24 功能第六十五批 | 2.0.3（32） | 普通下载安装的来源绑定
+
+桌面端从仓库详情页安装成功后，自动把安装结果绑定回该仓库来源：按托管平台生成 github/codeberg/gitlab 来源键，在本机软件清单里按规范化名称（忽略空格、连字符与大小写）找唯一匹配，命中才写入绑定，重名或无匹配一律跳过，同一来源已绑定到其他记录时按冲突拒绝。绑定成功后该软件进入更新中心并关联发布者记录，不再恒为未知。
+
+接口在 core:domain 的 InstallSourceBinder，JVM 实现为 WindowsInstallSourceBinder，WindowsInventory 新增 bind/bindTo 保留既有绑定并做冲突检查，Android 注册空实现。DetailsViewModel 在非 Android 安装成功后调用，未绑定只记日志不打断安装。本批无新增界面文本，补登 whatsnew 32。
+
+桌面 JVM 编译通过，domain 360、data 336 项通过，无失败或跳过，spotlessApply 通过。新增 WindowsInstallSourceBinderTest 五项覆盖平台映射、自建 Forge 与非法名称跳过、唯一匹配、绑定持久化与冲突。本机没有 Android SDK，Android 侧编译未验证；自建 Forgejo 实例暂不支持来源键，仍跳过。未实测真实安装后的绑定与名称匹配准确率。
+
 ## 2026-12-24 功能第六十四批 | 2.0.2（31） | 详情页并入异常发布证据
 
 来源证据区块新增异常提示：发布者与仓库所有者不一致、选中发布时间在未来、全部发布里存在重复版本标签，三种各一行警示文案，用错误色显示在区块内。判定仍在 core:domain 的 SourceEvidence，新增 Notice 枚举与 notices 计算；DetailsViewModel 的监听输入扩展为仓库、选中发布与全部发布标签，发布时间用 kotlin.time.Instant 解析，解析失败按无证据处理。
