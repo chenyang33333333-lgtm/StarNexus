@@ -93,6 +93,7 @@ import zed.rainxch.details.presentation.components.PlatformHandoffSheet
 import zed.rainxch.details.presentation.components.sections.about
 import zed.rainxch.details.presentation.components.sections.header
 import zed.rainxch.details.presentation.components.sections.logs
+import zed.rainxch.details.presentation.components.sections.projectAnalysis
 import zed.rainxch.details.presentation.components.sections.releaseChannel
 import zed.rainxch.details.presentation.components.sections.reviews
 import zed.rainxch.details.presentation.components.sections.sourceEvidence
@@ -666,6 +667,10 @@ fun DetailsScreen(
 
                         state.runnability?.let { verdict ->
                             runnability(verdict)
+                        }
+
+                        state.projectAnalysis?.let { analysis ->
+                            projectAnalysis(analysis)
                         }
 
                         state.stats?.let { stats ->

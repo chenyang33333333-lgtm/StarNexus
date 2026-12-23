@@ -1,0 +1,15 @@
+{
+  "versionCode": 37,
+  "versionName": "2.0.8",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Details now include smart analysis that combines source evidence, device package matching and low star-count signals into an explainable local verdict.",
+        "Publisher mismatches, future release dates and duplicate tags are highlighted as risks. No external AI service is contacted and no install decision is made automatically."
+      ]
+    }
+  ]
+}

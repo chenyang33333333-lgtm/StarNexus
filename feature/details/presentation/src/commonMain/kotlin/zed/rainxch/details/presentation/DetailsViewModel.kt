@@ -48,6 +48,7 @@ import zed.rainxch.core.domain.model.installation.InstallerType
 import zed.rainxch.core.domain.model.installation.isReallyInstalled
 import zed.rainxch.core.domain.model.repository.DiscoveryPlatform
 import zed.rainxch.core.domain.model.repository.FavoriteRepo
+import zed.rainxch.core.domain.model.repository.ProjectAnalysis
 import zed.rainxch.core.domain.model.repository.Runnability
 import zed.rainxch.core.domain.model.repository.SourceEvidence
 import zed.rainxch.core.domain.model.reviews.ReviewTarget
@@ -224,6 +225,7 @@ class DetailsViewModel(
         observeReviewChanges()
         observeSourceEvidence()
         observeRunnability()
+        observeProjectAnalysis()
     }
 
     private data class RunnabilityInput(
@@ -264,6 +266,25 @@ class DetailsViewModel(
                         }
                     if (_state.value.runnability != verdict) {
                         _state.update { current -> current.copy(runnability = verdict) }
+                    }
+                }
+        }
+    }
+
+    private fun observeProjectAnalysis() {
+        viewModelScope.launch {
+            _state
+                .map { Triple(it.sourceEvidence, it.runnability, it.repository?.stargazersCount) }
+                .distinctUntilChanged()
+                .collect { (evidence, runnability, stars) ->
+                    val analysis =
+                        if (evidence == null && runnability == null) {
+                            null
+                        } else {
+                            ProjectAnalysis.assess(evidence, runnability, stars)
+                        }
+                    if (_state.value.projectAnalysis != analysis) {
+                        _state.update { current -> current.copy(projectAnalysis = analysis) }
                     }
                 }
         }

@@ -1,5 +1,15 @@
 # 交接
 
+## 2026-12-24 功能第七十批 | 2.0.8（37） | AI 智能中心最小版
+
+详情页在来源证据与可运行性之后新增「智能分析」。core:domain 的 ProjectAnalysis 以 SourceEvidence、Runnability 和星标数生成四级结论与类型化发现：异常发布证据为风险，维护停滞、低关注度和无匹配包需复核，至少两项正面证据且无警示才显示未见明显异常，其余为证据不足。逐条展示依据并声明本地规则不构成安全保证、不自动决定安装。无外部 AI 服务、凭证或新增请求。
+
+状态经 DetailsViewModel.observeProjectAnalysis、RawDetailsState、RawDetailsStateMapper 到 DetailsState，UI 为 sections/ProjectAnalysis.kt。三语各新增 15 条，补登 whatsnew 37。
+
+桌面 JVM 编译通过，domain 374、data 341 项通过，spotlessApply 通过。新增七项领域测试。未实测新区块真实渲染，本机无 Android SDK。下一步由用户验收详情页，再做发布者记录查看/清除，或扩展本地分析证据。
+
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 69 批已本地提交，第 70 批未提交，main 领先 origin/main 12 个提交，远端未推送。
+
 ## 2026-12-24 功能第六十九批 | 2.0.7（36） | 运行依赖检测独立入口
 
 Windows 菜单新增「运行依赖检测」（showRuntimeInventory，RuntimeDialog.kt），直接扫描注册表列出五类运行时，未检测到的明确标注，并附便携版不写注册表的说明。RuntimeInventory 新增 missing()。三语各新增 2 条，补登 whatsnew 36。

@@ -1,5 +1,9 @@
 # Zentra（臻途）重构计划
 
+## 2026-12-24 功能第七十批 | 2.0.8（37） | AI 智能中心最小版
+
+详情页新增「智能分析」区块，ProjectAnalysis 复用来源证据、可运行性与星标数，输出四级本地规则结论和可解释发现。异常发布证据优先标为风险，停滞、低关注度与无匹配包需复核，证据不足时不作良好判断；不接外部 AI 服务，不自动决定安装。状态链路沿用 RawDetailsState 到 DetailsState，三语各新增 15 条，补登 whatsnew 37。桌面 JVM 编译通过，domain 374、data 341 项通过，spotlessApply 通过；未实测新区块真实渲染，Android 侧未验证。
+
 ## 2026-12-24 功能第六十九批 | 2.0.7（36） | 运行依赖检测独立入口
 
 Windows 菜单新增独立「运行依赖检测」，不再依赖本机软件清单是否保存；五类运行时列出已装条目或未检测到，附便携版说明。RuntimeInventory 新增 missing()，三语各新增 2 条，补登 whatsnew 36。桌面 JVM 编译通过，domain 367、data 341 项通过，spotlessApply 通过，未实测对话框渲染。

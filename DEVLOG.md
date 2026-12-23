@@ -1,5 +1,15 @@
 # 开发日志
 
+## 2026-12-24 功能第七十批 | 2.0.8（37） | AI 智能中心最小版
+
+详情页在来源证据与可运行性之后新增「智能分析」区块。core:domain 的 ProjectAnalysis.assess 以既有 SourceEvidence、Runnability 和仓库星标数为输入，输出 GOOD、ATTENTION、RISK、UNKNOWN 四级结论及类型化发现列表，不发起新网络请求，不接外部 AI 服务或凭证。
+
+本地规则把所有者发布、近一年活跃、存在匹配安装包记为正面证据；超过一年未提交、星标少于 10、无匹配安装包记为需复核；发布者与所有者不一致、发布时间在未来、重复版本标签记为异常风险。风险优先于需复核，至少两项正面证据且无警示才显示未见明显异常，其余保持证据不足。星标只用于低关注度提示，不作为可信证明。区块逐条列出依据，并明确不构成安全保证、不会自动决定安装。
+
+DetailsViewModel 监听两类证据与星标变化后写入 RawDetailsState，经 RawDetailsStateMapper 进入 DetailsState，UI 为 sections/ProjectAnalysis.kt。三语各新增 15 条，补登 whatsnew 37。
+
+桌面 JVM 编译通过，domain 374、data 341 项通过，无失败或跳过，spotlessApply 与 git diff --check 通过。ProjectAnalysisTest 七项覆盖良好、证据不足、维护停滞、星标边界、无匹配包、三类异常与风险优先级。未实测新区块真实渲染；本机无 Android SDK，Android 侧未验证。下一步由用户验收详情页，再做发布者记录查看与清除，或扩展本地分析证据。
+
 ## 2026-12-24 功能第六十九批 | 2.0.7（36） | 运行依赖检测独立入口
 
 用户反馈本机似乎没有任何运行依赖，实测注册表有 .NET 8.0.21、.NET Framework 4.8.1、WebView2 159、VC++ 14.42，PATH 里的 python 是商店占位符，Java 未入 PATH。核对 RuntimeInventory 的正则后发现识别规则本身覆盖这些命名，真正问题是报告藏在本机软件清单对话框里，未保存清单就看不到。

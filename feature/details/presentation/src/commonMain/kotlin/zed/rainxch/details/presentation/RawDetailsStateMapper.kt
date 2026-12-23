@@ -76,6 +76,7 @@ internal fun RawDetailsState.toView(): DetailsState {
         repository = repository,
         sourceEvidence = sourceEvidence,
         runnability = runnability,
+        projectAnalysis = projectAnalysis,
         primaryAsset = primaryAsset,
         installableAssets = installableAssets.toImmutableList(),
         selectedRelease = displayedWhatsNew,
