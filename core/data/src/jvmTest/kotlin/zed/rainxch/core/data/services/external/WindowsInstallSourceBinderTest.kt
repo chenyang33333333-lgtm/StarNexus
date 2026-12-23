@@ -18,8 +18,16 @@ class WindowsInstallSourceBinderTest {
     }
 
     @Test
-    fun aSelfHostedForgeOrInvalidNameIsSkipped() {
-        assertNull(WindowsInstallSourceBinder.sourceFor("git.example.com", "owner", "tool"))
+    fun aSelfHostedForgeGetsAForgejoKeyAndInvalidNamesAreSkipped() {
+        assertEquals(
+            "forgejo:git.example.com/owner/tool",
+            WindowsInstallSourceBinder.sourceFor("git.example.com", "owner", "tool")?.key,
+        )
+        assertEquals(
+            "forgejo:git.example.com:8080/owner/tool",
+            WindowsInstallSourceBinder.sourceFor("Git.Example.COM:8080", "owner", "tool")?.key,
+        )
+        assertNull(WindowsInstallSourceBinder.sourceFor("not a host", "owner", "tool"))
         assertNull(WindowsInstallSourceBinder.sourceFor(null, "owner", ".."))
         assertNull(WindowsInstallSourceBinder.sourceFor(null, "", ""))
     }

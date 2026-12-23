@@ -1,0 +1,15 @@
+{
+  "versionCode": 34,
+  "versionName": "2.0.5",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Self-hosted Forgejo forges get source keys in the form forgejo:host/owner/repo, with optional ports and localhost support.",
+        "Desktop installs from a self-hosted forge can now bind back to their source, instead of always being skipped."
+      ]
+    }
+  ]
+}

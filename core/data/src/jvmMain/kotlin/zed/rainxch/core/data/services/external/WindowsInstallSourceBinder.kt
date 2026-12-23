@@ -30,14 +30,15 @@ class WindowsInstallSourceBinder : InstallSourceBinder {
             owner: String,
             name: String,
         ): WindowsSource? {
-            val provider =
-                when (host?.trim()?.lowercase()) {
-                    null, "", "github.com" -> "github"
-                    "codeberg.org" -> "codeberg"
-                    "gitlab.com" -> "gitlab"
-                    else -> return null
+            val normalized = host?.trim()?.lowercase()
+            val key =
+                when (normalized) {
+                    null, "", "github.com" -> "github:$owner/$name"
+                    "codeberg.org" -> "codeberg:$owner/$name"
+                    "gitlab.com" -> "gitlab:$owner/$name"
+                    else -> "forgejo:$normalized/$owner/$name"
                 }
-            return WindowsSource.parse("$provider:$owner/$name")
+            return WindowsSource.parse(key)
         }
 
         fun match(

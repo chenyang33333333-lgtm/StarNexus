@@ -1,5 +1,13 @@
 # 交接
 
+## 2026-12-24 功能第六十七批 | 2.0.5（34） | 自建 Forgejo 来源键
+
+WindowsSource.parse 支持 forgejo:主机/所有者/仓库（可带端口、支持 localhost），主机须含点号或为 localhost，所有者与仓库沿用段校验。WindowsInstallSourceBinder.sourceFor 对其他主机生成 forgejo 键，自建实例的安装可以绑定来源。既有 provider 行为不变，联合搜索的来源合法性检查也随之通过。
+
+桌面 JVM 编译通过，domain 362、data 340 项通过，spotlessApply 通过。补登 whatsnew 34。未实测真实自建 Forgejo 的查询、安装与绑定。下一步可开始统一可运行性判断，或评估 AI 智能中心的最小可用范围。
+
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 66 批已本地提交，第 67 批未提交，远端 origin 未推送。
+
 ## 2026-12-24 功能第六十六批 | 2.0.4（33） | WinGet 与 Scoop 的来源证据
 
 SourceEvidence.catalog(sourceKey) 支持 winget:、scoop: 键，归属 CATALOG、host 为目录名、发布者为包标识、维护状态未知；非法键返回 null。Windows 目录批量安装的逐包复核（WinGetInstallDialog.reviewWinGetBatch）新增来源证据行，详情页归属文案支持目录类型。三语各新增 1 条，补登 whatsnew 33。

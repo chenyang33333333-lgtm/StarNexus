@@ -21,11 +21,12 @@ class WindowsSource private constructor(
         val process = ProcessBuilder(listOf(exe.absolutePath) + args).redirectErrorStream(true).start()
         try {
             process.outputStream.close()
-            val output = CompletableFuture.supplyAsync {
-                val bytes = process.inputStream.use { it.readNBytes(131073) }
-                if (bytes.size > 131072) throw IOException("WinGet")
-                bytes.decodeToString(throwOnInvalidSequence = true)
-            }
+            val output =
+                CompletableFuture.supplyAsync {
+                    val bytes = process.inputStream.use { it.readNBytes(131073) }
+                    if (bytes.size > 131072) throw IOException("WinGet")
+                    bytes.decodeToString(throwOnInvalidSequence = true)
+                }
             if (!process.waitFor(40, TimeUnit.SECONDS) || process.exitValue() != 0) throw IOException("WinGet")
             return output.get(5, TimeUnit.SECONDS).trim().ifBlank { throw IOException("WinGet") }
         } catch (e: java.util.concurrent.ExecutionException) {
@@ -45,26 +46,45 @@ class WindowsSource private constructor(
     companion object {
         private val segment = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
         private val winId = Regex("[A-Za-z0-9][A-Za-z0-9_-]*(?:[.][A-Za-z0-9][A-Za-z0-9_-]*)+")
+        private val forgeHost =
+            Regex(
+                "(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+(?::\\d{1,5})?|localhost(?::\\d{1,5})?",
+            )
 
         fun parse(raw: String): WindowsSource? {
             val text = raw.trim()
             if (text.length > 220 || ':' !in text) return null
             val provider = text.substringBefore(':').lowercase()
             val id = text.substringAfter(':')
-            val valid = when (provider) {
-                "winget" -> winId.matches(id)
-                "gitlab" -> {
-                    val parts = id.split('/')
-                    parts.size in 2..20 && parts.all {
-                        it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,149}")) && ".." !in it && !it.endsWith('.')
+            val valid =
+                when (provider) {
+                    "winget" -> {
+                        winId.matches(id)
+                    }
+
+                    "forgejo" -> {
+                        val parts = id.split('/')
+                        parts.size == 3 && forgeHost.matches(parts[0]) &&
+                            parts.drop(1).all { segment.matches(it) && ".." !in it && !it.endsWith('.') }
+                    }
+
+                    "gitlab" -> {
+                        val parts = id.split('/')
+                        parts.size in 2..20 &&
+                            parts.all {
+                                it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,149}")) && ".." !in it && !it.endsWith('.')
+                            }
+                    }
+
+                    "github", "codeberg", "scoop" -> {
+                        val parts = id.split('/')
+                        parts.size == 2 && parts.all { segment.matches(it) && ".." !in it && !it.endsWith('.') }
+                    }
+
+                    else -> {
+                        false
                     }
                 }
-                "github", "codeberg", "scoop" -> {
-                    val parts = id.split('/')
-                    parts.size == 2 && parts.all { segment.matches(it) && ".." !in it && !it.endsWith('.') }
-                }
-                else -> false
-            }
             return if (valid) WindowsSource(provider, id) else null
         }
     }

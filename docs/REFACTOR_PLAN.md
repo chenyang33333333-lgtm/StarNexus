@@ -1,5 +1,9 @@
 # Zentra（臻途）重构计划
 
+## 2026-12-24 功能第六十七批 | 2.0.5（34） | 自建 Forgejo 来源键
+
+WindowsSource.parse 支持 forgejo:主机/所有者/仓库（可带端口、localhost），自建 Forgejo 安装可绑定来源；既有 provider 不变。桌面 JVM 编译通过，domain 362、data 340 项通过，spotlessApply 通过，补登 whatsnew 34。未实测真实自建实例。绑定与来源证据对 GitHub、Codeberg、GitLab、自建 Forgejo、WinGet、Scoop 均已覆盖代码侧。
+
 ## 2026-12-24 功能第六十六批 | 2.0.4（33） | WinGet 与 Scoop 的来源证据
 
 SourceEvidence.catalog 支持 winget:/scoop: 键，归属社区目录、发布者为包标识、维护状态未知；Windows 目录逐包复核显示来源证据行，详情页归属文案支持目录。三语各新增 1 条，补登 whatsnew 33。桌面 JVM 编译通过，domain 362、data 336 项通过，spotlessApply 通过。未实测真实目录复核界面，目录维护状态固定未知。
