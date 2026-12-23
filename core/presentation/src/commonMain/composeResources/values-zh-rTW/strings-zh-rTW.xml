@@ -771,6 +771,7 @@
     <string name="source_origin_official">儲存庫擁有者發佈</string>
     <string name="source_origin_third_party">第三方發佈，非儲存庫擁有者</string>
     <string name="source_origin_self_hosted">自建 Forge 實例</string>
+    <string name="source_origin_catalog">社群目錄，非軟體官方發佈者</string>
     <string name="source_origin_unknown">未知</string>
     <string name="source_maintenance_active">近一年內有提交</string>
     <string name="source_maintenance_stale">超過一年未提交</string>

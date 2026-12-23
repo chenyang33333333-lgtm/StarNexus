@@ -72,6 +72,23 @@ class SourceEvidenceTest {
         assertEquals(emptyList(), evidence(publisher = null, tags = listOf("v1.0")).notices)
     }
 
+    @Test
+    fun catalogSourcesAreMarkedAsCommunityCatalogs() {
+        val winget = SourceEvidence.catalog("winget:Microsoft.VisualStudioCode")
+        assertEquals(SourceEvidence.Origin.CATALOG, winget?.origin)
+        assertEquals("winget", winget?.host)
+        assertEquals("Microsoft.VisualStudioCode", winget?.publisher)
+        assertEquals(SourceEvidence.Maintenance.UNKNOWN, winget?.maintenance)
+        assertEquals("scoop", SourceEvidence.catalog("scoop:main/git")?.host)
+    }
+
+    @Test
+    fun nonCatalogKeysAreRejected() {
+        assertNull(SourceEvidence.catalog("github:owner/tool"))
+        assertNull(SourceEvidence.catalog("winget:"))
+        assertNull(SourceEvidence.catalog("unknown"))
+    }
+
     private fun evidence(
         host: String? = "github.com",
         publisher: String? = "owner",

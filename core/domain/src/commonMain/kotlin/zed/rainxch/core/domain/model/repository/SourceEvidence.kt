@@ -7,7 +7,7 @@ data class SourceEvidence(
     val publisher: String?,
     val notices: List<Notice> = emptyList(),
 ) {
-    enum class Origin { OFFICIAL, THIRD_PARTY, SELF_HOSTED, UNKNOWN }
+    enum class Origin { OFFICIAL, THIRD_PARTY, SELF_HOSTED, CATALOG, UNKNOWN }
 
     enum class Maintenance { ACTIVE, STALE, UNKNOWN }
 
@@ -17,6 +17,21 @@ data class SourceEvidence(
         const val STALE_AFTER_SECONDS = 365L * 24 * 60 * 60
 
         private val HOSTED_HOSTS = setOf("github.com", "codeberg.org", "gitlab.com")
+
+        private val CATALOG_PROVIDERS = setOf("winget", "scoop")
+
+        fun catalog(sourceKey: String): SourceEvidence? {
+            val key = sourceKey.trim()
+            val provider = key.substringBefore(':').lowercase()
+            val id = key.substringAfter(':', "").trim()
+            if (provider !in CATALOG_PROVIDERS || id.isBlank()) return null
+            return SourceEvidence(
+                host = provider,
+                origin = Origin.CATALOG,
+                maintenance = Maintenance.UNKNOWN,
+                publisher = id,
+            )
+        }
 
         fun of(
             sourceHost: String?,

@@ -1,5 +1,13 @@
 # 交接
 
+## 2026-12-24 功能第六十六批 | 2.0.4（33） | WinGet 与 Scoop 的来源证据
+
+SourceEvidence.catalog(sourceKey) 支持 winget:、scoop: 键，归属 CATALOG、host 为目录名、发布者为包标识、维护状态未知；非法键返回 null。Windows 目录批量安装的逐包复核（WinGetInstallDialog.reviewWinGetBatch）新增来源证据行，详情页归属文案支持目录类型。三语各新增 1 条，补登 whatsnew 33。
+
+桌面 JVM 编译通过，domain 362、data 336 项通过，spotlessApply 通过。未实测真实目录复核界面；目录维护状态固定未知（清单无上游推送时间）。下一步可扩展 WindowsSource 支持自建 Forgejo，或开始统一可运行性判断。
+
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 65 批已本地提交，第 66 批未提交，远端 origin 未推送。
+
 ## 2026-12-24 功能第六十五批 | 2.0.3（32） | 普通下载安装的来源绑定
 
 桌面端从详情页安装成功后自动绑定来源：github/codeberg/gitlab 生成来源键，本机清单按规范化名称唯一匹配后写入，重名、无匹配、来源冲突都跳过。绑定后软件进入更新中心并关联发布者记录。

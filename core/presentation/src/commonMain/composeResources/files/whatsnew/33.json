@@ -1,0 +1,15 @@
+{
+  "versionCode": 33,
+  "versionName": "2.0.4",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "WinGet and Scoop packages now carry source evidence: marked as a community catalog rather than the software publisher, with the package id shown.",
+        "Catalog installs on Windows show this evidence in the per-package review before you authorize an install."
+      ]
+    }
+  ]
+}

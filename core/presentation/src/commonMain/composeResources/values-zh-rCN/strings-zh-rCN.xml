@@ -752,6 +752,7 @@
     <string name="source_origin_official">仓库所有者发布</string>
     <string name="source_origin_third_party">第三方发布，非仓库所有者</string>
     <string name="source_origin_self_hosted">自建 Forge 实例</string>
+    <string name="source_origin_catalog">社区目录，非软件官方发布者</string>
     <string name="source_origin_unknown">未知</string>
     <string name="source_maintenance_active">近一年内有提交</string>
     <string name="source_maintenance_stale">超过一年未提交</string>

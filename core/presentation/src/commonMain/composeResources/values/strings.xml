@@ -1048,6 +1048,7 @@
     <string name="source_origin_official">Published by the repository owner</string>
     <string name="source_origin_third_party">Third party, not the repository owner</string>
     <string name="source_origin_self_hosted">Self-hosted forge</string>
+    <string name="source_origin_catalog">Community catalog, not the software publisher</string>
     <string name="source_origin_unknown">Unknown</string>
     <string name="source_maintenance_active">Pushed within the last year</string>
     <string name="source_maintenance_stale">No push for over a year</string>

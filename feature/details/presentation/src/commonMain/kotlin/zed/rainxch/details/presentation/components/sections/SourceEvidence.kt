@@ -28,6 +28,7 @@ import zed.rainxch.githubstore.core.presentation.res.source_maintenance_unknown
 import zed.rainxch.githubstore.core.presentation.res.source_notice_duplicate_tag
 import zed.rainxch.githubstore.core.presentation.res.source_notice_future_release
 import zed.rainxch.githubstore.core.presentation.res.source_notice_publisher_mismatch
+import zed.rainxch.githubstore.core.presentation.res.source_origin_catalog
 import zed.rainxch.githubstore.core.presentation.res.source_origin_official
 import zed.rainxch.githubstore.core.presentation.res.source_origin_self_hosted
 import zed.rainxch.githubstore.core.presentation.res.source_origin_third_party
@@ -82,6 +83,7 @@ private val SourceEvidence.Origin.text: StringResource
             SourceEvidence.Origin.OFFICIAL -> Res.string.source_origin_official
             SourceEvidence.Origin.THIRD_PARTY -> Res.string.source_origin_third_party
             SourceEvidence.Origin.SELF_HOSTED -> Res.string.source_origin_self_hosted
+            SourceEvidence.Origin.CATALOG -> Res.string.source_origin_catalog
             SourceEvidence.Origin.UNKNOWN -> Res.string.source_origin_unknown
         }
 
