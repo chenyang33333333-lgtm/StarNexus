@@ -8,7 +8,7 @@
 
 DetailsViewModel 监听两类证据与星标变化后写入 RawDetailsState，经 RawDetailsStateMapper 进入 DetailsState，UI 为 sections/ProjectAnalysis.kt。三语各新增 15 条，补登 whatsnew 37。
 
-桌面 JVM 编译通过，domain 374、data 341 项通过，无失败或跳过，spotlessApply 与 git diff --check 通过。ProjectAnalysisTest 七项覆盖良好、证据不足、维护停滞、星标边界、无匹配包、三类异常与风险优先级。未实测新区块真实渲染；本机无 Android SDK，Android 侧未验证。下一步由用户验收详情页，再做发布者记录查看与清除，或扩展本地分析证据。
+桌面 JVM 编译通过，domain 374、data 341 项通过，无失败或跳过，spotlessApply 与 git diff --check 通过。ProjectAnalysisTest 七项覆盖良好、证据不足、维护停滞、星标边界、无匹配包、三类异常与风险优先级。已重新启动应用并加载 RustDesk、OpenCode 详情，进程正常退出，启动日志无错误；智能分析区块的实际显示尚未获得用户视觉确认。本机无 Android SDK，Android 侧未验证。本批功能提交为 d5e8afc7，本次文档修订不升版。下一步由用户验收详情页，再做发布者记录查看与清除，或扩展本地分析证据。
 
 ## 2026-12-24 功能第六十九批 | 2.0.7（36） | 运行依赖检测独立入口
 

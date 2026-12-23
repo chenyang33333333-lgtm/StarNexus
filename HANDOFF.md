@@ -6,9 +6,9 @@
 
 状态经 DetailsViewModel.observeProjectAnalysis、RawDetailsState、RawDetailsStateMapper 到 DetailsState，UI 为 sections/ProjectAnalysis.kt。三语各新增 15 条，补登 whatsnew 37。
 
-桌面 JVM 编译通过，domain 374、data 341 项通过，spotlessApply 通过。新增七项领域测试。未实测新区块真实渲染，本机无 Android SDK。下一步由用户验收详情页，再做发布者记录查看/清除，或扩展本地分析证据。
+桌面 JVM 编译通过，domain 374、data 341 项通过，spotlessApply 通过。新增七项领域测试。已重新启动应用并加载 RustDesk、OpenCode 详情，进程正常退出，启动日志无错误；智能分析区块的实际显示尚未获得用户视觉确认，本机无 Android SDK。下一步由用户验收详情页，再做发布者记录查看/清除，或扩展本地分析证据。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 69 批已本地提交，第 70 批未提交，main 领先 origin/main 12 个提交，远端未推送。
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 70 批已本地提交，第 70 批功能提交为 d5e8afc7。本次仅修订交接与开发日志，不升版。
 
 ## 2026-12-24 功能第六十九批 | 2.0.7（36） | 运行依赖检测独立入口
 
