@@ -55,18 +55,19 @@ import zed.rainxch.githubstore.core.presentation.res.menubar_help_licenses
 import zed.rainxch.githubstore.core.presentation.res.menubar_help_menu
 import zed.rainxch.githubstore.core.presentation.res.menubar_help_privacy
 import zed.rainxch.githubstore.core.presentation.res.recently_viewed
+import zed.rainxch.githubstore.core.presentation.res.sandbox_title
 import zed.rainxch.githubstore.core.presentation.res.tweaks_title
 import zed.rainxch.githubstore.core.presentation.res.win_inventory
 import zed.rainxch.githubstore.core.presentation.res.win_lookup
-import zed.rainxch.githubstore.core.presentation.res.zentra_backup_title
-import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_alt_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_backup_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_collection_title
-import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_portable_title
-import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
-import zed.rainxch.githubstore.core.presentation.res.zentra_setup_list
 import zed.rainxch.githubstore.core.presentation.res.zentra_queue_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_setup_list
+import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
 import zed.rainxch.githubstore.desktop.WindowStateStore
 import zed.rainxch.githubstore.desktop.applyMacosWindowAppearance
 import zed.rainxch.githubstore.desktop.applyWindowsImmersiveDarkMode
@@ -243,6 +244,10 @@ fun main(args: Array<String>) {
                         Item(
                             text = stringResource(Res.string.win_lookup),
                             onClick = { desktopScope.launch { owner.lookupWinGet() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.sandbox_title),
+                            onClick = { desktopScope.launch { owner.sandboxTrial() } },
                         )
                         Item(
                             text = stringResource(Res.string.win_inventory),
