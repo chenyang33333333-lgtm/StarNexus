@@ -1,0 +1,15 @@
+{
+  "versionCode": 28,
+  "versionName": "1.9.9",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Windows can register a global search hotkey that opens Zentra search from any window, including from the tray.",
+        "The Windows menu lets you enable the hotkey and pick a combo, and reports a combo already taken by another program."
+      ]
+    }
+  ]
+}

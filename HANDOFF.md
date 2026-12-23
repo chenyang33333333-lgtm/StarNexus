@@ -1,5 +1,15 @@
 # 交接
 
+## 2026-12-24 功能第六十一批 | 1.9.9（28） | 系统级全局搜索热键
+
+Windows 下用 JNA 注册系统级热键（默认 Ctrl+Shift+Z），任意窗口或托盘状态触发都会唤回主窗口并跳到搜索页。注册在独立守护线程的消息循环中，退出或更换组合时注销旧热键。
+
+Windows 菜单新增「全局搜索热键」对话框：启停、预设组合选择、占用时提示冲突。配置写入 global-hotkey.properties（DesktopAppDataPaths.appDataDir()）。解析与修饰键位在 core:domain 的 GlobalHotkey，持久化在 GlobalHotkeyStore，注册在 desktop/WindowsGlobalHotkey.kt。三语各新增 4 条，补登 whatsnew 28。
+
+桌面 JVM 编译通过，domain 352、data 325 项通过，无失败或跳过，已执行 spotlessApply。未实测真实热键注册与占用冲突，需重启应用人工验收。下一步回到更新闭环的自动备份与失败恢复，或开始详情页的统一来源证据。
+
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射。第 57 至 59 批已本地提交，第 60、61 批按用户要求暂未提交，远端 origin 未推送。
+
 ## 2026-12-24 功能第六十批 | 1.9.8（27） | Windows 托盘与关闭闭环
 
 Windows 下注册系统托盘图标（打开主窗口、退出、双击唤回，提示文字带进行中任务数）。关闭窗口或退出时按 DownloadOrchestrator 阶段判断：有任务进行中会给出转到托盘继续、取消任务并退出、返回；无任务直接退出。转到托盘只隐藏窗口，任务继续；取消并退出先逐个取消活动任务。不支持托盘的系统只给取消并退出与返回。

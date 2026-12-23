@@ -33,6 +33,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import zed.rainxch.core.data.network.ProxyManager
+import zed.rainxch.core.data.services.GlobalHotkeyStore
 import zed.rainxch.core.data.services.LocalizationManager
 import zed.rainxch.core.data.services.WindowsPackageReview
 import zed.rainxch.core.domain.logging.KomiStoreLogger
@@ -50,6 +51,7 @@ import zed.rainxch.githubstore.core.presentation.res.app_name
 import zed.rainxch.githubstore.core.presentation.res.bottom_nav_explore_title
 import zed.rainxch.githubstore.core.presentation.res.bottom_nav_search_title
 import zed.rainxch.githubstore.core.presentation.res.favourites
+import zed.rainxch.githubstore.core.presentation.res.hotkey_title
 import zed.rainxch.githubstore.core.presentation.res.menubar_file_menu
 import zed.rainxch.githubstore.core.presentation.res.menubar_file_quit
 import zed.rainxch.githubstore.core.presentation.res.menubar_go_menu
@@ -75,6 +77,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
 import zed.rainxch.githubstore.desktop.TraySupport
 import zed.rainxch.githubstore.desktop.WindowStateStore
+import zed.rainxch.githubstore.desktop.WindowsGlobalHotkey
 import zed.rainxch.githubstore.desktop.applyMacosWindowAppearance
 import zed.rainxch.githubstore.desktop.applyWindowsImmersiveDarkMode
 import zed.rainxch.githubstore.desktop.installMacosSystemAppearance
@@ -191,6 +194,24 @@ fun main(args: Array<String>) {
             LaunchedEffect(tray, activeTasks) { tray.updateTasks(activeTasks.total) }
         }
 
+        val hotkeyStore = remember { GlobalHotkeyStore() }
+        val hotkeyService =
+            remember {
+                WindowsGlobalHotkey(
+                    onTrigger = {
+                        windowVisible = true
+                        deepLinkUri = "githubstore://search"
+                    },
+                )
+            }
+        var hotkeyPreference by remember { mutableStateOf(hotkeyStore.load()) }
+        LaunchedEffect(Unit) {
+            if (hotkeyPreference.enabled) hotkeyService.register(hotkeyPreference.combo)
+        }
+        DisposableEffect(Unit) {
+            onDispose { hotkeyService.unregister() }
+        }
+
         DisposableEffect(windowState) {
             val hook = Thread { WindowStateStore.save(windowState) }
             runCatching { Runtime.getRuntime().addShutdownHook(hook) }
@@ -280,6 +301,26 @@ fun main(args: Array<String>) {
                         Item(
                             text = stringResource(Res.string.zentra_search_title),
                             onClick = { desktopScope.launch { owner.searchProjects() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.hotkey_title),
+                            onClick = {
+                                desktopScope.launch {
+                                    val chosen = editGlobalHotkey(owner, hotkeyPreference) ?: return@launch
+                                    hotkeyStore.save(chosen)
+                                    hotkeyPreference = chosen
+                                    val result =
+                                        if (chosen.enabled) {
+                                            hotkeyService.register(chosen.combo)
+                                        } else {
+                                            hotkeyService.unregister()
+                                            WindowsGlobalHotkey.HotkeyResult.OK
+                                        }
+                                    if (result == WindowsGlobalHotkey.HotkeyResult.BUSY) {
+                                        showHotkeyConflict(owner, chosen.combo)
+                                    }
+                                }
+                            },
                         )
                         Item(
                             text = stringResource(Res.string.zentra_alt_title),

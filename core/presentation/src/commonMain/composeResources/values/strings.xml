@@ -861,6 +861,10 @@
     <string name="close_tasks_background">Run in tray</string>
     <string name="close_tasks_exit">Cancel tasks and quit</string>
     <string name="close_tasks_stay">Stay</string>
+    <string name="hotkey_title">Global search hotkey</string>
+    <string name="hotkey_enabled">Enable the global search hotkey</string>
+    <string name="hotkey_hint">Press the combo in any window to open Zentra search.</string>
+    <string name="hotkey_conflict">The hotkey %1$s is already registered by another program. Pick a different combo.</string>
     <string name="win_inventory">Select installed Windows apps…</string>
     <string name="win_notice">Read local uninstall entries? Checked IDs and manual sources stay local. No automatic updates.</string>
     <string name="win_lookup">Look up WinGet package…</string>

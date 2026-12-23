@@ -1,5 +1,13 @@
 # Zentra（臻途）重构计划
 
+## 2026-12-24 功能第六十一批 | 1.9.9（28） | 系统级全局搜索热键
+
+Windows 下通过 JNA 注册系统级热键（默认 Ctrl+Shift+Z），任意窗口或托盘状态触发都会唤回主窗口并跳到搜索页；退出或更换组合时注销旧热键。Windows 菜单新增热键对话框，可启停、选择预设组合，占用时提示冲突；配置写入 global-hotkey.properties。
+
+解析、修饰键位与虚拟键码在 core:domain 的 GlobalHotkey，持久化在 GlobalHotkeyStore，注册在 desktop/WindowsGlobalHotkey.kt。三语各新增 4 条，补登 whatsnew 28。
+
+桌面 JVM 编译通过，domain 352、data 325 项通过，已执行 spotlessApply。未实测真实热键与冲突。「日常使用」的全局搜索已完成代码侧，跨设备同步仍未做。
+
 ## 2026-12-24 功能第六十批 | 1.9.8（27） | Windows 托盘与关闭闭环
 
 Windows 下注册系统托盘图标，支持打开主窗口、退出与双击唤回，提示文字显示进行中任务数。关闭窗口或退出时按 DownloadOrchestrator 阶段判断：有任务进行中可转到托盘继续、取消任务并退出或返回，无任务直接退出。取消并退出会先逐个取消活动任务。

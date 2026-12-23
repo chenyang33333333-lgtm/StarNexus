@@ -584,6 +584,10 @@
     <string name="close_tasks_background">移到系統匣繼續</string>
     <string name="close_tasks_exit">取消任務並結束</string>
     <string name="close_tasks_stay">返回</string>
+    <string name="hotkey_title">全域搜尋熱鍵</string>
+    <string name="hotkey_enabled">啟用全域搜尋熱鍵</string>
+    <string name="hotkey_hint">在任意視窗按下該組合即可開啟 Zentra 搜尋。</string>
+    <string name="hotkey_conflict">熱鍵 %1$s 已被其他程式佔用，請換一個組合。</string>
     <string name="win_inventory">選擇已安裝的 Windows 軟體…</string>
     <string name="win_notice">讀取本機解除安裝清單？勾選項識別碼和手動指定的來源僅儲存在本機，不自動更新。</string>
     <string name="win_lookup">查詢 WinGet 軟體包…</string>
