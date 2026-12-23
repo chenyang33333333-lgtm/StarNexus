@@ -1,5 +1,11 @@
 # Zentra（臻途）重构计划
 
+## 2026-12-23 功能第五十七批 | 1.9.5（24） | Windows 沙盒只读预检
+
+新增 tools/SandboxPreflight.ps1，按微软先决条件检查客户端系统版本、架构、内存、系统盘空间、核心数、虚拟化和可选功能。未确认系统授权版本、重启状态或实际隔离能力，即使七项通过也仅提示待核实，始终禁止启动。未启用功能或运行安装包。
+
+PowerShell 7 下 tools/SandboxPreflight.Tests.ps1 的 17 个模拟判定用例通过。本机只读检测为 Blocked，沙盒功能未启用，其余六项通过。Windows PowerShell 5.1 的脚本执行策略阻止运行，未改策略。新机 PATH 未找到 Java，未编译桌面端。下一步配置构建环境，接入 Kotlin 桌面入口及三语提示，复测未知状态与窗口交互。
+
 ## 2026-12-23 换机检查点
 
 进度截至第五十六批，细节按下方倒序增量记录及 HANDOFF.md 顶部交接入口核对。后文早期功能盘点为历史基线。下一步按 [Windows Sandbox 先决条件](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-install) 与 [配置说明](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file) 设计只读预检，未确认隔离能力时禁止执行，不自动启用系统功能。尚未实现或实测沙盒试用。
@@ -209,7 +215,7 @@ Windows 聚合搜索支持分源加载更多、跨页去重和保留失败源已
 | --- | --- | --- |
 | 多源检索 | 部分。SearchSource、SearchRepositoryImpl 支持 GitHub、Codeberg 和 Forgejo 主机。Gitea 兼容性待逐站验证，缺 GitLab、WinGet 和跨源聚合 | 统一仓库及包标识，适配各源分页、限流与授权。跨源去重保留来源，单源断线可重试且不丢其他结果 |
 | Windows 包匹配 | 部分。AssetSelector、DesktopInstaller 已识别扩展名及 CPU。无匹配时可能回退到错误架构，显式便携 ZIP 在搜索漏报 | 先筛系统与 CPU，再按稳定性、原生架构与格式选包。验证 ARM64、x64、x86、无匹配、便携和源码压缩包。后续提供安装版和便携版偏好 |
-| 可信下载 | 部分。DesktopDownloader 已有 Range 续传，MirrorLatencyProbeImpl 已测速，DesktopDigestVerifier 支持 SHA256。缺分段并发及统一发布者校验 | 验证重启续传、服务器拒绝 Range、资源变化、镜像超时和分段重组。核对来源摘要、系统数字签名与发布者，冲突阻止安装，缺证据显示未知 |
+| 可信下载 | 部分。DesktopDownloader 已有 Range 续传，第五十九批加入四段并发与回退单流；MirrorLatencyProbeImpl 已测速，DesktopDigestVerifier 支持 SHA256；发布者按来源写入 publishers-v1.tsv 并在证书变更时阻止安装 | 验证重启续传、服务器拒绝 Range、资源变化、镜像超时和分段重组。核对来源摘要、系统数字签名与发布者，冲突阻止安装，缺证据显示未知。真实 CDN、证书轮换与普通安装来源绑定仍待验收 |
 | 详情与风险 | 部分。已有仓库详情、版本及资产列表，缺统一可运行性和风险说明 | 区分官方、第三方、自建。显示可构建性、中文、便携、签名、更新日、安装难度、维护状态、归档、停更、异常发布及可识别权限。许可证及商用条件附原文依据，无法判定时显示未知 |
 | 安装与纳管 | 部分。DesktopInstaller 有安装入口，DesktopExternalAppScanner 是空实现。缺完整便携管理、批量安装与自选目录 | Windows 先用模拟清单验证去重、冲突与用户勾选，未选项目不写入。自定义下载目录和允许的安装目录，管理快捷方式及数据目录。批量操作逐项展示目标、失败和取消，不删除个人数据 |
 | 更新与恢复 | 部分。AppsAction 有 OnUpdateAll 和取消，UpdateVerdict 已做匹配。AppsViewModel 与 DetailsViewModel 已接入 setSkippedReleaseTag，需验证跨源行为。缺可恢复备份闭环 | 依赖准确安装绑定和包来源。批量检测、忽略当前版本后可发现下一版。更新前保存配置及可用旧包，验证失败恢复；无法降级时预先说明，回退需单独确认 |
