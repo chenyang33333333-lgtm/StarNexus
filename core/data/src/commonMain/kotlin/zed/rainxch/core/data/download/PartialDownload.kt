@@ -5,6 +5,7 @@ import zed.rainxch.core.domain.network.AssetIdentity
 object PartialNaming {
     const val PART_SUFFIX = ".part"
     const val META_SUFFIX = ".part.meta"
+    const val SEGMENT_SUFFIX = ".part.segments"
 
     private val LEGACY_PART = Regex("""\.part-[0-9A-Za-z-]+$""")
 
@@ -12,21 +13,25 @@ object PartialNaming {
 
     fun meta(safeName: String): String = "$safeName$META_SUFFIX"
 
+    fun segment(safeName: String): String = "$safeName$SEGMENT_SUFFIX"
+
     fun isPartFile(fileName: String): Boolean =
         !isMetaFile(fileName) &&
-            (fileName.endsWith(PART_SUFFIX) || LEGACY_PART.containsMatchIn(fileName))
+            (fileName.endsWith(PART_SUFFIX) || fileName.endsWith(SEGMENT_SUFFIX) || LEGACY_PART.containsMatchIn(fileName))
 
     fun isMetaFile(fileName: String): Boolean = fileName.endsWith(META_SUFFIX)
+
+    fun isSegmentFile(fileName: String): Boolean = fileName.endsWith(SEGMENT_SUFFIX)
 
     fun isLegacyPartFile(fileName: String): Boolean = !isMetaFile(fileName) && LEGACY_PART.containsMatchIn(fileName)
 
     fun assetNameOfPart(fileName: String): String? {
         if (isMetaFile(fileName)) return null
         val base =
-            if (fileName.endsWith(PART_SUFFIX)) {
-                fileName.removeSuffix(PART_SUFFIX)
-            } else {
-                fileName.replace(LEGACY_PART, "")
+            when {
+                fileName.endsWith(PART_SUFFIX) -> fileName.removeSuffix(PART_SUFFIX)
+                fileName.endsWith(SEGMENT_SUFFIX) -> fileName.removeSuffix(SEGMENT_SUFFIX)
+                else -> fileName.replace(LEGACY_PART, "")
             }
         return base.takeIf { it.isNotEmpty() && it != fileName }
     }

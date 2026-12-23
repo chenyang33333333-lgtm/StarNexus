@@ -555,6 +555,10 @@
     <string name="win_matched">SHA-256 与提供的摘要一致。</string>
     <string name="win_different">SHA-256 不一致，已阻止安装。</string>
     <string name="win_unknown">仅计算了本地 SHA-256，没有参考摘要。</string>
+    <string name="win_publisher_match">签名证书与已记录的发布者一致。</string>
+    <string name="win_publisher_new">首次记录此签名证书。</string>
+    <string name="win_publisher_changed">签名证书与已记录的发布者不一致，已阻止安装。</string>
+    <string name="win_publisher_unknown">没有可比的发布者记录，无法判断证书归属。</string>
     <string name="win_inventory">选择已安装的 Windows 软件…</string>
     <string name="win_notice">读取本机卸载清单？勾选项标识和手动指定的来源仅保存在本机，不自动更新。</string>
     <string name="win_lookup">查询 WinGet 软件包…</string>
@@ -723,6 +727,7 @@
     <string name="zentra_install_reference">核验 MSI 更新时，请在备份中包含一个且仅一个已安装版本的可信 MSI。EXE 仅支持下载。</string>
     <string name="zentra_install_signature">文件或签名证书未通过核验，已阻止安装。</string>
     <string name="zentra_install_product">无法确认 MSI 产品身份或版本，已阻止安装。EXE 仅支持下载。</string>
+    <string name="zentra_install_publisher">签名证书与来源已记录的发布者不一致，已停止。证书变更需另行核实并单独决定是否接受。</string>
     <string name="zentra_install_confirm">是否在复核后启动 Windows 安装程序？备份仅包含之前选择的文件。</string>
     <string name="zentra_install_launch">启动 Windows 安装程序</string>
     <string name="zentra_result_installed">已核实本机安装版本与目标版本一致。</string>
@@ -1901,4 +1906,25 @@
     <string name="reviews_moderation_dismissed_done">举报已驳回</string>
     <string name="reviews_moderation_deleted_done">评价已删除</string>
     <string name="reviews_moderation_banned_done">已禁止该作者参与评价</string>
+    <string name="sandbox_title">Windows 沙盒试用</string>
+    <string name="sandbox_client">Windows 版本</string>
+    <string name="sandbox_edition">支持的系统版本类型</string>
+    <string name="sandbox_architecture">处理器架构</string>
+    <string name="sandbox_memory">内存 ≥ 4 GB</string>
+    <string name="sandbox_disk">系统盘可用 ≥ 1 GB</string>
+    <string name="sandbox_cores">CPU 核心 ≥ 2</string>
+    <string name="sandbox_virtualization">固件虚拟化</string>
+    <string name="sandbox_feature">已启用 Windows 沙盒</string>
+    <string name="sandbox_launcher">沙盒启动器</string>
+    <string name="sandbox_pass">通过</string>
+    <string name="sandbox_fail">不满足</string>
+    <string name="sandbox_unknown">未知</string>
+    <string name="sandbox_blocked">请检查 Windows 可选功能和虚拟化设置。条件不满足或未知时无法试用，未更改系统设置。</string>
+    <string name="sandbox_notice">请选择可信的本地 EXE 或 MSI。仅只读共享该文件的副本，配置要求禁用网络和剪贴板。需在沙盒内手动打开文件。</string>
+    <string name="sandbox_pick">选择安装包</string>
+    <string name="sandbox_launch">打开 Windows 沙盒</string>
+    <string name="sandbox_done">已请求启动。请在沙盒内打开 C:\\Trial。关闭沙盒后再清理下方临时副本。取消将保留副本，需手动清理。</string>
+    <string name="sandbox_clean">已关闭沙盒，清理副本</string>
+    <string name="sandbox_error">试用失败，请检查文件、Windows 沙盒和临时目录权限。</string>
+    <string name="sandbox_cleanup">无法清理临时副本，请手动检查此目录。</string>
 </resources>

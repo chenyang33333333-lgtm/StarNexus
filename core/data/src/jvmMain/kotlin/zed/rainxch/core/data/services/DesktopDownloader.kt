@@ -30,6 +30,9 @@ import zed.rainxch.core.data.download.PartialReuse
 import zed.rainxch.core.data.download.ProgressThrottle
 import zed.rainxch.core.data.download.RangeDecision
 import zed.rainxch.core.data.download.RangeRequest
+import zed.rainxch.core.data.download.SegmentedOutcome
+import zed.rainxch.core.data.download.SegmentedPlan
+import zed.rainxch.core.data.download.SegmentedTransfer
 import zed.rainxch.core.data.network.GithubAssetAuth
 import zed.rainxch.core.data.network.ProxyManager
 import zed.rainxch.core.domain.model.installation.DownloadProgress
@@ -58,7 +61,7 @@ class DesktopDownloader(
     private val tokenStore: TokenStore,
     private val digestVerifier: DigestVerifier,
 ) : Downloader {
-    private val activeDownloads = ConcurrentHashMap<String, Call>()
+    private val activeDownloads = ConcurrentHashMap<String, MutableSet<Call>>()
     private val idsByName = ConcurrentHashMap<String, MutableSet<String>>()
 
     private val cancelRequested = ConcurrentHashMap.newKeySet<String>()
@@ -249,8 +252,12 @@ class DesktopDownloader(
         }
         val stored = readIdentity(metaFile)
         val reusable =
-            (!managed || (identity != null && stored == PartialIdentity(identity.assetId, identity.digest, identity.size) &&
-                partFile.length() < identity.size)) && PartialOwnership.decideReuse(
+            (
+                !managed || (
+                    identity != null && stored == PartialIdentity(identity.assetId, identity.digest, identity.size) &&
+                        partFile.length() < identity.size
+                )
+            ) && PartialOwnership.decideReuse(
                 partExists = partFile.exists(),
                 partLength = if (partFile.exists()) partFile.length() else 0L,
                 meta = stored,
@@ -291,10 +298,20 @@ class DesktopDownloader(
             return
         }
 
+        if (resumeFrom == 0L && identity != null && identity.digest != null) {
+            segmentedAttempt(
+                client = client,
+                url = url,
+                destination = destination,
+                downloadId = downloadId,
+                identity = identity,
+                emit = emit,
+            )?.let { return }
+        }
+
         val request = buildRequest(url, RangeRequest.headerValue(resumeFrom))
         val call = client.newCall(request)
-        activeDownloads[downloadId] = call
-        if (cancelRequested.remove(downloadId)) call.cancel()
+        registerCall(downloadId, call)
         val cancellationHandle =
             coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { cause ->
                 if (cause is kotlin.coroutines.cancellation.CancellationException) call.cancel()
@@ -393,7 +410,78 @@ class DesktopDownloader(
             }
             throw e
         } finally {
+            unregisterCall(downloadId, call)
             cancellationHandle?.dispose()
+        }
+    }
+
+    private suspend fun segmentedAttempt(
+        client: OkHttpClient,
+        url: String,
+        destination: File,
+        downloadId: String,
+        identity: AssetIdentity,
+        emit: suspend (DownloadProgress) -> Unit,
+    ): Unit? {
+        val size = identity.size
+        if (SegmentedPlan.plan(size) == null) return null
+        val partFile = File(destination.parentFile, PartialNaming.part(destination.name))
+        val metaFile = File(destination.parentFile, PartialNaming.meta(destination.name))
+        val segmentFile = File(destination.parentFile, PartialNaming.segment(destination.name))
+        val throttle = ProgressThrottle()
+        val outcome =
+            SegmentedTransfer.fetch(
+                client = client,
+                total = size,
+                target = segmentFile,
+                request = { range -> buildRequest(url, range) },
+                register = { call -> registerCall(downloadId, call) },
+                unregister = { call -> unregisterCall(downloadId, call) },
+                progress = { bytes ->
+                    val percent = ((bytes * 100L) / size).toInt().coerceIn(0, 100)
+                    val progress = DownloadProgress(bytes, size, percent)
+                    if (throttle.shouldEmit(progress)) emit(progress)
+                },
+            )
+        return when (outcome) {
+            is SegmentedOutcome.Complete -> {
+                partFile.delete()
+                metaFile.delete()
+                moveAtomic(segmentFile, destination)
+                Logger.d { "Segmented download complete: ${destination.absolutePath} ($size bytes)" }
+                emit(DownloadProgress(size, size, 100))
+                Unit
+            }
+
+            SegmentedOutcome.Gone -> {
+                partFile.delete()
+                metaFile.delete()
+                throw AssetSourceGoneException(404)
+            }
+
+            SegmentedOutcome.Unsupported, SegmentedOutcome.Failed -> {
+                segmentFile.delete()
+                Logger.d { "Falling back to a single stream for ${destination.name}" }
+                null
+            }
+        }
+    }
+
+    private fun registerCall(
+        downloadId: String,
+        call: Call,
+    ) {
+        activeDownloads.computeIfAbsent(downloadId) { ConcurrentHashMap.newKeySet() }.add(call)
+        if (cancelRequested.contains(downloadId)) call.cancel()
+    }
+
+    private fun unregisterCall(
+        downloadId: String,
+        call: Call,
+    ) {
+        activeDownloads.computeIfPresent(downloadId) { _, calls ->
+            calls.remove(call)
+            if (calls.isEmpty()) null else calls
         }
     }
 
@@ -484,16 +572,19 @@ class DesktopDownloader(
             val liveNames = claimedNames + idsByName.keys
             val legacyPartNames = names.filter { PartialNaming.isLegacyPartFile(it) }
             val metaNames = names.filter { PartialNaming.isMetaFile(it) }
+            val segmentNames = names.filter { PartialNaming.isSegmentFile(it) }
             val assetNames =
                 (
                     legacyPartNames.mapNotNull { PartialNaming.assetNameOfPart(it) } +
-                        metaNames.mapNotNull { PartialNaming.assetNameOfMeta(it) }
+                        metaNames.mapNotNull { PartialNaming.assetNameOfMeta(it) } +
+                        segmentNames.mapNotNull { PartialNaming.assetNameOfPart(it) }
                 ).toSet()
 
             var removed = 0
             for (assetName in assetNames) {
                 val part = File(dir, PartialNaming.part(assetName))
                 val meta = File(dir, PartialNaming.meta(assetName))
+                val segment = File(dir, PartialNaming.segment(assetName))
 
                 val verdict =
                     OrphanPolicy.classify(
@@ -504,6 +595,7 @@ class DesktopDownloader(
                 removed += applyVerdict(verdict, part, meta)
 
                 if (assetName in liveNames) continue
+                if (segment.exists() && segment.delete()) removed++
                 legacyPartNames
                     .filter { PartialNaming.assetNameOfPart(it) == assetName && it != part.name }
                     .map { File(dir, it) }
@@ -564,7 +656,7 @@ class DesktopDownloader(
 
             for (id in ids) {
                 cancelRequested.add(id)
-                activeDownloads.remove(id)?.takeIf { !it.isCanceled() }?.cancel()
+                activeDownloads.remove(id)?.forEach { if (!it.isCanceled()) it.cancel() }
             }
             true
         }

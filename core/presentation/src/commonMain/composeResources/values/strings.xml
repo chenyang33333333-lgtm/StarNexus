@@ -851,6 +851,10 @@
     <string name="win_matched">SHA-256 matches the supplied digest.</string>
     <string name="win_different">SHA-256 mismatch. Installation blocked.</string>
     <string name="win_unknown">Local SHA-256 only. No reference digest.</string>
+    <string name="win_publisher_match">The signing certificate matches the recorded publisher.</string>
+    <string name="win_publisher_new">First time this signing certificate is recorded.</string>
+    <string name="win_publisher_changed">The signing certificate differs from the recorded publisher. Installation blocked.</string>
+    <string name="win_publisher_unknown">No recorded publisher to compare with. The certificate cannot be judged.</string>
     <string name="win_inventory">Select installed Windows apps…</string>
     <string name="win_notice">Read local uninstall entries? Checked IDs and manual sources stay local. No automatic updates.</string>
     <string name="win_lookup">Look up WinGet package…</string>
@@ -1019,6 +1023,7 @@
     <string name="zentra_install_reference">To verify an MSI update, include exactly one trusted MSI for the installed version in your backup. EXE updates are download only.</string>
     <string name="zentra_install_signature">Blocked. File or signing certificate verification failed.</string>
     <string name="zentra_install_product">Blocked. MSI product identity or version could not be confirmed. EXE updates are download only.</string>
+    <string name="zentra_install_publisher">Blocked. The signing certificate differs from the publisher recorded for this source. Only a changed certificate that someone verified elsewhere can be accepted, and that needs its own decision.</string>
     <string name="zentra_install_confirm">Open Windows Installer after rechecking this update? The backup contains only the files you selected.</string>
     <string name="zentra_install_launch">Start Windows Installer</string>
     <string name="zentra_result_installed">Installed version verified.</string>
@@ -2001,4 +2006,25 @@
     <string name="reviews_moderation_dismissed_done">Reports dismissed</string>
     <string name="reviews_moderation_deleted_done">Review deleted</string>
     <string name="reviews_moderation_banned_done">Author banned from reviews</string>
+    <string name="sandbox_title">Windows Sandbox trial</string>
+    <string name="sandbox_client">Windows version</string>
+    <string name="sandbox_edition">Supported edition</string>
+    <string name="sandbox_architecture">Processor architecture</string>
+    <string name="sandbox_memory">RAM ≥ 4 GB</string>
+    <string name="sandbox_disk">System drive ≥ 1 GB free</string>
+    <string name="sandbox_cores">CPU cores ≥ 2</string>
+    <string name="sandbox_virtualization">Firmware virtualization</string>
+    <string name="sandbox_feature">Windows Sandbox enabled</string>
+    <string name="sandbox_launcher">Sandbox launcher</string>
+    <string name="sandbox_pass">Passed</string>
+    <string name="sandbox_fail">Unmet</string>
+    <string name="sandbox_unknown">Unknown</string>
+    <string name="sandbox_blocked">Check Windows features and virtualization. Missing or unknown requirements block the trial. No settings were changed.</string>
+    <string name="sandbox_notice">Choose a trusted local EXE or MSI. Only its copy is shared read-only. Networking and clipboard are disabled in the requested configuration. Open the file manually inside the sandbox.</string>
+    <string name="sandbox_pick">Select package</string>
+    <string name="sandbox_launch">Open Windows Sandbox</string>
+    <string name="sandbox_done">Launch requested. In the sandbox open C:\\Trial. After closing the sandbox, remove the temporary copy below. Cancel keeps it for manual cleanup.</string>
+    <string name="sandbox_clean">Sandbox closed, remove copy</string>
+    <string name="sandbox_error">Trial failed. Check the file, Windows Sandbox and temporary folder permissions.</string>
+    <string name="sandbox_cleanup">Could not remove the temporary copy. Check this folder manually.</string>
 </resources>
