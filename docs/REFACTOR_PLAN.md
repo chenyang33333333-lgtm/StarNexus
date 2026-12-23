@@ -1,5 +1,15 @@
 # Zentra（臻途）重构计划
 
+## 2026-12-24 功能第六十四批 | 2.0.2（31） | 详情页并入异常发布证据
+
+来源证据区块新增发布者不一致、未来发布时间、重复版本标签三类异常提示，判定在 SourceEvidence.Notice，DetailsViewModel 监听全部发布标签与选中发布时间。三语各新增 3 条，补登 whatsnew 31。桌面 JVM 编译通过，domain 360、data 331 项通过，spotlessApply 通过。未实测真实异常仓库渲染；Windows 更新链路的 ReleaseEvidence 保持独立用于更新前复核。「详情与风险」的异常发布证据已进入详情页。
+
+## 2026-12-24 功能第六十三批 | 2.0.1（30） | 详情页统一来源证据
+
+详情页新增「来源证据」区块，统一展示托管平台、发布归属（官方/第三方/自建/未知）、维护状态与发布者。模型与判定在 core:domain 的 SourceEvidence，经 DetailsViewModel、RawDetailsState、RawDetailsStateMapper 进入 DetailsState，UI 为 sections/SourceEvidence.kt。三语各新增 12 条，补登 whatsnew 30。
+
+桌面 JVM 编译通过，domain 358、data 331 项通过，spotlessApply 通过。未实测真实渲染与多来源判定，WinGet、Scoop 目录证据未纳入同一模型。「详情与风险」的统一来源与维护状态已完成代码侧，异常发布证据仍主要在 Windows 更新链路。
+
 ## 2026-12-24 功能第六十二批 | 2.0.0（29） | 更新失败后的上一版恢复
 
 托管 MSI 更新失败时核验备份清单，存在完整旧版安装包则提供「恢复上一版」，提示降级可能被拒绝，确认后以 msiexec /i /qn /norestart 重装并核对注册表版本。结果分已恢复、失败、未核实、无法恢复四种。逻辑在 UpdateRecovery，界面在 ManagedUpdatesDialog。三语各新增 6 条，补登 whatsnew 29，版本进位到 2.0.0。
@@ -252,7 +262,7 @@ Windows 聚合搜索支持分源加载更多、跨页去重和保留失败源已
 | 多源检索 | 部分。SearchSource、SearchRepositoryImpl 支持 GitHub、Codeberg 和 Forgejo 主机。Gitea 兼容性待逐站验证，缺 GitLab、WinGet 和跨源聚合 | 统一仓库及包标识，适配各源分页、限流与授权。跨源去重保留来源，单源断线可重试且不丢其他结果 |
 | Windows 包匹配 | 部分。AssetSelector、DesktopInstaller 已识别扩展名及 CPU。无匹配时可能回退到错误架构，显式便携 ZIP 在搜索漏报 | 先筛系统与 CPU，再按稳定性、原生架构与格式选包。验证 ARM64、x64、x86、无匹配、便携和源码压缩包。后续提供安装版和便携版偏好 |
 | 可信下载 | 部分。DesktopDownloader 已有 Range 续传，第五十九批加入四段并发与回退单流；MirrorLatencyProbeImpl 已测速，DesktopDigestVerifier 支持 SHA256；发布者按来源写入 publishers-v1.tsv 并在证书变更时阻止安装 | 验证重启续传、服务器拒绝 Range、资源变化、镜像超时和分段重组。核对来源摘要、系统数字签名与发布者，冲突阻止安装，缺证据显示未知。真实 CDN、证书轮换与普通安装来源绑定仍待验收 |
-| 详情与风险 | 部分。已有仓库详情、版本及资产列表，缺统一可运行性和风险说明 | 区分官方、第三方、自建。显示可构建性、中文、便携、签名、更新日、安装难度、维护状态、归档、停更、异常发布及可识别权限。许可证及商用条件附原文依据，无法判定时显示未知 |
+| 详情与风险 | 部分。已有仓库详情、版本及资产列表；第六十三批加入统一来源证据（托管平台、官方/第三方/自建、维护状态、发布者），第六十四批并入异常发布提示（发布者不一致、未来日期、重复标签）。仍缺统一可运行性和风险说明 | 区分官方、第三方、自建。显示可构建性、中文、便携、签名、更新日、安装难度、维护状态、归档、停更、异常发布及可识别权限。许可证及商用条件附原文依据，无法判定时显示未知 |
 | 安装与纳管 | 部分。DesktopInstaller 有安装入口，DesktopExternalAppScanner 是空实现。缺完整便携管理、批量安装与自选目录 | Windows 先用模拟清单验证去重、冲突与用户勾选，未选项目不写入。自定义下载目录和允许的安装目录，管理快捷方式及数据目录。批量操作逐项展示目标、失败和取消，不删除个人数据 |
 | 更新与恢复 | 部分。AppsAction 有 OnUpdateAll 和取消，UpdateVerdict 已做匹配。AppsViewModel 与 DetailsViewModel 已接入 setSkippedReleaseTag，需验证跨源行为。第六十二批补上 MSI 更新失败后的旧版恢复与降级提示，真实失败场景仍待验收 | 依赖准确安装绑定和包来源。批量检测、忽略当前版本后可发现下一版。更新前保存配置及可用旧包，验证失败恢复；无法降级时预先说明，回退需单独确认 |
 | 装机清单 | 部分。已有 ExportedAppList、Obtainium 导入导出和收藏。缺分类清单与换机批量恢复 | 版本化清单不含密钥，导入预览、合并去重、按目标平台重选安装包，逐项确认后执行并可重试 |

@@ -11,6 +11,7 @@ import zed.rainxch.core.domain.model.account.github.GithubUserProfile
 import zed.rainxch.core.domain.model.apk.ApkInspection
 import zed.rainxch.core.domain.model.installation.InstalledApp
 import zed.rainxch.core.domain.model.repository.DiscoveryPlatform
+import zed.rainxch.core.domain.model.repository.SourceEvidence
 import zed.rainxch.core.domain.model.reviews.RatingSummary
 import zed.rainxch.core.domain.model.reviews.Review
 import zed.rainxch.core.domain.model.system.SystemArchitecture
@@ -32,6 +33,7 @@ internal data class RawDetailsState(
     val errorMessage: String? = null,
     val userProfile: GithubUserProfile? = null,
     val repository: GithubRepoSummary? = null,
+    val sourceEvidence: SourceEvidence? = null,
     val primaryAsset: GithubAsset? = null,
     val installableAssets: List<GithubAsset> = emptyList(),
     val selectedRelease: GithubRelease? = null,

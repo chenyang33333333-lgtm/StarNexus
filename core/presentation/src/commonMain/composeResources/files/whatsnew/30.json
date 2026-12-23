@@ -1,0 +1,15 @@
+{
+  "versionCode": 30,
+  "versionName": "2.0.1",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "The details page shows unified source evidence: host, publisher origin, maintenance status and release author.",
+        "Releases by someone other than the repository owner are labelled third party, and self-hosted forges are marked separately."
+      ]
+    }
+  ]
+}

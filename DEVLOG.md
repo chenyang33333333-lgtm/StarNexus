@@ -1,5 +1,19 @@
 # 开发日志
 
+## 2026-12-24 功能第六十四批 | 2.0.2（31） | 详情页并入异常发布证据
+
+来源证据区块新增异常提示：发布者与仓库所有者不一致、选中发布时间在未来、全部发布里存在重复版本标签，三种各一行警示文案，用错误色显示在区块内。判定仍在 core:domain 的 SourceEvidence，新增 Notice 枚举与 notices 计算；DetailsViewModel 的监听输入扩展为仓库、选中发布与全部发布标签，发布时间用 kotlin.time.Instant 解析，解析失败按无证据处理。
+
+三语各新增 3 条，补登 whatsnew 31。桌面 JVM 编译通过，domain 360、data 331 项通过，无失败或跳过，spotlessApply 通过。新增两项测试覆盖三类异常与干净发布无提示。未实测真实异常仓库的渲染；Windows 更新链路里的 ReleaseEvidence 仍保留独立实现，用于更新前复核，不与详情页共用。
+
+## 2026-12-24 功能第六十三批 | 2.0.1（30） | 详情页统一来源证据
+
+详情页新增「来源证据」区块，按同一套规则展示托管平台、发布归属、维护状态与发布者：GitHub、Codeberg、GitLab 上发布者与仓库所有者一致记为官方，不一致记为第三方，缺证据显示未知；其他 Forge 主机记为自建实例。维护状态按最近一次推送判断，超过一年未提交显示停滞，缺时间或未来时间显示未知。
+
+模型与判定在 core:domain 的 SourceEvidence，DetailsViewModel 监听仓库与选中发布变化后写入 RawDetailsState，经 RawDetailsStateMapper 进入 DetailsState，界面为 components/sections/SourceEvidence.kt，位置在统计区之前。三语各新增 12 条，补登 whatsnew 30。
+
+桌面 JVM 编译通过，domain 358、data 331 项通过，无失败或跳过。新增 SourceEvidenceTest 六项覆盖官方、第三方、未知、自建主机、维护窗口与发布者清洗。spotlessApply 通过（修正了 Compose 函数命名）。未实测详情页真实渲染与多来源仓库的判定，需人工验收；WinGet、Scoop 目录的来源证据尚未纳入同一模型。
+
 ## 2026-12-24 功能第六十二批 | 2.0.0（29） | 更新失败后的上一版恢复
 
 托管 MSI 更新返回失败时，先核验备份清单完整性，确认存在旧版安装包后提供「恢复上一版」：明确提示旧版安装程序可能拒绝降级，确认后以 msiexec /i /qn /norestart 重装旧版，再按注册表项与版本号核对是否回到旧版。结果分为已恢复、恢复失败、已执行但未能核实、无法恢复四种；备份损坏或没有旧版安装包时不提供恢复入口。原有的设置文件恢复保持不变。

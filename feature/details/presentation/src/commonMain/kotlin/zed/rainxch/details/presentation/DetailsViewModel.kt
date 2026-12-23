@@ -48,6 +48,7 @@ import zed.rainxch.core.domain.model.installation.InstallerType
 import zed.rainxch.core.domain.model.installation.isReallyInstalled
 import zed.rainxch.core.domain.model.repository.DiscoveryPlatform
 import zed.rainxch.core.domain.model.repository.FavoriteRepo
+import zed.rainxch.core.domain.model.repository.SourceEvidence
 import zed.rainxch.core.domain.model.reviews.ReviewTarget
 import zed.rainxch.core.domain.model.system.Platform
 import zed.rainxch.core.domain.network.Downloader
@@ -128,8 +129,10 @@ import zed.rainxch.githubstore.core.presentation.res.variant_unpinned_toast
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
 import kotlin.time.Clock.System
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import zed.rainxch.core.domain.system.DownloadStage as OrchestratorStage
 
 // The backend serves a copy up to an hour old, so re-reading a younger list can't return anything newer.
@@ -216,6 +219,38 @@ class DetailsViewModel(
         observeOrchestratorForDisplay()
         observeAutoTranslateSetting()
         observeReviewChanges()
+        observeSourceEvidence()
+    }
+
+    private fun observeSourceEvidence() {
+        viewModelScope.launch {
+            _state
+                .map { Triple(it.repository, it.selectedRelease, it.allReleases.map { release -> release.tagName }) }
+                .distinctUntilChanged()
+                .collect { (repo, release, tags) ->
+                    val evidence =
+                        repo?.let {
+                            SourceEvidence.of(
+                                sourceHost = it.sourceHost,
+                                publisher = release?.author?.login,
+                                owner = it.owner.login,
+                                pushedAtEpochSeconds =
+                                    it.pushedAt?.let { raw ->
+                                        runCatching { Instant.parse(raw).epochSeconds }.getOrNull()
+                                    },
+                                nowEpochSeconds = Clock.System.now().epochSeconds,
+                                releaseTags = tags,
+                                publishedAtEpochSeconds =
+                                    release?.publishedAt?.let { raw ->
+                                        runCatching { Instant.parse(raw).epochSeconds }.getOrNull()
+                                    },
+                            )
+                        }
+                    if (_state.value.sourceEvidence != evidence) {
+                        _state.update { current -> current.copy(sourceEvidence = evidence) }
+                    }
+                }
+        }
     }
 
     private fun observeReviewChanges() {

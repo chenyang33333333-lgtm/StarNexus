@@ -14,6 +14,7 @@ import zed.rainxch.core.domain.model.account.github.GithubUserProfile
 import zed.rainxch.core.domain.model.apk.ApkInspection
 import zed.rainxch.core.domain.model.installation.InstalledApp
 import zed.rainxch.core.domain.model.repository.DiscoveryPlatform
+import zed.rainxch.core.domain.model.repository.SourceEvidence
 import zed.rainxch.core.domain.model.system.SystemArchitecture
 import zed.rainxch.core.domain.utils.PlatformRelease
 import zed.rainxch.core.presentation.components.reviews.RatingSummaryUi
@@ -38,6 +39,7 @@ data class DetailsState(
     val userProfile: GithubUserProfile? = null,
     val repository: GithubRepoSummary? = null,
     val primaryAsset: GithubAsset? = null,
+    val sourceEvidence: SourceEvidence? = null,
     val installableAssets: ImmutableList<GithubAsset> = persistentListOf(),
     val selectedRelease: GithubRelease? = null,
     val allReleases: ImmutableList<GithubRelease> = persistentListOf(),

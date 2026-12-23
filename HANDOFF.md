@@ -1,5 +1,23 @@
 # 交接
 
+## 2026-12-24 功能第六十四批 | 2.0.2（31） | 详情页并入异常发布证据
+
+来源证据区块新增三类异常提示：发布者与所有者不一致、发布时间在未来、全部发布里重复版本标签，逐行以错误色显示。判定在 SourceEvidence.Notice（PUBLISHER_MISMATCH / FUTURE_RELEASE / DUPLICATE_TAG），DetailsViewModel 的监听输入扩展为仓库、选中发布、全部发布标签，发布时间用 kotlin.time.Instant 解析，失败按无证据。三语各新增 3 条，补登 whatsnew 31。
+
+桌面 JVM 编译通过，domain 360、data 331 项通过，spotlessApply 通过。未实测真实异常仓库渲染；Windows 更新链路的 ReleaseEvidence 保留独立实现用于更新前复核。下一步可做普通下载安装的来源绑定（消除发布者恒为未知），或把 WinGet、Scoop 目录纳入同一证据模型。
+
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例。第 57 至 62 批已本地提交，第 63、64 批未提交，远端 origin 未推送。
+
+## 2026-12-24 功能第六十三批 | 2.0.1（30） | 详情页统一来源证据
+
+详情页新增「来源证据」区块：托管平台、发布归属、维护状态、发布者。官方/第三方只在 GitHub、Codeberg、GitLab 上按发布者与所有者是否一致判定，其他 Forge 主机记为自建，缺证据显示未知；维护状态按最近推送，超过一年未提交为停滞，缺时间或未来时间为未知。
+
+模型在 core:domain 的 SourceEvidence，DetailsViewModel.observeSourceEvidence 监听仓库与选中发布后写入 RawDetailsState，经 RawDetailsStateMapper 到 DetailsState，UI 为 sections/SourceEvidence.kt，在 DetailsRoot 统计区之前。三语各新增 12 条，补登 whatsnew 30。
+
+桌面 JVM 编译通过，domain 358、data 331 项通过，spotlessApply 通过（Compose 函数命名已修正）。未实测真实渲染与多来源判定；WinGet、Scoop 目录证据未纳入同一模型。下一步可把 Windows 侧的 ReleaseEvidence 异常提示（发布者变更、重复 tag、未来日期）并入同一区块，或回到普通下载安装的来源绑定。
+
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例。第 57 至 62 批已本地提交，第 63 批未提交，远端 origin 未推送。
+
 ## 2026-12-24 功能第六十二批 | 2.0.0（29） | 更新失败后的上一版恢复
 
 托管 MSI 更新失败时核验备份清单，存在完整旧版安装包则提供「恢复上一版」，提示旧版安装程序可能拒绝降级，确认后以 msiexec /i /qn /norestart 重装并核对注册表版本。结果为已恢复、失败、未核实、无法恢复四种，备份损坏或无旧版安装包不提供入口。原有设置文件恢复不变。
