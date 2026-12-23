@@ -48,6 +48,7 @@ import zed.rainxch.core.domain.model.installation.InstallerType
 import zed.rainxch.core.domain.model.installation.isReallyInstalled
 import zed.rainxch.core.domain.model.repository.DiscoveryPlatform
 import zed.rainxch.core.domain.model.repository.FavoriteRepo
+import zed.rainxch.core.domain.model.repository.Runnability
 import zed.rainxch.core.domain.model.repository.SourceEvidence
 import zed.rainxch.core.domain.model.reviews.ReviewTarget
 import zed.rainxch.core.domain.model.system.Platform
@@ -222,6 +223,50 @@ class DetailsViewModel(
         observeAutoTranslateSetting()
         observeReviewChanges()
         observeSourceEvidence()
+        observeRunnability()
+    }
+
+    private data class RunnabilityInput(
+        val hasRelease: Boolean,
+        val installable: List<String>,
+        val assetCount: Int,
+        val supports: Boolean?,
+        val primary: String?,
+    )
+
+    private fun observeRunnability() {
+        viewModelScope.launch {
+            _state
+                .map {
+                    RunnabilityInput(
+                        hasRelease = it.selectedRelease != null,
+                        installable = it.installableAssets.map { asset -> asset.name },
+                        assetCount = it.selectedRelease?.assets?.size ?: 0,
+                        supports =
+                            it.selectedRelease?.let { release ->
+                                it.releasePlatforms[release.id]?.contains(it.devicePlatform)
+                            },
+                        primary = it.primaryAsset?.name,
+                    )
+                }.distinctUntilChanged()
+                .collect { input ->
+                    val verdict =
+                        if (input.hasRelease) {
+                            Runnability.assess(
+                                hasRelease = true,
+                                installableAssets = input.installable,
+                                assetCount = input.assetCount,
+                                supportsDevicePlatform = input.supports,
+                                primaryAssetName = input.primary,
+                            )
+                        } else {
+                            null
+                        }
+                    if (_state.value.runnability != verdict) {
+                        _state.update { current -> current.copy(runnability = verdict) }
+                    }
+                }
+        }
     }
 
     private fun observeSourceEvidence() {

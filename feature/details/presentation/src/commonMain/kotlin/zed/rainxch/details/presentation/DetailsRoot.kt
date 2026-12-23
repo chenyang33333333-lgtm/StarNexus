@@ -96,6 +96,7 @@ import zed.rainxch.details.presentation.components.sections.logs
 import zed.rainxch.details.presentation.components.sections.releaseChannel
 import zed.rainxch.details.presentation.components.sections.reviews
 import zed.rainxch.details.presentation.components.sections.sourceEvidence
+import zed.rainxch.details.presentation.components.sections.runnability
 import zed.rainxch.details.presentation.components.sections.stats
 import zed.rainxch.details.presentation.components.sections.whatsNew
 import zed.rainxch.details.presentation.components.states.ErrorState
@@ -661,6 +662,10 @@ fun DetailsScreen(
 
                         state.sourceEvidence?.let { evidence ->
                             sourceEvidence(evidence)
+                        }
+
+                        state.runnability?.let { verdict ->
+                            runnability(verdict)
                         }
 
                         state.stats?.let { stats ->

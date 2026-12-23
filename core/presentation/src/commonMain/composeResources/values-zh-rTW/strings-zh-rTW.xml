@@ -779,6 +779,13 @@
     <string name="source_notice_publisher_mismatch">發佈者與儲存庫擁有者不一致，安裝前請核實發佈者。</string>
     <string name="source_notice_future_release">發佈時間在未來，可能存在異常發佈時間。</string>
     <string name="source_notice_duplicate_tag">存在重複版本標籤，請核對發佈清單。</string>
+    <string name="runnability_title">可運行性</string>
+    <string name="runnability_ready">本機可安裝</string>
+    <string name="runnability_no_match">沒有適合本機的安裝套件</string>
+    <string name="runnability_unknown">暫無法判斷</string>
+    <string name="runnability_asset">建議安裝套件</string>
+    <string name="runnability_platform">該發佈只提供其他平台的安裝套件</string>
+    <string name="runnability_architecture">有安裝套件，但不匹配本機平台或架構</string>
     <string name="zentra_install_confirm">是否在複核後啟動 Windows 安裝程式？備份僅包含之前選擇的檔案。</string>
     <string name="zentra_install_launch">啟動 Windows 安裝程式</string>
     <string name="zentra_result_installed">已確認本機安裝版本與目標版本一致。</string>

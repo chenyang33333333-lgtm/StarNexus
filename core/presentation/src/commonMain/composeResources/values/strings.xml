@@ -1056,6 +1056,13 @@
     <string name="source_notice_publisher_mismatch">The release author differs from the repository owner. Verify the publisher before installing.</string>
     <string name="source_notice_future_release">The release date is in the future, which may mean an abnormal publish time.</string>
     <string name="source_notice_duplicate_tag">Duplicate version tags exist. Check the release list.</string>
+    <string name="runnability_title">Runnability</string>
+    <string name="runnability_ready">Installable on this device</string>
+    <string name="runnability_no_match">No installable package for this device</string>
+    <string name="runnability_unknown">Cannot be determined yet</string>
+    <string name="runnability_asset">Suggested package</string>
+    <string name="runnability_platform">This release only ships packages for other platforms</string>
+    <string name="runnability_architecture">Packages exist, but none match this device platform or architecture</string>
     <string name="zentra_install_confirm">Open Windows Installer after rechecking this update? The backup contains only the files you selected.</string>
     <string name="zentra_install_launch">Start Windows Installer</string>
     <string name="zentra_result_installed">Installed version verified.</string>

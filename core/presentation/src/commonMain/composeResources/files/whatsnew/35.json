@@ -1,0 +1,15 @@
+{
+  "versionCode": 35,
+  "versionName": "2.0.6",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "The details page shows a unified runnability verdict: installable on this device, no matching package, or unknown.",
+        "When nothing fits, it says whether the release only targets other platforms or has no package for this architecture, and names the suggested package when one exists."
+      ]
+    }
+  ]
+}

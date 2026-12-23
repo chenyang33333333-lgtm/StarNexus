@@ -1,5 +1,13 @@
 # 开发日志
 
+## 2026-12-24 功能第六十八批 | 2.0.6（35） | 统一可运行性判断
+
+详情页在来源证据之后新增「可运行性」区块，把散落的安装包匹配信息汇成一个结论：有匹配安装包时显示本机可安装并给出建议包名（优先主安装包）；没有匹配时区分该发布只提供其他平台的包、还是有包但不匹配本机平台或架构；未选中发布不显示区块，证据不足显示暂无法判断。
+
+判定在 core:domain 的 Runnability，复用 DetailsViewModel 已有的 installableAssets、primaryAsset、releasePlatforms 与 devicePlatform，不重复实现平台分类。新增 observeRunnability 监听输入变化，经 RawDetailsState、RawDetailsStateMapper 到 DetailsState，UI 为 sections/Runnability.kt。三语各新增 7 条，补登 whatsnew 35。
+
+桌面 JVM 编译通过，domain 367、data 340 项通过，无失败或跳过，spotlessApply 通过。新增 RunnabilityTest 五项覆盖就绪、无发布、平台不匹配、架构不匹配与证据不足。未实测详情页真实渲染；运行依赖（.NET、Java 等）缺口检测仍未并入该结论，本批只覆盖平台与安装包匹配。
+
 ## 2026-12-24 功能第六十七批 | 2.0.5（34） | 自建 Forgejo 来源键
 
 WindowsSource.parse 新增 forgejo: 来源键，格式 forgejo:主机/所有者/仓库，主机支持域名、可选端口与 localhost；主机必须含点号或为 localhost，所有者与仓库沿用既有段校验，多段嵌套、空段、结尾点号一律拒绝。此前这类自建实例在绑定与联合搜索里都会被判为非法来源。

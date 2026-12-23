@@ -1,5 +1,13 @@
 # 交接
 
+## 2026-12-24 功能第六十八批 | 2.0.6（35） | 统一可运行性判断
+
+详情页新增「可运行性」区块：本机可安装（含建议包名）、无匹配安装包（区分平台不匹配与架构不匹配）、暂无法判断；未选中发布时隐藏。判定在 core:domain 的 Runnability.assess，输入复用 DetailsViewModel 的 installableAssets、primaryAsset、releasePlatforms、devicePlatform，observeRunnability 负责写状态，UI 为 sections/Runnability.kt。三语各新增 7 条，补登 whatsnew 35。
+
+桌面 JVM 编译通过，domain 367、data 340 项通过，spotlessApply 通过。未实测真实渲染；运行依赖缺口未并入结论。下一步可做发布者记录的查看/清除界面，或评估 AI 智能中心最小范围。
+
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 67 批已本地提交，第 68 批未提交，远端 origin 未推送。
+
 ## 2026-12-24 功能第六十七批 | 2.0.5（34） | 自建 Forgejo 来源键
 
 WindowsSource.parse 支持 forgejo:主机/所有者/仓库（可带端口、支持 localhost），主机须含点号或为 localhost，所有者与仓库沿用段校验。WindowsInstallSourceBinder.sourceFor 对其他主机生成 forgejo 键，自建实例的安装可以绑定来源。既有 provider 行为不变，联合搜索的来源合法性检查也随之通过。

@@ -760,6 +760,13 @@
     <string name="source_notice_publisher_mismatch">发布者与仓库所有者不一致，安装前请核实发布者。</string>
     <string name="source_notice_future_release">发布时间在未来，可能存在异常发布时间。</string>
     <string name="source_notice_duplicate_tag">存在重复版本标签，请核对发布列表。</string>
+    <string name="runnability_title">可运行性</string>
+    <string name="runnability_ready">本机可安装</string>
+    <string name="runnability_no_match">没有适合本机的安装包</string>
+    <string name="runnability_unknown">暂无法判断</string>
+    <string name="runnability_asset">建议安装包</string>
+    <string name="runnability_platform">该发布只提供其他平台的安装包</string>
+    <string name="runnability_architecture">有安装包，但不匹配本机平台或架构</string>
     <string name="zentra_install_confirm">是否在复核后启动 Windows 安装程序？备份仅包含之前选择的文件。</string>
     <string name="zentra_install_launch">启动 Windows 安装程序</string>
     <string name="zentra_result_installed">已核实本机安装版本与目标版本一致。</string>
