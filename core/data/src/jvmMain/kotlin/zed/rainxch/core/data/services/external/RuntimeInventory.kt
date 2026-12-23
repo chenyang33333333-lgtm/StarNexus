@@ -1,7 +1,10 @@
 package zed.rainxch.core.data.services.external
 
 object RuntimeInventory {
-    enum class Family(val title: String, expression: String) {
+    enum class Family(
+        val title: String,
+        expression: String,
+    ) {
         DOTNET(
             ".NET",
             """(?:Microsoft )?(?:\.NET(?: Core)? (?:Desktop )?Runtime|Windows Desktop Runtime|ASP\.NET Core (?:Shared Framework|Runtime))\b""",
@@ -24,4 +27,6 @@ object RuntimeInventory {
         Family.entries.associateWith { family ->
             apps.filter { family.matches(it.label) }.distinctBy { it.id }
         }
+
+    fun missing(apps: List<WindowsInventory>): Set<Family> = classify(apps).filterValues { it.isEmpty() }.keys
 }

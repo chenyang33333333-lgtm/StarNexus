@@ -1,5 +1,15 @@
 # 交接
 
+## 2026-12-24 功能第六十九批 | 2.0.7（36） | 运行依赖检测独立入口
+
+Windows 菜单新增「运行依赖检测」（showRuntimeInventory，RuntimeDialog.kt），直接扫描注册表列出五类运行时，未检测到的明确标注，并附便携版不写注册表的说明。RuntimeInventory 新增 missing()。三语各新增 2 条，补登 whatsnew 36。
+
+起因是用户以为本机没有任何运行依赖；实测 .NET 8.0.21、.NET Framework 4.8.1、WebView2 159、VC++ 14.42 都在，PATH 的 python 是商店占位符，Java 未入 PATH。识别规则无需修改，问题是入口太隐蔽。
+
+桌面 JVM 编译通过，domain 367、data 341 项通过，spotlessApply 通过。用户已实测运行依赖检测对话框与详情页区块，结果正常。下一步可做发布者记录查看/清除，或 AI 智能中心最小范围。
+
+本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 68 批已本地提交，第 69 批未提交，远端 origin 未推送。
+
 ## 2026-12-24 功能第六十八批 | 2.0.6（35） | 统一可运行性判断
 
 详情页新增「可运行性」区块：本机可安装（含建议包名）、无匹配安装包（区分平台不匹配与架构不匹配）、暂无法判断；未选中发布时隐藏。判定在 core:domain 的 Runnability.assess，输入复用 DetailsViewModel 的 installableAssets、primaryAsset、releasePlatforms、devicePlatform，observeRunnability 负责写状态，UI 为 sections/Runnability.kt。三语各新增 7 条，补登 whatsnew 35。

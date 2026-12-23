@@ -1,5 +1,9 @@
 # Zentra（臻途）重构计划
 
+## 2026-12-24 功能第六十九批 | 2.0.7（36） | 运行依赖检测独立入口
+
+Windows 菜单新增独立「运行依赖检测」，不再依赖本机软件清单是否保存；五类运行时列出已装条目或未检测到，附便携版说明。RuntimeInventory 新增 missing()，三语各新增 2 条，补登 whatsnew 36。桌面 JVM 编译通过，domain 367、data 341 项通过，spotlessApply 通过，未实测对话框渲染。
+
 ## 2026-12-24 功能第六十八批 | 2.0.6（35） | 统一可运行性判断
 
 详情页新增「可运行性」区块，统一给出可安装与建议包名、平台不匹配、架构不匹配、暂无法判断四种结论。判定在 core:domain 的 Runnability，复用既有平台分类结果，UI 为 sections/Runnability.kt。三语各新增 7 条，补登 whatsnew 35。桌面 JVM 编译通过，domain 367、data 340 项通过，spotlessApply 通过。未实测真实渲染，运行依赖缺口未并入结论。

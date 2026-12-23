@@ -682,6 +682,8 @@
     <string name="zentra_runtime_title">运行依赖检测</string>
     <string name="zentra_runtime_hint">仅按已安装应用名称匹配。未知项仍可能已安装，版本和架构兼容性未经验证。</string>
     <string name="zentra_runtime_unknown">未知</string>
+    <string name="zentra_runtime_missing">未检测到</string>
+    <string name="zentra_runtime_note">未检测到不代表未安装：便携版和手动解压的运行时不会写入注册表。</string>
     <string name="zentra_portable_title">便携应用</string>
     <string name="zentra_portable_add">登记 EXE 和数据目录（仅记录路径）</string>
     <string name="zentra_portable_data">选择已有数据目录</string>

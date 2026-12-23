@@ -701,6 +701,8 @@
     <string name="zentra_runtime_title">執行階段偵測</string>
     <string name="zentra_runtime_hint">僅依已安裝應用程式名稱比對。未知項仍可能已安裝，版本和架構相容性未經驗證。</string>
     <string name="zentra_runtime_unknown">未知</string>
+    <string name="zentra_runtime_missing">未偵測到</string>
+    <string name="zentra_runtime_note">未偵測到不代表未安裝：可攜版與手動解壓的執行階段不會寫入登錄檔。</string>
     <string name="zentra_portable_title">可攜應用程式</string>
     <string name="zentra_portable_add">登記 EXE 和資料目錄（僅記錄路徑）</string>
     <string name="zentra_portable_data">選擇已有資料目錄</string>

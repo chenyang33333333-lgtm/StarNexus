@@ -71,6 +71,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_backup_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_collection_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_portable_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_queue_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_setup_list
 import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
@@ -361,6 +362,10 @@ fun main(args: Array<String>) {
                         Item(
                             text = stringResource(Res.string.win_inventory),
                             onClick = { desktopScope.launch { owner.chooseWindowsApps() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.zentra_runtime_title),
+                            onClick = { desktopScope.launch { owner.showRuntimeInventory() } },
                         )
                     }
                     Item(

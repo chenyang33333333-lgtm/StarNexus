@@ -978,6 +978,8 @@
     <string name="zentra_runtime_title">Runtime inventory</string>
     <string name="zentra_runtime_hint">Matches installed app names only. Unknown entries may still be installed. Compatibility is unverified.</string>
     <string name="zentra_runtime_unknown">Unknown</string>
+    <string name="zentra_runtime_missing">Not detected</string>
+    <string name="zentra_runtime_note">Not detected does not mean not installed: portable and manually extracted runtimes do not appear in the registry.</string>
     <string name="zentra_portable_title">Portable apps</string>
     <string name="zentra_portable_add">Register EXE and data folder (reference only)</string>
     <string name="zentra_portable_data">Select existing data folder</string>
