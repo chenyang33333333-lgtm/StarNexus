@@ -47,6 +47,7 @@ import java.net.PasswordAuthentication
 import java.net.Proxy
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -238,9 +239,18 @@ class DesktopDownloader(
         identity: AssetIdentity?,
         emit: suspend (DownloadProgress) -> Unit,
     ) {
+        val managed = managedName.matches(destination.name)
+        if (managed) {
+            for (path in listOf(destination, partFile, metaFile).map { it.toPath() }) {
+                require(Files.notExists(path, LinkOption.NOFOLLOW_LINKS) || Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+            }
+            require(identity != null && identity.assetId > 0 && identity.size > 0 && !identity.digest.isNullOrBlank())
+            require(metaFile.length() <= 4096L)
+        }
         val stored = readIdentity(metaFile)
         val reusable =
-            PartialOwnership.decideReuse(
+            (!managed || (identity != null && stored == PartialIdentity(identity.assetId, identity.digest, identity.size) &&
+                partFile.length() < identity.size)) && PartialOwnership.decideReuse(
                 partExists = partFile.exists(),
                 partLength = if (partFile.exists()) partFile.length() else 0L,
                 meta = stored,
@@ -588,6 +598,7 @@ class DesktopDownloader(
     ) : Exception(cause)
 
     companion object {
+        private val managedName = Regex("Zentra-update-v1-[a-f0-9]{64}[.]pending")
         private const val DEFAULT_BUFFER_SIZE = 64 * 1024
         private const val MAX_RESTARTS = 2
     }

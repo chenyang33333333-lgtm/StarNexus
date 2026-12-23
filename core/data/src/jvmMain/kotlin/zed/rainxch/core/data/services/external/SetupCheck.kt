@@ -14,6 +14,9 @@ data class SetupCheck(
     val version: String = "",
     val asset: GithubAsset? = null,
     val releaseId: Long? = null,
+    val repositoryId: Long? = null,
+    val candidates: List<String> = emptyList(),
+    val evidence: ReleaseEvidence? = null,
 ) {
     fun deferredDownload(source: WindowsSource, repositoryId: Long): DownloadSpec? {
         val file = asset ?: return null
@@ -50,6 +53,7 @@ data class SetupCheck(
         UNKNOWN,
         CONFLICT,
         CATALOG,
+        RELEASE_LINKS,
         UNSUPPORTED,
         FAILED,
     }

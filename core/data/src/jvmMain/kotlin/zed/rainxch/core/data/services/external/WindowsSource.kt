@@ -1,6 +1,5 @@
 package zed.rainxch.core.data.services.external
 
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -12,15 +11,20 @@ class WindowsSource private constructor(
     val key: String get() = "$provider:$identifier"
     val identity: String get() = key.lowercase()
 
-    fun queryWinGet(): String {
+    fun queryWinGet(): String = readWinGet(arguments())
+
+    internal fun readWinGet(args: List<String>): String {
         require(provider == "winget")
-        val root = System.getenv("USERPROFILE") ?: throw IOException("WinGet")
-        val exe = File(root, "AppData/Local/Microsoft/WindowsApps/winget.exe")
-        val process = ProcessBuilder(listOf(exe.absolutePath) + arguments()).redirectErrorStream(true).start()
+        require(args.first() in setOf("show", "list"))
+        val exe = PackageCatalogs.executable()
+        if (!exe.isAbsolute || !exe.isFile) throw IOException("WinGet")
+        val process = ProcessBuilder(listOf(exe.absolutePath) + args).redirectErrorStream(true).start()
         try {
             process.outputStream.close()
             val output = CompletableFuture.supplyAsync {
-                process.inputStream.bufferedReader().use { it.readText().take(32768) }
+                val bytes = process.inputStream.use { it.readNBytes(131073) }
+                if (bytes.size > 131072) throw IOException("WinGet")
+                bytes.decodeToString(throwOnInvalidSequence = true)
             }
             if (!process.waitFor(40, TimeUnit.SECONDS) || process.exitValue() != 0) throw IOException("WinGet")
             return output.get(5, TimeUnit.SECONDS).trim().ifBlank { throw IOException("WinGet") }
@@ -49,6 +53,12 @@ class WindowsSource private constructor(
             val id = text.substringAfter(':')
             val valid = when (provider) {
                 "winget" -> winId.matches(id)
+                "gitlab" -> {
+                    val parts = id.split('/')
+                    parts.size in 2..20 && parts.all {
+                        it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,149}")) && ".." !in it && !it.endsWith('.')
+                    }
+                }
                 "github", "codeberg", "scoop" -> {
                     val parts = id.split('/')
                     parts.size == 2 && parts.all { segment.matches(it) && ".." !in it && !it.endsWith('.') }

@@ -14,6 +14,42 @@ import zed.rainxch.core.domain.system.InstallPolicy
 
 class SetupCheckTest {
     private val arch = SystemArchitecture.X86_64
+
+    @Test
+    fun evidenceUsesStableAuthorAndIndependentPushDate() {
+        val author = zed.rainxch.core.domain.model.account.github.GithubUser(1, "release-bot", "", "")
+        val stable = release.copy(author = author, publishedAt = "2025-01-01T00:00:00Z")
+        val beta = release.copy(isPrerelease = true, publishedAt = "2026-01-01T00:00:00Z")
+        val info = ReleaseEvidence.from(listOf(stable, beta), "2024-01-01T00:00:00Z")
+        val now = java.time.Instant.parse("2026-01-02T00:00:00Z")
+        assertEquals("release-bot", info.author)
+        assertEquals(ReleaseEvidence.Activity.OLD_PUSH, info.activity(now))
+        assertEquals(ReleaseEvidence.Activity.RECENT_PUSH, info.copy(pushed = now).activity(now))
+        assertEquals(ReleaseEvidence.Activity.UNKNOWN, info.copy(pushed = now.plusSeconds(1)).activity(now))
+        assertEquals(ReleaseEvidence.Activity.ARCHIVED, info.copy(archived = true).activity(now))
+    }
+
+    @Test
+    fun flagsOnlyDistinctStableReleasesAndAllowsClockSkew() {
+        val now = java.time.Instant.parse("2026-01-01T00:00:00Z")
+        val user = zed.rainxch.core.domain.model.account.github.GithubUser(1, "first", "", "")
+        val old = release.copy(author = user, publishedAt = now.toString())
+        val latest = old.copy(id = 2, tagName = "2.0", publishedAt = now.plusSeconds(300).toString())
+        val beta = latest.copy(id = 3, author = user.copy(login = "beta"), isPrerelease = true)
+        assertTrue(ReleaseEvidence.from(listOf(old, beta, latest, latest), null).notices(now).isEmpty())
+        val changed = latest.copy(id = 4, author = user.copy(login = "second"), publishedAt = now.plusSeconds(301).toString())
+        val info = ReleaseEvidence.from(listOf(old, latest, changed), null)
+        assertEquals(ReleaseEvidence.Notice.entries.toList(), info.notices(now))
+        assertEquals("first", info.previousAuthor)
+    }
+
+    @Test
+    fun invalidEvidenceStaysUnknown() {
+        assertNull(ReleaseEvidence.from(emptyList(), "invalid").pushed)
+        assertNull(ReleaseEvidence.display("NOASSERTION"))
+        assertNull(ReleaseEvidence.display("MIT\u202Etxt"))
+        assertEquals("Apache-2.0", ReleaseEvidence.display(" Apache-2.0 "))
+    }
     private val exe = GithubAsset(1L, "app-x64.exe", "", 123L, "https://example.org/app.exe")
     private val zip = exe.copy(name = "app-win-x64-portable.zip")
     private val release = GithubRelease(

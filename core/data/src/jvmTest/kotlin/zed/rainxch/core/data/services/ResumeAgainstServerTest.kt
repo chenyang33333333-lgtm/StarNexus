@@ -12,6 +12,13 @@ import zed.rainxch.core.data.download.PartialIdentity
 import zed.rainxch.core.data.download.PartialNaming
 import zed.rainxch.core.data.download.PartialRetry
 import zed.rainxch.core.data.network.DesktopDigestVerifier
+import zed.rainxch.core.data.services.external.BoundVersion
+import zed.rainxch.core.data.services.external.ManagedDownload
+import zed.rainxch.core.data.services.external.SetupCheck
+import zed.rainxch.core.data.services.external.WindowsInventory
+import zed.rainxch.core.data.services.external.WindowsSource
+import zed.rainxch.core.data.services.external.WindowsUpdates
+import zed.rainxch.core.domain.model.account.github.GithubAsset
 import zed.rainxch.core.domain.network.AssetIdentity
 import zed.rainxch.core.domain.utils.AssetFileName
 import java.io.File
@@ -35,6 +42,37 @@ class ResumeAgainstServerTest {
     private val scopedName = AssetFileName.scoped("owner", "repo", "app.apk")
     private val identity =
         AssetIdentity(assetId = 42L, digest = "sha256:" + sha256Hex(body), size = body.size.toLong())
+
+    @Test
+    fun managedUpdateResumesAfterSweepOnlyWithMatchingMetadata() = runBlocking {
+        val asset = GithubAsset(
+            identity.assetId, "tool.exe", "", identity.size,
+            "https://github.com/org/tool/releases/download/2.0/tool.exe", digest = identity.digest,
+        )
+        fun review() = WindowsUpdates.Result(
+            requireNotNull(WindowsSource.parse("github:org/tool")),
+            WindowsInventory("local", "Tool", "1.0", "Example"),
+            SetupCheck(SetupCheck.State.INSTALLER, "2.0", asset, 10, 11),
+            BoundVersion.UPDATE,
+        )
+        for (matches in listOf(true, false)) {
+            withServer(Mode.HONOUR_RANGE) { server ->
+                withTempDownloadsDir { dir ->
+                    val name = ManagedDownload.pendingName(review())
+                    File(dir, PartialNaming.part(name)).writeBytes(body.copyOf(resumeFrom.toInt()))
+                    val stored = PartialIdentity(if (matches) identity.assetId else 999L, identity.digest, identity.size)
+                    File(dir, PartialNaming.meta(name)).writeText(stored.serialize())
+                    val downloader = newDownloader(dir)
+                    downloader.reclaimOrphanedPartials(emptySet())
+                    val fresh = review()
+                    assertEquals(if (matches) resumeFrom else 0L, ManagedDownload.resumeBytes(fresh, dir))
+                    downloader.download(server.url, ManagedDownload.pendingName(fresh), true, identity).toList()
+                    assertContentEquals(body, File(dir, name).readBytes())
+                    assertEquals(if (matches) "bytes=$resumeFrom-" else null, server.ranges.single())
+                }
+            }
+        }
+    }
 
     @Test
     fun a_206_at_the_requested_offset_resumes_and_lands_the_whole_asset() =

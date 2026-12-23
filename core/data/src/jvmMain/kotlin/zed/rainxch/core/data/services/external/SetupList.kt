@@ -7,7 +7,66 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 
 class SetupList private constructor(val rows: List<String>) {
+    private val linkedRows by lazy {
+        buildMap {
+            for (row in rows) {
+                row.split(" | ").drop(1).forEach { put(it.lowercase(), row) }
+            }
+        }
+    }
+
+    internal fun rowFor(source: WindowsSource): String = linkedRows[source.identity] ?: "update | " + source.key
+
+    internal fun identityOf(key: String): String {
+        val identity = key.lowercase()
+        return linkedRows[identity]?.split(" | ")?.get(1)?.lowercase() ?: identity
+    }
+
     val text: String get() = rows.joinToString("\n")
+
+    val categories: Map<String, Int> get() = rows.groupingBy { it.substringBefore(" | ") }.eachCount()
+
+    fun sourceChoices(): List<Pair<String, WindowsSource>> = rows.flatMap { row ->
+        row.split(" | ").drop(1).map { row to requireNotNull(WindowsSource.parse(it)) }
+    }
+
+    fun alternatives(source: WindowsSource): List<Pair<String, WindowsSource>> {
+        val row = linkedRows[source.identity] ?: return emptyList()
+        return SetupList(listOf(row)).sourceChoices().filterNot { it.second.identity == source.identity }
+    }
+
+    fun selectCategories(selected: Set<String>): SetupList {
+        require(selected.isNotEmpty() && categories.keys.containsAll(selected))
+        return SetupList(rows.filter { it.substringBefore(" | ") in selected })
+    }
+
+    fun renameCategory(from: String, to: String): SetupList {
+        val name = to.trim()
+        require(from in categories && name.length in 1..48 && '|' !in to)
+        require(to.none { it.isISOControl() || it.category == CharCategory.FORMAT })
+        return parse(rows.joinToString("\n") {
+            if (it.substringBefore(" | ") == from) name + " | " + it.substringAfter(" | ") else it
+        })
+    }
+
+    data class ImportPreview(val additions: SetupList, val known: List<String>, val conflicts: List<String>)
+
+    fun previewImport(incoming: SetupList): ImportPreview {
+        val additions = mutableListOf<String>()
+        val known = mutableListOf<String>()
+        val conflicts = mutableListOf<String>()
+        for (row in incoming.rows) {
+            val keys = row.split(" | ").drop(1).map { it.lowercase() }
+            val matches = keys.mapNotNull { linkedRows[it] }.distinct()
+            when {
+                matches.isEmpty() -> additions.add(row)
+                keys.size == 1 || (matches.size == 1 && matches.single().split(" | ").drop(1).map { it.lowercase() } == keys) ->
+                    known.add(row)
+                else -> conflicts.add(row + "\n    ↔ " + matches.joinToString("\n    ↔ "))
+            }
+        }
+        return ImportPreview(SetupList(additions), known, conflicts)
+    }
 
     fun merge(incoming: SetupList): SetupList {
         val known = rows.flatMap { it.split(" | ").drop(1) }.map { it.lowercase() }.toSet()
@@ -24,10 +83,26 @@ class SetupList private constructor(val rows: List<String>) {
 
     private fun encoded(): String = HEADER + "\n" + text + "\n"
 
-    fun save() = saveTo(localFile())
+    fun addProjects(category: String, projects: List<FederatedSearch.Project>): SetupList {
+        val group = category.trim()
+        require(group.length in 1..48 && '|' !in group && category.none { it.isISOControl() || it.category == CharCategory.FORMAT })
+        require(projects.isNotEmpty())
+        val additions = projects.map { project ->
+            val raw = project.source.name + ":" + project.path
+            val source = requireNotNull(WindowsSource.parse(raw))
+            require(source.key == raw)
+            group + " | " + source.key
+        }
+        return merge(parse(additions.joinToString("\n")))
+    }
 
-    internal fun saveTo(file: File) {
-        if (file.exists()) replace(backup(file), read(file).encoded())
+    fun save(original: String? = null) = saveTo(localFile(), original)
+
+    internal fun saveTo(file: File, original: String? = null) = synchronized(writeLock) {
+        val previous = if (file.exists()) read(file) else null
+        if (original != null && previous?.text.orEmpty() != original) throw java.util.ConcurrentModificationException()
+        if (previous?.text == text) return@synchronized
+        if (previous != null) replace(backup(file), previous.encoded())
         replace(file, encoded())
     }
 
@@ -42,6 +117,7 @@ class SetupList private constructor(val rows: List<String>) {
     }
 
     companion object {
+        private val writeLock = Any()
         private const val HEADER = "Zentra-Setup-List/1"
         private const val MAX_BYTES = 1048576
 

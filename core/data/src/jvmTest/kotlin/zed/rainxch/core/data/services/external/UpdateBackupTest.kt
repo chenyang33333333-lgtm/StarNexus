@@ -77,6 +77,36 @@ class UpdateBackupTest {
     }
 
     @Test
+    fun recoversOnlyIntactSettingsFromDamagedBackup() = fixture { root, files ->
+        val other = root.resolve("other.JSON").apply { writeText("{}") }
+        val script = root.resolve("config.ini.cmd").apply { writeText("sample") }
+        val folder = UpdateBackup.create(root, origin, "1.0", files + other + script)
+        val snapshot = UpdateBackup.inspect(folder)
+        folder.resolve("tool.exe").delete()
+        folder.resolve(other.name).writeText("[]")
+        folder.resolve("extra.ini").writeText("extra")
+        val settings = UpdateBackup.verify(folder, snapshot).recoverable(snapshot)
+        assertEquals(listOf("设置.ini"), settings.map { it.name })
+        val copy = UpdateBackup.recoverSettings(folder, root, snapshot, settings)
+        assertEquals(listOf("设置.ini"), copy.list()!!.toList())
+        assertEquals("value=1", copy.resolve("设置.ini").readText())
+        assertTrue(folder.resolve(script.name).exists())
+    }
+
+    @Test
+    fun refusesChangedApprovalOrNestedDestination() = fixture { root, files ->
+        val folder = UpdateBackup.create(root, origin, "1.0", files)
+        val snapshot = UpdateBackup.inspect(folder)
+        val settings = UpdateBackup.verify(folder, snapshot).recoverable(snapshot)
+        assertFailsWith<IllegalArgumentException> { UpdateBackup.recoverSettings(folder, folder, snapshot, settings) }
+        assertFailsWith<IllegalArgumentException> { UpdateBackup.recoverSettings(folder, root, snapshot, snapshot.files) }
+        folder.resolve("设置.ini").writeText("value=2")
+        assertFailsWith<IllegalArgumentException> { UpdateBackup.recoverSettings(folder, root, snapshot, settings) }
+        assertFailsWith<IllegalArgumentException> { UpdateBackup.recoverSettings(folder, root, snapshot, emptyList()) }
+        assertFalse(root.list()!!.any { it.startsWith("Zentra-restored-") })
+    }
+
+    @Test
     fun rejectsDuplicateNamesAndFolders() = fixture { root, files ->
         assertFailsWith<IllegalArgumentException> { UpdateBackup.create(root, origin, "1", files + files.first()) }
         assertFailsWith<IllegalArgumentException> { UpdateBackup.create(root, origin, "1", listOf(root)) }

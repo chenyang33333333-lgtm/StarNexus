@@ -9,6 +9,35 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 class BackupProductTest {
+    private val current = "{12345678-ABCD-1234-5678-123456789ABC}"
+    private val previous = "{12345678-ABCD-1234-5678-123456789ABD}"
+    private val family = "{12345678-ABCD-1234-5678-123456789ABE}"
+
+    @Test
+    fun requiresInstallerMarkerAndValidCode() {
+        fun inventory(code: String, flag: String) =
+            WindowsInventory.parse(listOf("key\\$code\tExample\t2.0\tTest\t$flag")).single()
+        assertEquals(current, inventory(current.lowercase(), "1").msiCode)
+        assertEquals(null, inventory(current, "0").msiCode)
+        assertEquals(null, inventory("invalid", "1").msiCode)
+        assertEquals(null, inventory("{00000000-0000-0000-0000-000000000000}", "1").msiCode)
+    }
+
+    @Test
+    fun familyRequiresReferenceBoundToInstalledVersion() {
+        val app = WindowsInventory("id", "Example", "2.0", "Test", current)
+        val old = BackupProduct(Status.CONSISTENT, "Example", "1.0", previous, family)
+        val ref = old.copy(productCode = current, version = "2.0")
+        assertEquals(BackupProduct.Identity.EXACT, ref.identity(app, null))
+        assertEquals(BackupProduct.Identity.UNKNOWN, old.identity(app, null))
+        assertEquals(BackupProduct.Identity.FAMILY, old.identity(app, ref))
+        assertEquals(BackupProduct.Identity.CONFLICT, old.identity(app, ref.copy(upgradeCode = previous)))
+        assertEquals(BackupProduct.Identity.CONFLICT, old.identity(app, ref.copy(status = Status.OTHER_VERSION)))
+        assertEquals(BackupProduct.Identity.CONFLICT, old.identity(app, old))
+        assertEquals(BackupProduct.Identity.UNKNOWN, old.identity(app, ref.copy(upgradeCode = null)))
+        assertEquals(BackupProduct.Identity.UNKNOWN, old.copy(status = Status.OTHER_PRODUCT).identity(app, ref))
+    }
+
     @Test
     fun comparesWholeNameAndNumericVersion() {
         fun compare(vararg values: String) = BackupProduct.compare(values.toList(), "Editor", "v1.10").status
@@ -32,13 +61,18 @@ class BackupProductTest {
                     "\$db=\$i.GetType().InvokeMember('OpenDatabase','InvokeMethod',\$null,\$i,@([string]\$env:ZENTRA_FILE,[int]3)); " +
                     "foreach (\$sql in @('CREATE TABLE Property (Property CHAR(72) NOT NULL, Value CHAR(255) NOT NULL PRIMARY KEY Property)'," +
                     "'INSERT INTO Property (Property, Value) VALUES (''ProductName'', ''Example'')'," +
+                    "'INSERT INTO Property (Property, Value) VALUES (''ProductCode'', ''$current'')'," +
+                    "'INSERT INTO Property (Property, Value) VALUES (''UpgradeCode'', ''$family'')'," +
                     "'INSERT INTO Property (Property, Value) VALUES (''ProductVersion'', ''1.2.0'')')) { " +
                     "\$v=\$db.GetType().InvokeMember('OpenView','InvokeMethod',\$null,\$db,@(\$sql)); " +
                     "\$v.GetType().InvokeMember('Execute','InvokeMethod',\$null,\$v,\$null) }; " +
                     "\$db.GetType().InvokeMember('Commit','InvokeMethod',\$null,\$db,\$null)",
                 file,
             )
-            assertEquals(Status.CONSISTENT, BackupProduct.inspect(file, "Example", "v1.2").status)
+            val metadata = BackupProduct.inspect(file, "Example", "v1.2")
+            assertEquals(Status.CONSISTENT, metadata.status)
+            assertEquals(current, metadata.productCode)
+            assertEquals(family, metadata.upgradeCode)
         } finally {
             file.delete()
             dir.delete()

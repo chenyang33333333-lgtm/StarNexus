@@ -59,6 +59,12 @@ import zed.rainxch.githubstore.core.presentation.res.tweaks_title
 import zed.rainxch.githubstore.core.presentation.res.win_inventory
 import zed.rainxch.githubstore.core.presentation.res.win_lookup
 import zed.rainxch.githubstore.core.presentation.res.zentra_backup_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_alt_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_collection_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_portable_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_setup_list
 import zed.rainxch.githubstore.core.presentation.res.zentra_queue_title
 import zed.rainxch.githubstore.desktop.WindowStateStore
@@ -202,6 +208,30 @@ fun main(args: Array<String>) {
                         onClick = { desktopScope.launch { owner.editSetupList { deepLinkUri = it } } },
                     )
                     if (DesktopOs.isWindows) {
+                        Item(
+                            text = stringResource(Res.string.zentra_search_title),
+                            onClick = { desktopScope.launch { owner.searchProjects() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.zentra_alt_title),
+                            onClick = { desktopScope.launch { owner.browseAlternatives { deepLinkUri = it } } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.zentra_collection_title),
+                            onClick = { desktopScope.launch { owner.favoriteCollections() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.zentra_zip_title),
+                            onClick = { desktopScope.launch { owner.extractPortableZip() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.zentra_portable_title),
+                            onClick = { desktopScope.launch { owner.managePortableApps() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.zentra_updates_title),
+                            onClick = { desktopScope.launch { owner.checkManagedUpdates() } },
+                        )
                         Item(
                             text = stringResource(Res.string.zentra_backup_title),
                             onClick = { desktopScope.launch { owner.manageBackups() } },

@@ -1,0 +1,43 @@
+package zed.rainxch.core.data.services.external
+
+class SearchSession(
+    private val term: String,
+    private val sources: List<FederatedSearch.Source>,
+    private val lookup: suspend (FederatedSearch.Source, String, Int) -> Page,
+) {
+    data class Page(val hits: List<FederatedSearch.Hit>, val next: Int? = null)
+
+    private class Cursor {
+        var next: Int? = 1
+        val items = linkedMapOf<String, FederatedSearch.Hit>()
+    }
+
+    private val cursors = sources.associateWith { Cursor() }
+    private var limit = 0
+    private val failures = linkedSetOf<FederatedSearch.Source>()
+
+    val hasMore: Boolean get() = limit < 600 && cursors.values.any { it.next != null || it.items.size > limit }
+
+    suspend fun load(setup: SetupList): FederatedSearch.Results {
+        require(hasMore)
+        limit += 30
+        val response = FederatedSearch.search(term, sources, setup, limit) { source, query ->
+            val cursor = cursors.getValue(source)
+            val page = cursor.next
+            if (page != null && cursor.items.size < limit) {
+                val result = lookup(source, query, page)
+                require(result.next == null || result.next > page)
+                result.hits.forEach { cursor.items.putIfAbsent(it.path.lowercase(), it) }
+                cursor.next = result.next.takeIf { result.hits.isNotEmpty() }
+            }
+            cursor.items.values.toList()
+        }
+        failures.addAll(response.failed)
+        if (response.failed.isEmpty()) return response.copy(failed = failures.toList())
+        failures.forEach { cursors.getValue(it).next = null }
+        val retained = FederatedSearch.search(term, sources, setup, limit) { source, _ ->
+            cursors.getValue(source).items.values.toList()
+        }
+        return retained.copy(failed = failures.toList())
+    }
+}

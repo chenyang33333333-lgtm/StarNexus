@@ -631,6 +631,18 @@ class DesktopInstaller(
         }
     }
 
+    internal suspend fun handOffManagedMsi(file: File, digest: String, subject: String): Int {
+        require(platform == Platform.WINDOWS && file.extension.equals("msi", true))
+        require(WindowsPackageReview.check(file, digest) {
+            it.status == "Valid" && it.publisher == subject && it.matches == true
+        })
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        return ProcessBuilder(
+            File(System.getenv("SystemRoot"), "System32/msiexec.exe").absolutePath,
+            "/i", file.absolutePath, "/norestart",
+        ).start().waitFor()
+    }
+
     private fun installWindows(
         file: File,
         ext: String,

@@ -5,12 +5,21 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import zed.rainxch.core.data.services.WindowsPackageReview
 import zed.rainxch.core.data.services.external.WindowsInventory
+import zed.rainxch.core.data.services.external.RuntimeInventory
+import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_dotnet_check
+import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_hint
+import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_unknown
 import zed.rainxch.core.data.services.external.WindowsSource
 import zed.rainxch.githubstore.core.presentation.res.win_lookup
 import zed.rainxch.githubstore.core.presentation.res.win_input
 import zed.rainxch.githubstore.core.presentation.res.win_lookup_failed
 import zed.rainxch.githubstore.core.presentation.res.win_binding
 import zed.rainxch.githubstore.core.presentation.res.win_conflict
+import zed.rainxch.githubstore.core.presentation.res.zentra_binding_pick
+import zed.rainxch.githubstore.core.presentation.res.zentra_binding_missing
+import zed.rainxch.githubstore.core.presentation.res.zentra_binding_clear
+import zed.rainxch.githubstore.core.presentation.res.zentra_binding_confirm
 import zed.rainxch.githubstore.core.presentation.res.Res
 import zed.rainxch.githubstore.core.presentation.res.win_review
 import zed.rainxch.githubstore.core.presentation.res.win_unsigned
@@ -112,13 +121,40 @@ internal suspend fun Window.chooseWindowsApps() {
         val previous = withContext(Dispatchers.IO) { WindowsInventory.previousBindings() }
         val options = mutableListOf(getString(Res.string.win_cancel), getString(Res.string.zentra_setup_save))
         if (previous != null) options.add(getString(Res.string.zentra_setup_previous))
+        val runtimeAction = options.size
+        options.add(getString(Res.string.zentra_runtime_title))
+        val clearMissing = mutableSetOf<String>()
         while (true) {
             val action = JOptionPane.showOptionDialog(
                 this, content, title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
                 null, options.toTypedArray(), options.first(),
             )
             if (action <= 0) return
+            if (action == runtimeAction) {
+                val unknown = getString(Res.string.zentra_runtime_unknown)
+                val report = RuntimeInventory.classify(apps).entries.joinToString("\n\n") { (family, matches) ->
+                    val details = matches.joinToString("\n") { app ->
+                        listOf(app.label, app.version, app.publisher).filter { it.isNotBlank() }.joinToString(" · ")
+                    }
+                    family.title + "\n" + details.ifEmpty { unknown }
+                }
+                val output = javax.swing.JTextArea(report, 18, 65).apply {
+                    isEditable = false
+                    caretPosition = 0
+                }
+                val summary = arrayOf(getString(Res.string.zentra_runtime_hint), JScrollPane(output))
+                val choices = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_dotnet_check))
+                if (JOptionPane.showOptionDialog(
+                        this, summary, options[action], JOptionPane.DEFAULT_OPTION,
+                        JOptionPane.PLAIN_MESSAGE, null, choices, choices.first(),
+                    ) == 1
+                ) {
+                    compareDotNet(apps)
+                }
+                continue
+            }
             if (action == 2 && previous != null) {
+                clearMissing.clear()
                 boxes.forEach { (id, pair) ->
                     pair.first.isSelected = id in previous
                     pair.second.text = previous[id].orEmpty()
@@ -127,9 +163,40 @@ internal suspend fun Window.chooseWindowsApps() {
             }
             val checked = boxes.filterValues { it.first.isSelected }.mapValues { it.value.second.text.trim() }
             try {
-                withContext(Dispatchers.IO) { WindowsInventory.saveBindings(apps, checked, saved) }
+                if (clearMissing.isNotEmpty()) {
+                    val changes = clearMissing.joinToString("\n") { id -> "$id   ·   ${saved.getValue(id)}" }
+                    val preview = javax.swing.JTextArea(changes, 6, 72).apply { isEditable = false }
+                    val prompt = arrayOf(getString(Res.string.zentra_binding_confirm), JScrollPane(preview))
+                    if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+                        clearMissing.clear()
+                        continue
+                    }
+                }
+                withContext(Dispatchers.IO) { WindowsInventory.saveReviewed(apps, checked, saved, clearMissing.toSet()) }
                 JOptionPane.showMessageDialog(this, getString(Res.string.win_saved))
                 return
+            } catch (e: WindowsInventory.BindingConflict) {
+                val missing = getString(Res.string.zentra_binding_missing)
+                val ids = e.conflicts.keys.toList()
+                val labels = ids.mapIndexed { index, id ->
+                    val label = boxes[id]?.first?.text ?: missing
+                    "${index + 1}. ${e.conflicts.getValue(id)}   ·   $label   ·   $id"
+                }
+                val picker = javax.swing.JList(labels.toTypedArray()).apply {
+                    selectionMode = javax.swing.ListSelectionModel.SINGLE_SELECTION
+                }
+                val choices = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_binding_clear))
+                val rows = JScrollPane(picker).apply { preferredSize = Dimension(780, 145) }
+                val prompt = arrayOf(getString(Res.string.win_conflict), getString(Res.string.zentra_binding_pick), rows)
+                val answer = JOptionPane.showOptionDialog(
+                    this, prompt, title, JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, choices, choices.first(),
+                )
+                val id = ids.getOrNull(picker.selectedIndex) ?: continue
+                val field = boxes[id]?.second
+                if (answer == 1) {
+                    if (field == null) clearMissing.add(id) else field.text = ""
+                }
+                if (field != null) panel.scrollRectToVisible(field.parent.bounds)
             } catch (_: IllegalArgumentException) {
                 JOptionPane.showMessageDialog(this, getString(Res.string.win_conflict), title, JOptionPane.ERROR_MESSAGE)
             }

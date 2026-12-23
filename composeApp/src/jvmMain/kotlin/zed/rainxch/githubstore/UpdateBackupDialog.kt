@@ -6,7 +6,20 @@ import zed.rainxch.core.data.services.external.BackupProduct
 import zed.rainxch.githubstore.core.presentation.res.zentra_product_consistent
 import zed.rainxch.githubstore.core.presentation.res.zentra_product_other_product
 import zed.rainxch.githubstore.core.presentation.res.zentra_product_other_version
+import zed.rainxch.githubstore.core.presentation.res.zentra_msi_exact
+import zed.rainxch.githubstore.core.presentation.res.zentra_msi_family
+import zed.rainxch.githubstore.core.presentation.res.zentra_msi_conflict
+import zed.rainxch.githubstore.core.presentation.res.zentra_msi_unknown
 import zed.rainxch.githubstore.core.presentation.res.zentra_product_unknown
+import zed.rainxch.core.data.services.external.RollbackBlock
+import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_version
+import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_signature
+import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_product
+import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_reference
+import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_identity
+import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_support
+import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_recover
+import zed.rainxch.githubstore.core.presentation.res.zentra_recovery_notice
 import zed.rainxch.core.data.services.external.BackupSigner
 import zed.rainxch.githubstore.core.presentation.res.zentra_signer_changed
 import zed.rainxch.githubstore.core.presentation.res.zentra_signer_unsigned
@@ -141,7 +154,7 @@ internal suspend fun Window.manageBackups() {
                     picker.fileFilter = javax.swing.filechooser.FileNameExtensionFilter("EXE / MSI", "exe", "msi")
                     val reference = if (picker.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) picker.selectedFile else null
                     busy.isVisible = true
-                    val report = BackupSigner.inspect(input, entry, reference, result.installed?.label.orEmpty(), snapshot.version)
+                    val report = BackupSigner.inspect(input, entry, reference, result.installed, snapshot.version)
                     busy.dispose()
                     val message = when (report.status) {
                         BackupSigner.Status.CHANGED -> Res.string.zentra_signer_changed
@@ -161,7 +174,28 @@ internal suspend fun Window.manageBackups() {
                         BackupProduct.Status.UNKNOWN -> Res.string.zentra_product_unknown
                         null -> Res.string.zentra_product_unknown
                     }
+                    val identity = if (entry.name.endsWith(".msi", true)) {
+                        val code = when (product?.identity(result.installed, report.referenceProduct)) {
+                            BackupProduct.Identity.EXACT -> Res.string.zentra_msi_exact
+                            BackupProduct.Identity.FAMILY -> Res.string.zentra_msi_family
+                            BackupProduct.Identity.CONFLICT -> Res.string.zentra_msi_conflict
+                            BackupProduct.Identity.UNKNOWN, null -> Res.string.zentra_msi_unknown
+                        }
+                        getString(code)
+                    } else {
+                        null
+                    }
+                    val reason = when (RollbackBlock.evaluate(result, report)) {
+                        RollbackBlock.VERSION -> Res.string.zentra_recovery_version
+                        RollbackBlock.SIGNATURE -> Res.string.zentra_recovery_signature
+                        RollbackBlock.PRODUCT -> Res.string.zentra_recovery_product
+                        RollbackBlock.REFERENCE -> Res.string.zentra_recovery_reference
+                        RollbackBlock.IDENTITY -> Res.string.zentra_recovery_identity
+                        RollbackBlock.SUPPORT -> Res.string.zentra_recovery_support
+                    }
                     listOfNotNull(
+                        getString(reason),
+                        identity,
                         getString(comparison), product?.name, product?.version,
                         getString(message), report.subject,
                         report.fingerprint?.let { getString(Res.string.zentra_signer_cert) + "\n" + it },
@@ -193,15 +227,31 @@ internal suspend fun Window.manageBackups() {
                     }
                 }
                 val summary = JTextArea(lines.joinToString("\n"), 14, 64).apply { isEditable = false }
-                JOptionPane.showMessageDialog(this, JScrollPane(summary), title, JOptionPane.PLAIN_MESSAGE)
-                return
+                val settings = report.recoverable(snapshot)
+                if (settings.isEmpty()) {
+                    JOptionPane.showMessageDialog(this, JScrollPane(summary), title, JOptionPane.PLAIN_MESSAGE)
+                    return
+                }
+                val choices = arrayOf(options.first(), getString(Res.string.zentra_recovery_recover))
+                val choice = JOptionPane.showOptionDialog(
+                    this, JScrollPane(summary), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
+                    null, choices, choices.first(),
+                )
+                if (choice != 1) return
+                val folder = chooseBackupFolder(destination) ?: return
+                preview = listOf(
+                    getString(Res.string.zentra_recovery_notice), snapshot.source, snapshot.version,
+                    input.absolutePath, folder.absolutePath, settings.joinToString("\n") { it.name + "   " + it.digest },
+                ).joinToString("\n")
+                operation = { UpdateBackup.recoverSettings(input, folder, snapshot, settings) }
+            } else {
+                val folder = chooseBackupFolder(destination) ?: return
+                preview = listOf(
+                    snapshot.source, snapshot.version, input.absolutePath, folder.absolutePath,
+                    snapshot.files.joinToString("\n") { it.name + "   " + it.digest },
+                ).joinToString("\n")
+                operation = { UpdateBackup.restore(input, folder, snapshot) }
             }
-            val folder = chooseBackupFolder(destination) ?: return
-            preview = listOf(
-                snapshot.source, snapshot.version, input.absolutePath, folder.absolutePath,
-                snapshot.files.joinToString("\n") { it.name + "   " + it.digest },
-            ).joinToString("\n")
-            operation = { UpdateBackup.restore(input, folder, snapshot) }
         }
         val details = JTextArea(preview, 13, 65).apply { isEditable = false }
         val content = arrayOf(help, JScrollPane(details))
@@ -221,7 +271,7 @@ internal suspend fun Window.manageBackups() {
     }
 }
 
-private fun Window.chooseBackupFolder(title: String): File? {
+internal fun Window.chooseBackupFolder(title: String): File? {
     val picker = JFileChooser()
     picker.dialogTitle = title
     picker.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY

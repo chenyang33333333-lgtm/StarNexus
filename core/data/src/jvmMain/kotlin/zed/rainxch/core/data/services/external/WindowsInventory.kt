@@ -12,7 +12,10 @@ data class WindowsInventory(
     val label: String,
     val version: String,
     val publisher: String,
+    val msiCode: String? = null,
 ) {
+    class BindingConflict(val conflicts: Map<String, String>) : IllegalArgumentException()
+
     companion object {
         private val selection get() = File(DesktopAppDataPaths.appDataDir(), "windows-selection.txt")
 
@@ -27,7 +30,7 @@ data class WindowsInventory(
                         Get-ChildItem -LiteralPath ${'$'}path | ForEach-Object {
                             ${'$'}a = Get-ItemProperty -LiteralPath ${'$'}_.PSPath
                             if (${'$'}a.DisplayName -and ${'$'}a.SystemComponent -ne 1 -and !${'$'}a.ParentKeyName) {
-                                (@(${'$'}_.Name,${'$'}a.DisplayName,${'$'}a.DisplayVersion,${'$'}a.Publisher) | ForEach-Object {
+                                (@(${'$'}_.Name,${'$'}a.DisplayName,${'$'}a.DisplayVersion,${'$'}a.Publisher,${'$'}a.WindowsInstaller) | ForEach-Object {
                                     ([string]${'$'}_) -replace '[\r\n\t]', ' '
                                 }) -join [char]9
                             }
@@ -40,9 +43,10 @@ data class WindowsInventory(
         internal fun parse(rows: List<String>): List<WindowsInventory> =
             rows.mapNotNull { row ->
                 val fields = row.split('\t')
-                if (fields.size != 4 || fields[0].isBlank() || fields[1].isBlank()) return@mapNotNull null
+                if (fields.size !in 4..5 || fields[0].isBlank() || fields[1].isBlank()) return@mapNotNull null
                 val id = MessageDigest.getInstance("SHA-256").digest(fields[0].lowercase().toByteArray()).toHexString()
-                WindowsInventory(id, fields[1].trim(), fields[2].trim(), fields[3].trim())
+                val code = if (fields.getOrNull(4) == "1") BackupProduct.guid(fields[0].substringAfterLast('\\')) else null
+                WindowsInventory(id, fields[1].trim(), fields[2].trim(), fields[3].trim(), code)
             }.distinctBy { it.id }.sortedBy { it.label.lowercase() }
 
         fun selected(): Set<String> = bindings().keys
@@ -68,12 +72,18 @@ data class WindowsInventory(
         fun previousBindings(): Map<String, String>? =
             backup(selection).takeIf { it.isFile }?.let(::readBindings)
 
-        fun saveBindings(visible: List<WindowsInventory>, checked: Map<String, String>, original: Map<String, String>) {
-            saveTo(selection, visible, checked.keys, checked, original)
-        }
+        fun saveBindings(visible: List<WindowsInventory>, checked: Map<String, String>, original: Map<String, String>) =
+            saveReviewed(visible, checked, original, emptySet())
+
+        fun saveReviewed(
+            visible: List<WindowsInventory>,
+            checked: Map<String, String>,
+            original: Map<String, String>,
+            clearMissing: Set<String>,
+        ) = saveTo(selection, visible, checked.keys, checked, original, SetupList.current(), clearMissing)
 
         fun save(visible: List<WindowsInventory>, checked: Set<String>) {
-            saveTo(selection, visible, checked)
+            saveTo(selection, visible, checked, setup = SetupList.current())
         }
 
         @Synchronized
@@ -83,17 +93,25 @@ data class WindowsInventory(
             checked: Set<String>,
             sources: Map<String, String> = emptyMap(),
             original: Map<String, String>? = null,
+            setup: SetupList? = null,
+            clearMissing: Set<String> = emptySet(),
         ) {
             val ids = visible.map { it.id }.toSet()
             require(ids.containsAll(checked))
             val previous = readBindings(target)
             if (original != null && previous != original) throw java.io.IOException("Inventory changed")
-            val next = (previous - ids) + checked.associateWith { id ->
+            require(clearMissing.all { original != null && it !in ids && !previous[it].isNullOrBlank() })
+            val retained = (previous - ids).mapValues { (id, value) -> if (id in clearMissing) "" else value }
+            val next = retained + checked.associateWith { id ->
                 val raw = sources[id] ?: previous[id].orEmpty()
-                if (raw.isBlank()) "" else requireNotNull(WindowsSource.parse(raw)).key
+                if (raw.isBlank()) "" else WindowsSource.parse(raw)?.key ?: throw BindingConflict(mapOf(id to raw))
             }
-            val keys = next.values.filter { it.isNotEmpty() }.map { it.lowercase() }
-            require(keys.size == keys.distinct().size)
+            val groups = next.entries.filter { it.value.isNotEmpty() }.groupBy {
+                setup?.identityOf(it.value) ?: it.value.lowercase()
+            }
+            groups.values.firstOrNull { it.size > 1 }?.let { group ->
+                throw BindingConflict(group.associate { it.key to it.value })
+            }
             if (next == previous) return
             if (target.exists()) replace(backup(target), previous)
             replace(target, next)

@@ -17,15 +17,20 @@ object BackupSigner {
         val subject: String? = null,
         val fingerprint: String? = null,
         val product: BackupProduct? = null,
+        val referenceProduct: BackupProduct? = null,
     )
 
     suspend fun inspect(
         folder: File,
         entry: UpdateBackup.Entry,
         reference: File?,
-        installedName: String,
+        installed: WindowsInventory?,
         tag: String,
-    ): Report = check(folder, entry, reference, { BackupProduct.inspect(it, installedName, tag) }) {
+    ): Report = check(folder, entry, reference, {
+        BackupProduct.inspect(it, installed?.label.orEmpty(), tag)
+    }, {
+        BackupProduct.inspect(it, installed?.label.orEmpty(), installed?.version.orEmpty())
+    }) {
         WindowsPackageReview.readSignature(it)
     }
 
@@ -34,6 +39,7 @@ object BackupSigner {
         entry: UpdateBackup.Entry,
         reference: File?,
         product: (File) -> BackupProduct? = { null },
+        referenceProduct: (File) -> BackupProduct? = { null },
         signature: (File) -> List<String>,
     ): Report = withContext(Dispatchers.IO) {
         val file = File(folder, entry.name)
@@ -78,10 +84,12 @@ object BackupSigner {
                 } else {
                     val hash = verifier.computeSha256(reference.path)
                     val ref = read(reference)
+                    val same = ref.status == Status.VALID_ONLY && ref.fingerprint == candidate.fingerprint
+                    val metadata = if (same && reference.extension.equals("msi", true)) referenceProduct(reference) else null
                     when {
                         hash == null || ref.status != Status.VALID_ONLY || !regular(reference) ||
                             verifier.verify(reference.path, hash) != null -> invalid
-                        ref.fingerprint == candidate.fingerprint -> candidate.copy(status = Status.MATCH)
+                        same -> candidate.copy(status = Status.MATCH, referenceProduct = metadata)
                         else -> candidate.copy(status = Status.DIFFERENT)
                     }
                 }

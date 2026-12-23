@@ -21,16 +21,26 @@ object UpdateBackup {
     private val verifier = DesktopDigestVerifier()
 
     @Serializable
-    data class Entry(val name: String, val bytes: Long, val digest: String)
+    data class Entry(val name: String, val bytes: Long, val digest: String) {
+        val isSettings: Boolean get() = name.substringAfterLast('.', "").lowercase() in settingsExtensions
+    }
+
+    private val settingsExtensions = setOf("ini", "json", "toml", "yaml", "yml", "xml", "cfg", "conf", "properties")
 
     @Serializable
     data class Snapshot(val source: String, val version: String, val files: List<Entry>)
 
     data class Report(val missing: List<String>, val changed: List<String>, val extra: List<String>) {
         val intact: Boolean get() = missing.isEmpty() && changed.isEmpty() && extra.isEmpty()
+
+        fun recoverable(snapshot: Snapshot): List<Entry> {
+            return snapshot.files.filter {
+                it.name !in missing && it.name !in changed && it.isSettings
+            }
+        }
     }
 
-    private fun checkName(name: String) {
+    internal fun checkName(name: String) {
         require(name.isNotBlank() && name.length <= 220 && name == name.trim() && !name.endsWith('.'))
         require(!reserved.matches(name) && name.none { it.isISOControl() || it in "\\/:*?\"<>|" || it.category == CharCategory.FORMAT })
         require(!name.equals(INDEX, true))
@@ -67,12 +77,22 @@ object UpdateBackup {
         snapshot
     }
 
-    suspend fun create(parent: File, source: WindowsSource, version: String, files: List<File>): File =
+    internal suspend fun preview(source: WindowsSource, version: String, files: List<File>): Snapshot =
         withContext(Dispatchers.IO) {
             require(files.size in 1..LIMIT)
             val snapshot = Snapshot(source.key, version.trim(), files.map { describe(it) })
             validate(snapshot)
-            copyChecked(parent, snapshot, files, true)
+            snapshot
+        }
+
+    suspend fun create(parent: File, source: WindowsSource, version: String, files: List<File>): File =
+        createReviewed(parent, preview(source, version, files), files)
+
+    internal suspend fun createReviewed(parent: File, reviewed: Snapshot, files: List<File>): File =
+        withContext(Dispatchers.IO) {
+            validate(reviewed)
+            require(files.map { it.name } == reviewed.files.map { it.name })
+            copyChecked(parent, reviewed, files, true)
         }
 
     suspend fun verify(folder: File, reviewed: Snapshot): Report = withContext(Dispatchers.IO) {
@@ -98,13 +118,27 @@ object UpdateBackup {
             copyChecked(parent, reviewed, reviewed.files.map { File(folder, it.name) }, false)
         }
 
-    private suspend fun copyChecked(parent: File, snapshot: Snapshot, files: List<File>, backup: Boolean): File {
+    suspend fun recoverSettings(folder: File, parent: File, reviewed: Snapshot, approved: List<Entry>): File =
+        withContext(Dispatchers.IO) {
+            val checked = verify(folder, reviewed).recoverable(reviewed)
+            require(approved.isNotEmpty() && approved == checked)
+            require(!parent.canonicalFile.toPath().startsWith(folder.canonicalFile.toPath()))
+            copyChecked(parent, reviewed, checked.map { File(folder, it.name) }, false, checked)
+        }
+
+    private suspend fun copyChecked(
+        parent: File,
+        snapshot: Snapshot,
+        files: List<File>,
+        backup: Boolean,
+        entries: List<Entry> = snapshot.files,
+    ): File {
         require(Files.isDirectory(parent.toPath(), LinkOption.NOFOLLOW_LINKS))
         val prefix = if (backup) "Zentra-backup-" else "Zentra-restored-"
         val staging = Files.createTempDirectory(parent.toPath(), ".zentra-stage-").toFile()
         val created = mutableListOf<File>()
         try {
-            snapshot.files.forEachIndexed { index, entry ->
+            entries.forEachIndexed { index, entry ->
                 val input = files[index]
                 require(regular(input) && input.length() == entry.bytes)
                 val output = File(staging, entry.name)

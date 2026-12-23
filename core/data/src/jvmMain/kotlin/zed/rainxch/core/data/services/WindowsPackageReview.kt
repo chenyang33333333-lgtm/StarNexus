@@ -56,7 +56,7 @@ data class WindowsPackageReview(
     }
 }
 
-internal fun windowsQuery(command: String, file: File? = null): List<String> {
+internal fun windowsQuery(command: String, file: File? = null, shortcut: File? = null): List<String> {
     val shell = File(System.getenv("SystemRoot"), "System32/WindowsPowerShell/v1.0/powershell.exe")
     if (!shell.isFile) throw IOException("PowerShell")
     val builder = ProcessBuilder(
@@ -66,6 +66,7 @@ internal fun windowsQuery(command: String, file: File? = null): List<String> {
     )
     builder.environment()["PSModulePath"] = File(shell.parentFile, "Modules").absolutePath
     if (file != null) builder.environment()["ZENTRA_FILE"] = file.absolutePath
+    if (shortcut != null) builder.environment()["ZENTRA_SHORTCUT"] = shortcut.absolutePath
     val process = builder.redirectError(ProcessBuilder.Redirect.DISCARD).start()
     try {
         val output = CompletableFuture.supplyAsync {
