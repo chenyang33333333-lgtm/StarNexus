@@ -27,6 +27,7 @@ data class AiProjectFacts(
     val localLevel: String? = null,
     val localFindings: List<String> = emptyList(),
     val releaseNotes: String? = null,
+    val runtimeRequirements: List<String> = emptyList(),
 ) {
     data class AiAssetFact(
         val name: String,
@@ -98,6 +99,7 @@ object AiFactSheet {
             line("local_rule_level", facts.localLevel)
             line("local_rule_findings", facts.localFindings.joinToString(", ").takeIf { it.isNotEmpty() })
             line("release_notes_excerpt", facts.releaseNotes?.clip(MAX_RELEASE_NOTES_LENGTH))
+            line("runtime_requirements", facts.runtimeRequirements.joinToString(", ").takeIf { it.isNotEmpty() })
         }.joinToString("\n")
 
     private fun MutableList<String>.line(

@@ -26,6 +26,7 @@ import zed.rainxch.core.data.services.FileLocationsProvider
 import zed.rainxch.core.data.services.LocalizationManager
 import zed.rainxch.core.data.services.dhizuku.DhizukuServiceManager
 import zed.rainxch.core.data.services.external.AndroidExternalAppScanner
+import zed.rainxch.core.data.services.external.AndroidRuntimeStatusRepository
 import zed.rainxch.core.data.services.external.InstallerSourceClassifier
 import zed.rainxch.core.data.services.external.ManifestHintExtractor
 import zed.rainxch.core.data.services.installer.AndroidInstallerStatusProvider
@@ -44,6 +45,7 @@ import zed.rainxch.core.domain.helpers.ShareManager
 import zed.rainxch.core.domain.network.DigestVerifier
 import zed.rainxch.core.domain.network.Downloader
 import zed.rainxch.core.domain.repository.ExternalInstallerRepository
+import zed.rainxch.core.domain.repository.RuntimeStatusRepository
 import zed.rainxch.core.domain.system.ApkInspector
 import zed.rainxch.core.domain.system.DownloadOrchestrator
 import zed.rainxch.core.domain.system.DownloadProgressNotifier
@@ -262,4 +264,6 @@ actual val corePlatformModule =
                 context = androidContext(),
             )
         }
+
+        single<RuntimeStatusRepository> { AndroidRuntimeStatusRepository }
     }

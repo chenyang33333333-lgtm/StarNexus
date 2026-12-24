@@ -1097,6 +1097,13 @@
     <string name="project_analysis_unreleased_changes">Commits in the last year, but the latest stable release is over a year old</string>
     <string name="project_analysis_recent_release">A stable release was published in the last year</string>
     <string name="project_analysis_checksum_available">The release carries a digest or a checksum file</string>
+    <string name="project_analysis_runtime_missing">This device is missing a runtime the project may need. Check before installing.</string>
+    <string name="project_analysis_runtime_evidence">May need %1$s. Evidence: %2$s</string>
+    <string name="runtime_family_dotnet">.NET</string>
+    <string name="runtime_family_java">Java</string>
+    <string name="runtime_family_python">Python</string>
+    <string name="runtime_family_visual_cpp">Visual C++ Redistributable</string>
+    <string name="runtime_family_webview2">WebView2 Runtime</string>
     <string name="ai_analysis_action">AI interpretation</string>
     <string name="ai_analysis_action_hint">Project facts are sent to your own model only after you confirm.</string>
     <string name="ai_analysis_dialog_title">AI interpretation</string>

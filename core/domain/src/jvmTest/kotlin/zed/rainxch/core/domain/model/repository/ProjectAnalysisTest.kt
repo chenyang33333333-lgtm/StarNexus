@@ -1,8 +1,11 @@
 package zed.rainxch.core.domain.model.repository
 
+import zed.rainxch.core.domain.model.system.RuntimeFamily
+import zed.rainxch.core.domain.model.system.RuntimeRequirement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ProjectAnalysisTest {
     @Test
@@ -170,6 +173,28 @@ class ProjectAnalysisTest {
 
         val future = project().copy(nowEpochSeconds = now, latestStablePublishedAtEpochSeconds = now + 1)
         assertFalse(ProjectAnalysis.Finding.RECENT_RELEASE in ProjectAnalysis.assess(evidence(), ready(), 100, future).findings)
+    }
+
+    @Test
+    fun missingRuntimeBecomesAReviewItemWithItsEvidence() {
+        val requirement = RuntimeRequirement(RuntimeFamily.JAVA, "app.jar")
+        val missing = ProjectAnalysis.assess(null, null, null, project().copy(requiredRuntimes = listOf(requirement)), emptySet())
+        assertTrue(ProjectAnalysis.Finding.RUNTIME_MISSING in missing.findings)
+        assertEquals(listOf(requirement), missing.runtimeGaps)
+        assertEquals(ProjectAnalysis.Level.ATTENTION, missing.level)
+    }
+
+    @Test
+    fun installedOrUnknownRuntimesAddNothing() {
+        val project = project().copy(requiredRuntimes = listOf(RuntimeRequirement(RuntimeFamily.JAVA, "app.jar")))
+
+        val installed = ProjectAnalysis.assess(null, null, null, project, setOf(RuntimeFamily.JAVA))
+        assertFalse(ProjectAnalysis.Finding.RUNTIME_MISSING in installed.findings)
+        assertEquals(emptyList(), installed.runtimeGaps)
+
+        val unknown = ProjectAnalysis.assess(null, null, null, project, null)
+        assertFalse(ProjectAnalysis.Finding.RUNTIME_MISSING in unknown.findings)
+        assertEquals(emptyList(), unknown.runtimeGaps)
     }
 
     private fun project() =

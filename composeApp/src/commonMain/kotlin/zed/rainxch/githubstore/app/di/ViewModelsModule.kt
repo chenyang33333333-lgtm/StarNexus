@@ -77,6 +77,7 @@ val viewModelsModule =
                 userSessionRepository = get(),
                 reviewsRepository = get(),
                 aiAnalysisRepository = get(),
+                runtimeStatusRepository = get(),
                 systemInstallSerializer = get(),
                 appScope = get(),
             )

@@ -40,6 +40,7 @@ class AiFactSheetTest {
                     assets = (1..30).map { AiProjectFacts.AiAssetFact("a$it.zip", 10) },
                     releaseNotes = "n".repeat(2000),
                     localFindings = listOf("OFFICIAL_SOURCE"),
+                    runtimeRequirements = listOf("JAVA", "WEBVIEW2"),
                 ),
             )
         val lines = sheet.lines()
@@ -54,5 +55,6 @@ class AiFactSheetTest {
         )
         assertTrue(lines.first { it.startsWith("description:") }.contains(" a tool"))
         assertTrue("local_rule_findings: OFFICIAL_SOURCE" in lines)
+        assertTrue("runtime_requirements: JAVA, WEBVIEW2" in lines)
     }
 }

@@ -1,5 +1,16 @@
 # 开发日志
 
+## 2026-12-25 功能第七十四批 | 2.1.2（41） | 运行依赖缺口并入分析结论
+
+详情页智能分析新增一项需复核：本机缺少项目可能需要的运行库。core:domain 新增 RuntimeRequirements，按所选发布的附件名和 README 前 6 万字符推断项目是否依赖 .NET、Java、Python、Visual C++ Redistributable 或 WebView2；附件名命中优先，否则取 README 中 requires、需要、prerequisite 等要求语句或版本写法。推断结果记入 ProjectEvidence.requiredRuntimes，并写入 AI 事实清单的 runtime_requirements。
+
+本机已安装的运行库由 RuntimeStatusRepository 提供：Windows 上复用 RuntimeInventory 读取注册表卸载项，按类别映射到领域层 RuntimeFamily；非 Windows 平台与读取失败返回未知，此时不产生任何缺口结论。详情页只在检测到需求后扫描一次。缺口并入 ProjectAnalysis 的 RUNTIME_MISSING 需复核项，并在其下列出每个缺口及推断依据。三语各新增 7 条，补登 whatsnew 41。
+
+验证：桌面 JVM 编译通过；JVM 测试 823 项通过，无失败或跳过，其中 domain 398、data 352。新增 RuntimeRequirementsTest 6 项、ProjectAnalysisTest 2 项、DesktopRuntimeStatusRepositoryTest 3 项，覆盖附件与 README 推断、无关文本不误报、已安装或未知时不产生缺口、扫描失败保持未知、非 Windows 不扫描。spotlessApply 与 git diff --check 通过，调整页与详情页模块 detekt 通过；composeApp、core:domain、core:presentation、core:data 的 detekt 仍有历史欠账，本批文件无发现。详情页基线里 DetailsViewModel 的签名按新增参数做单行更新。
+
+失败原因与处理：RuntimeInventory.kt 与 ProjectAnalysis.kt 漏了导入导致编译失败，一度误判为构建缓存未刷新并尝试删除四个模块的 build 目录，删除被拒绝未执行；随后查明是导入缺失，补上后通过，未删除任何文件。该文件原有的两行超长正则因文件被改动而进入格式检查，已拆成拼接的原始字符串。
+
+未验收：详情页的真实显示，真实项目上的推断准确度与误报率，本机注册表扫描在详情页中的实际结果，AI 服务对新增事实的取用，Android 侧（本机无 SDK），konsist-test、lint 与 stabilityCheck。下一步由用户在详情页验收，推断规则如有误报可再收紧。
 ## 2026-12-25 功能第七十三批 | 2.1.1（40） | 设置页 AI 解读入口
 
 调整页「网络连接」分组在翻译设置之后新增「AI 解读」入口，点开后进入独立子页，可填写 OpenAI 兼容接口地址、模型名和可选密钥，已保存密钥时可单独清除。子页与详情页的 AI 对话框共用 AiAnalysisRepository，同一份设置和密钥，保存后详情页立即可用。

@@ -1,8 +1,12 @@
 package zed.rainxch.core.domain.model.repository
 
+import zed.rainxch.core.domain.model.system.RuntimeFamily
+import zed.rainxch.core.domain.model.system.RuntimeRequirement
+
 data class ProjectAnalysis(
     val level: Level,
     val findings: List<Finding>,
+    val runtimeGaps: List<RuntimeRequirement> = emptyList(),
 ) {
     enum class Level { GOOD, ATTENTION, RISK, UNKNOWN }
 
@@ -24,6 +28,7 @@ data class ProjectAnalysis(
         UNRELEASED_CHANGES,
         RECENT_RELEASE,
         CHECKSUM_AVAILABLE,
+        RUNTIME_MISSING,
     }
 
     companion object {
@@ -49,6 +54,7 @@ data class ProjectAnalysis(
                 Finding.PRERELEASE_SELECTED,
                 Finding.EMPTY_RELEASE,
                 Finding.UNRELEASED_CHANGES,
+                Finding.RUNTIME_MISSING,
             )
 
         private val riskFindings =
@@ -63,12 +69,15 @@ data class ProjectAnalysis(
             runnability: Runnability?,
             stars: Int?,
             project: ProjectEvidence? = null,
+            installedRuntimes: Set<RuntimeFamily>? = null,
         ): ProjectAnalysis {
+            val runtimeGaps = project?.let { missingRuntimes(it, installedRuntimes) }.orEmpty()
             val findings =
                 originFindings(evidence) +
                     runnabilityFindings(runnability) +
                     noticeFindings(evidence, stars) +
-                    (project?.let { repositoryFindings(it) + releaseFindings(it) } ?: emptyList())
+                    (project?.let { repositoryFindings(it) + releaseFindings(it) } ?: emptyList()) +
+                    runtimeFindings(runtimeGaps)
             val level =
                 when {
                     findings.any { it in riskFindings } -> Level.RISK
@@ -76,7 +85,7 @@ data class ProjectAnalysis(
                     findings.count { it in positiveFindings } >= 2 -> Level.GOOD
                     else -> Level.UNKNOWN
                 }
-            return ProjectAnalysis(level, findings)
+            return ProjectAnalysis(level, findings, runtimeGaps)
         }
 
         private fun originFindings(evidence: SourceEvidence?): List<Finding> =
@@ -115,6 +124,16 @@ data class ProjectAnalysis(
                 if (evidence?.notices?.contains(SourceEvidence.Notice.DUPLICATE_TAG) == true) {
                     add(Finding.DUPLICATE_TAG)
                 }
+            }
+
+        private fun missingRuntimes(
+            project: ProjectEvidence,
+            installed: Set<RuntimeFamily>?,
+        ): List<RuntimeRequirement> = if (installed == null) emptyList() else project.requiredRuntimes.filter { it.family !in installed }
+
+        private fun runtimeFindings(runtimeGaps: List<RuntimeRequirement>): List<Finding> =
+            buildList {
+                if (runtimeGaps.isNotEmpty()) add(Finding.RUNTIME_MISSING)
             }
 
         private fun repositoryFindings(project: ProjectEvidence): List<Finding> =

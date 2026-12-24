@@ -801,6 +801,13 @@
     <string name="project_analysis_unreleased_changes">近一年有提交，但最新正式发布已超过一年</string>
     <string name="project_analysis_recent_release">近一年内有正式发布</string>
     <string name="project_analysis_checksum_available">发布包带有校验值或校验文件</string>
+    <string name="project_analysis_runtime_missing">本机未检测到项目可能需要的运行库，安装前请确认。</string>
+    <string name="project_analysis_runtime_evidence">可能需要 %1$s，依据：%2$s</string>
+    <string name="runtime_family_dotnet">.NET</string>
+    <string name="runtime_family_java">Java</string>
+    <string name="runtime_family_python">Python</string>
+    <string name="runtime_family_visual_cpp">Visual C++ Redistributable</string>
+    <string name="runtime_family_webview2">WebView2 Runtime</string>
     <string name="ai_analysis_action">AI 解读</string>
     <string name="ai_analysis_action_hint">只有在你确认之后，才会把项目信息发送给你自己配置的模型。</string>
     <string name="ai_analysis_dialog_title">AI 解读</string>

@@ -1,5 +1,12 @@
 # 交接
 
+## 2026-12-25 功能第七十四批 | 2.1.2（41） | 运行依赖缺口并入分析结论
+
+详情页智能分析会提示本机缺少的项目运行库。RuntimeRequirements 按附件名和 README 推断 .NET、Java、Python、Visual C++、WebView2 需求，RuntimeStatusRepository 在 Windows 上读取注册表给出已安装类别，未知时不产生结论；缺口显示为 RUNTIME_MISSING 需复核项并附推断依据。实现分布在 core/domain 的 system/RuntimeRequirements.kt 与 repository/RuntimeStatusRepository.kt、core/data 的 DesktopRuntimeStatusRepository.kt 与 AndroidRuntimeStatusRepository.kt、详情页的 DetailsViewModel 与 sections/ProjectAnalysis.kt。三语各新增 7 条，补登 whatsnew 41。
+
+桌面 JVM 编译通过，JVM 测试 823 项通过，spotlessApply 通过，调整页与详情页模块 detekt 通过。未实测详情页真实显示与真实项目的推断准确度；composeApp、core:domain、core:presentation、core:data 的 detekt 历史欠账未处理；Android 侧、konsist-test、lint 与 stabilityCheck 未验证。下一步由用户在详情页验收，再按误报情况收紧推断规则。
+
+本机工具：Git 在 D://GIT//cmd//git.exe（未入 PATH），JDK 与 Gradle 在 D://开发环境//KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 73 批已本地提交，第 73 批提交为 ed2c6691。本地 main 领先跟踪分支 origin/main，是否推送由用户决定。
 ## 2026-12-25 功能第七十三批 | 2.1.1（40） | 设置页 AI 解读入口
 
 调整页「网络连接」分组新增「AI 解读」入口，进入子页配置 OpenAI 兼容接口地址、模型和可选密钥，可清除已保存的密钥。子页与详情页的 AI 对话框共用 AiAnalysisRepository。实现位于 feature/tweaks 的 aisettings 包，路由为 AiSettingsScreen。三语各新增 4 条，补登 whatsnew 40。

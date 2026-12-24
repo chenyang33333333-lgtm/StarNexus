@@ -1,5 +1,7 @@
 package zed.rainxch.core.domain.model.repository
 
+import zed.rainxch.core.domain.model.system.RuntimeRequirement
+
 data class ProjectEvidence(
     val nowEpochSeconds: Long,
     val isArchived: Boolean? = null,
@@ -11,6 +13,7 @@ data class ProjectEvidence(
     val selectedAssetCount: Int? = null,
     val selectedAssetNames: List<String> = emptyList(),
     val selectedHasPublishedDigest: Boolean? = null,
+    val requiredRuntimes: List<RuntimeRequirement> = emptyList(),
 ) {
     val hasSelectedRelease: Boolean
         get() = selectedAssetCount != null

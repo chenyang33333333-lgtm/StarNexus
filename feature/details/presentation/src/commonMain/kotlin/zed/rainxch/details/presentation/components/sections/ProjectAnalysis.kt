@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import zed.rainxch.core.domain.model.repository.ProjectAnalysis
+import zed.rainxch.core.domain.model.system.RuntimeFamily
 import zed.rainxch.core.presentation.components.buttons.KomiButton
 import zed.rainxch.core.presentation.components.buttons.KomiButtonSize
 import zed.rainxch.core.presentation.components.buttons.KomiButtonVariant
@@ -40,10 +41,17 @@ import zed.rainxch.githubstore.core.presentation.res.project_analysis_prerelease
 import zed.rainxch.githubstore.core.presentation.res.project_analysis_publisher_mismatch
 import zed.rainxch.githubstore.core.presentation.res.project_analysis_recent_release
 import zed.rainxch.githubstore.core.presentation.res.project_analysis_risk
+import zed.rainxch.githubstore.core.presentation.res.project_analysis_runtime_evidence
+import zed.rainxch.githubstore.core.presentation.res.project_analysis_runtime_missing
 import zed.rainxch.githubstore.core.presentation.res.project_analysis_stale_maintenance
 import zed.rainxch.githubstore.core.presentation.res.project_analysis_title
 import zed.rainxch.githubstore.core.presentation.res.project_analysis_unknown
 import zed.rainxch.githubstore.core.presentation.res.project_analysis_unreleased_changes
+import zed.rainxch.githubstore.core.presentation.res.runtime_family_dotnet
+import zed.rainxch.githubstore.core.presentation.res.runtime_family_java
+import zed.rainxch.githubstore.core.presentation.res.runtime_family_python
+import zed.rainxch.githubstore.core.presentation.res.runtime_family_visual_cpp
+import zed.rainxch.githubstore.core.presentation.res.runtime_family_webview2
 
 fun LazyListScope.projectAnalysis(
     analysis: ProjectAnalysis,
@@ -77,6 +85,18 @@ fun LazyListScope.projectAnalysis(
                             finding.isPositive -> colors.primary
                             else -> colors.outline
                         },
+                )
+            }
+            analysis.runtimeGaps.forEach { gap ->
+                KomiText(
+                    text =
+                        stringResource(
+                            Res.string.project_analysis_runtime_evidence,
+                            stringResource(gap.family.text),
+                            gap.evidence,
+                        ),
+                    role = KomiTextRole.Caption,
+                    color = colors.outline,
                 )
             }
             KomiText(
@@ -135,6 +155,7 @@ private val ProjectAnalysis.Finding.text: StringResource
             ProjectAnalysis.Finding.UNRELEASED_CHANGES -> Res.string.project_analysis_unreleased_changes
             ProjectAnalysis.Finding.RECENT_RELEASE -> Res.string.project_analysis_recent_release
             ProjectAnalysis.Finding.CHECKSUM_AVAILABLE -> Res.string.project_analysis_checksum_available
+            ProjectAnalysis.Finding.RUNTIME_MISSING -> Res.string.project_analysis_runtime_missing
         }
 
 private val ProjectAnalysis.Finding.isRisk: Boolean
@@ -142,6 +163,16 @@ private val ProjectAnalysis.Finding.isRisk: Boolean
         this == ProjectAnalysis.Finding.PUBLISHER_MISMATCH ||
             this == ProjectAnalysis.Finding.FUTURE_RELEASE ||
             this == ProjectAnalysis.Finding.DUPLICATE_TAG
+
+private val RuntimeFamily.text: StringResource
+    get() =
+        when (this) {
+            RuntimeFamily.DOTNET -> Res.string.runtime_family_dotnet
+            RuntimeFamily.JAVA -> Res.string.runtime_family_java
+            RuntimeFamily.PYTHON -> Res.string.runtime_family_python
+            RuntimeFamily.VISUAL_CPP -> Res.string.runtime_family_visual_cpp
+            RuntimeFamily.WEBVIEW2 -> Res.string.runtime_family_webview2
+        }
 
 private val ProjectAnalysis.Finding.isPositive: Boolean
     get() =

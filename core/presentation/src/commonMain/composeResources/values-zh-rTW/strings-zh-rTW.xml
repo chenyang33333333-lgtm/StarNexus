@@ -820,6 +820,13 @@
     <string name="project_analysis_unreleased_changes">近一年有提交，但最新正式發布已超過一年</string>
     <string name="project_analysis_recent_release">近一年內有正式發布</string>
     <string name="project_analysis_checksum_available">發布包帶有校驗值或校驗檔案</string>
+    <string name="project_analysis_runtime_missing">本機未偵測到專案可能需要的執行階段程式庫，安裝前請確認。</string>
+    <string name="project_analysis_runtime_evidence">可能需要 %1$s，依據：%2$s</string>
+    <string name="runtime_family_dotnet">.NET</string>
+    <string name="runtime_family_java">Java</string>
+    <string name="runtime_family_python">Python</string>
+    <string name="runtime_family_visual_cpp">Visual C++ 可轉散發套件</string>
+    <string name="runtime_family_webview2">WebView2 執行階段</string>
     <string name="ai_analysis_action">AI 解讀</string>
     <string name="ai_analysis_action_hint">只有在你確認之後，才會把專案資訊傳送給你自己設定的模型。</string>
     <string name="ai_analysis_dialog_title">AI 解讀</string>

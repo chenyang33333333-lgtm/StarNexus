@@ -61,12 +61,16 @@ import zed.rainxch.core.domain.model.repository.Runnability
 import zed.rainxch.core.domain.model.repository.SourceEvidence
 import zed.rainxch.core.domain.model.reviews.ReviewTarget
 import zed.rainxch.core.domain.model.system.Platform
+import zed.rainxch.core.domain.model.system.RuntimeFamily
+import zed.rainxch.core.domain.model.system.RuntimeRequirement
+import zed.rainxch.core.domain.model.system.RuntimeRequirements
 import zed.rainxch.core.domain.network.Downloader
 import zed.rainxch.core.domain.repository.AiAnalysisRepository
 import zed.rainxch.core.domain.repository.ExternalImportRepository
 import zed.rainxch.core.domain.repository.FavouritesRepository
 import zed.rainxch.core.domain.repository.InstalledAppsRepository
 import zed.rainxch.core.domain.repository.ReviewsRepository
+import zed.rainxch.core.domain.repository.RuntimeStatusRepository
 import zed.rainxch.core.domain.repository.SeenReposRepository
 import zed.rainxch.core.domain.repository.StarredRepository
 import zed.rainxch.core.domain.repository.TweaksRepository
@@ -183,6 +187,7 @@ class DetailsViewModel(
     private val userSessionRepository: UserSessionRepository,
     private val reviewsRepository: ReviewsRepository,
     private val aiAnalysisRepository: AiAnalysisRepository,
+    private val runtimeStatusRepository: RuntimeStatusRepository,
     private val appScope: CoroutineScope,
     private val packageNameParam: String? = null,
 ) : ViewModel() {
@@ -283,10 +288,15 @@ class DetailsViewModel(
         }
     }
 
+    private val runtimeStatus = MutableStateFlow(RuntimeStatus())
+    private var runtimeKey: RuntimeKey? = null
+    private var runtimeRequirements: List<RuntimeRequirement> = emptyList()
+
     private fun observeProjectAnalysis() {
         viewModelScope.launch {
-            _state
-                .map { state ->
+            combine(_state, runtimeStatus) { state, status -> state to status }
+                .map { (state, status) ->
+                    val requirements = state.requiredRuntimes()
                     AnalysisInput(
                         evidence = state.sourceEvidence,
                         runnability = state.runnability,
@@ -309,16 +319,25 @@ class DetailsViewModel(
                                     selectedAssetCount = release?.assets?.size,
                                     selectedAssetNames = release?.assets?.map { asset -> asset.name }.orEmpty(),
                                     selectedHasPublishedDigest = release?.assets?.any { asset -> asset.hasPublishedSha256() },
+                                    requiredRuntimes = requirements,
                                 )
                             },
+                        installedRuntimes = status.installed,
                     )
                 }.distinctUntilChanged()
                 .collect { input ->
+                    if (input.project?.requiredRuntimes?.isNotEmpty() == true) scanInstalledRuntimes()
                     val analysis =
                         if (input.evidence == null && input.runnability == null && input.project == null) {
                             null
                         } else {
-                            ProjectAnalysis.assess(input.evidence, input.runnability, input.stars, input.project)
+                            ProjectAnalysis.assess(
+                                input.evidence,
+                                input.runnability,
+                                input.stars,
+                                input.project,
+                                input.installedRuntimes,
+                            )
                         }
                     if (_state.value.projectAnalysis != analysis) {
                         _state.update { current -> current.copy(projectAnalysis = analysis) }
@@ -327,11 +346,41 @@ class DetailsViewModel(
         }
     }
 
+    // The registry scan runs at most once per details page and only when a runtime need is detected.
+    private fun scanInstalledRuntimes() {
+        if (runtimeStatus.value.scanned) return
+        runtimeStatus.update { RuntimeStatus(scanned = true) }
+        viewModelScope.launch {
+            val installed = runtimeStatusRepository.installedRuntimes()
+            runtimeStatus.update { it.copy(installed = installed) }
+        }
+    }
+
+    private fun RawDetailsState.requiredRuntimes(): List<RuntimeRequirement> {
+        val key = RuntimeKey(selectedRelease?.assets?.map { it.name }.orEmpty(), readmeMarkdown)
+        if (key != runtimeKey) {
+            runtimeKey = key
+            runtimeRequirements = RuntimeRequirements.detect(key.assetNames, key.readme)
+        }
+        return runtimeRequirements
+    }
+
+    private data class RuntimeStatus(
+        val scanned: Boolean = false,
+        val installed: Set<RuntimeFamily>? = null,
+    )
+
+    private data class RuntimeKey(
+        val assetNames: List<String>,
+        val readme: String?,
+    )
+
     private data class AnalysisInput(
         val evidence: SourceEvidence?,
         val runnability: Runnability?,
         val stars: Int?,
         val project: ProjectEvidence?,
+        val installedRuntimes: Set<RuntimeFamily>?,
     )
 
     private var aiJob: Job? = null
@@ -503,6 +552,7 @@ class DetailsViewModel(
                     },
                 localLevel = projectAnalysis?.level?.name,
                 localFindings = projectAnalysis?.findings?.map { finding -> finding.name }.orEmpty(),
+                runtimeRequirements = requiredRuntimes().map { it.family.name },
                 releaseNotes = release?.description,
             ),
         )
