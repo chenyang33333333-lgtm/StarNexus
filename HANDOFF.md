@@ -1,5 +1,13 @@
 # 交接
 
+## 2026-12-25 功能第七十一批 | 2.0.9（38） | 智能分析扩展证据与可选 AI 解读
+
+详情页智能分析的本地证据已扩展，并加入可选的 AI 解读。ProjectEvidence 把归档、复刻、许可证、最近推送、最新正式发布、预发布、空发布和校验文件纳入 ProjectAnalysis，结论仍由本地规则给出，风险优先。AI 解读通过 AiAnalysisRepository 调用 OpenAI 兼容接口，地址限 https 或本机 http，发送前预览出站内容并经确认，出站内容只有公开项目事实，密钥经 KSafe 存入 tokens 实例，设置存入 prefs 实例。AI 结果只作参考，不改变本地结论，无权安装。UI 在 sections/ProjectAnalysis.kt、AiInterpretationDialogs.kt 与 AiInterpretationDialogContent.kt，三语各新增 31 条，补登 whatsnew 38。
+
+桌面 JVM 编译通过，JVM 测试 811 项通过，spotlessApply 通过。未验收：对话框真实渲染、真实 AI 服务请求、KSafe 本机读写、Android 侧、konsist-test、lint 与 stabilityCheck。detekt 在四个模块因历史欠账不通过，本批文件无发现。下一步由用户验收详情页并提供密钥验证真实服务，再考虑设置页的 AI 入口与 detekt 历史欠账。
+
+本机工具：Git 在 D://GIT//cmd//git.exe（未入 PATH），JDK 与 Gradle 在 D://开发环境//KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 70 批已本地提交，第 70 批功能提交为 d5e8afc7。本地 main 与跟踪分支 origin/main 指向同一提交（2e2276ff），未联网 fetch 核实；是否推送由用户决定。
+
 ## 2026-12-24 功能第七十批 | 2.0.8（37） | AI 智能中心最小版
 
 详情页在来源证据与可运行性之后新增「智能分析」。core:domain 的 ProjectAnalysis 以 SourceEvidence、Runnability 和星标数生成四级结论与类型化发现：异常发布证据为风险，维护停滞、低关注度和无匹配包需复核，至少两项正面证据且无警示才显示未见明显异常，其余为证据不足。逐条展示依据并声明本地规则不构成安全保证、不自动决定安装。无外部 AI 服务、凭证或新增请求。

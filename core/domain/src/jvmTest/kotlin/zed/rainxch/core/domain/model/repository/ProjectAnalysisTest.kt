@@ -88,6 +88,101 @@ class ProjectAnalysisTest {
         assertEquals(ProjectAnalysis.Level.RISK, ProjectAnalysis.assess(evidence, noMatch, stars = 0).level)
     }
 
+    @Test
+    fun withoutProjectEvidenceTheExtendedFindingsStayAbsent() {
+        val analysis = ProjectAnalysis.assess(evidence(), ready(), stars = 100)
+        assertEquals(ProjectAnalysis.Level.GOOD, analysis.level)
+        assertFalse(ProjectAnalysis.Finding.RECENT_RELEASE in analysis.findings)
+        assertFalse(ProjectAnalysis.Finding.CHECKSUM_AVAILABLE in analysis.findings)
+    }
+
+    @Test
+    fun archivedAndForkedRepositoriesNeedAttention() {
+        val archived = project().copy(isArchived = true)
+        assertEquals(ProjectAnalysis.Level.ATTENTION, ProjectAnalysis.assess(evidence(), ready(), 100, archived).level)
+        assertEquals(
+            true,
+            ProjectAnalysis.Finding.ARCHIVED_REPOSITORY in ProjectAnalysis.assess(evidence(), ready(), 100, archived).findings,
+        )
+
+        val forked = project().copy(isFork = true)
+        assertEquals(true, ProjectAnalysis.Finding.FORKED_REPOSITORY in ProjectAnalysis.assess(evidence(), ready(), 100, forked).findings)
+    }
+
+    @Test
+    fun aMissingLicenseIsOnlyFlaggedWhenKnown() {
+        fun findings(hasLicense: Boolean?) =
+            ProjectAnalysis.assess(evidence(), ready(), 100, project().copy(hasLicense = hasLicense)).findings
+
+        assertEquals(true, ProjectAnalysis.Finding.NO_LICENSE in findings(false))
+        assertFalse(ProjectAnalysis.Finding.NO_LICENSE in findings(true))
+        assertFalse(ProjectAnalysis.Finding.NO_LICENSE in findings(null))
+    }
+
+    @Test
+    fun anEmptyOrPrereleaseSelectionNeedsAttention() {
+        val empty = project().copy(selectedAssetCount = 0, selectedIsPrerelease = true)
+        val analysis = ProjectAnalysis.assess(evidence(), ready(), 100, empty)
+        assertEquals(true, ProjectAnalysis.Finding.EMPTY_RELEASE in analysis.findings)
+        assertEquals(true, ProjectAnalysis.Finding.PRERELEASE_SELECTED in analysis.findings)
+        assertEquals(false, ProjectAnalysis.Finding.CHECKSUM_AVAILABLE in analysis.findings)
+    }
+
+    @Test
+    fun aChecksumComesFromThePublishedDigestOrASidecarFile() {
+        fun checksum(
+            count: Int,
+            names: List<String>,
+            digest: Boolean?,
+        ): Boolean {
+            val project = project().copy(selectedAssetCount = count, selectedAssetNames = names, selectedHasPublishedDigest = digest)
+            return ProjectAnalysis.Finding.CHECKSUM_AVAILABLE in ProjectAnalysis.assess(evidence(), ready(), 100, project).findings
+        }
+
+        assertEquals(true, checksum(1, listOf("app.exe"), true))
+        assertEquals(true, checksum(2, listOf("app.exe", "SHA256SUMS.txt"), false))
+        assertEquals(true, checksum(2, listOf("app.exe", "app.exe.sha256"), null))
+        assertEquals(false, checksum(1, listOf("app.exe"), false))
+        assertEquals(false, checksum(0, emptyList(), true))
+    }
+
+    @Test
+    fun releaseRecencySeparatesRecentReleasesFromUnreleasedChanges() {
+        val now = 200L * 24 * 60 * 60
+        val year = SourceEvidence.STALE_AFTER_SECONDS
+        val recent = project().copy(nowEpochSeconds = now, latestStablePublishedAtEpochSeconds = now - year / 2)
+        assertEquals(true, ProjectAnalysis.Finding.RECENT_RELEASE in ProjectAnalysis.assess(evidence(), ready(), 100, recent).findings)
+        assertFalse(ProjectAnalysis.Finding.UNRELEASED_CHANGES in ProjectAnalysis.assess(evidence(), ready(), 100, recent).findings)
+
+        val unreleased =
+            project().copy(
+                nowEpochSeconds = now,
+                latestStablePublishedAtEpochSeconds = now - year - 10,
+                pushedAtEpochSeconds = now - year / 2,
+            )
+        val analysis = ProjectAnalysis.assess(evidence(), ready(), 100, unreleased)
+        assertEquals(ProjectAnalysis.Level.ATTENTION, analysis.level)
+        assertEquals(true, ProjectAnalysis.Finding.UNRELEASED_CHANGES in analysis.findings)
+        assertFalse(ProjectAnalysis.Finding.RECENT_RELEASE in analysis.findings)
+
+        val staleBoth = unreleased.copy(pushedAtEpochSeconds = now - year - 10)
+        assertFalse(ProjectAnalysis.Finding.UNRELEASED_CHANGES in ProjectAnalysis.assess(evidence(), ready(), 100, staleBoth).findings)
+
+        val future = project().copy(nowEpochSeconds = now, latestStablePublishedAtEpochSeconds = now + 1)
+        assertFalse(ProjectAnalysis.Finding.RECENT_RELEASE in ProjectAnalysis.assess(evidence(), ready(), 100, future).findings)
+    }
+
+    private fun project() =
+        ProjectEvidence(
+            nowEpochSeconds = 110,
+            isArchived = false,
+            isFork = false,
+            hasLicense = true,
+            selectedIsPrerelease = false,
+            selectedAssetCount = 1,
+            selectedAssetNames = listOf("app-x86_64.msi"),
+        )
+
     private fun evidence() =
         SourceEvidence.of(
             sourceHost = "github.com",

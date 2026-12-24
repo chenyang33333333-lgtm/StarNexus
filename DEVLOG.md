@@ -1,5 +1,19 @@
 # 开发日志
 
+## 2026-12-25 功能第七十一批 | 2.0.9（38） | 智能分析扩展证据与可选 AI 解读
+
+详情页智能分析先扩展本地证据，再加入可选的 AI 解读，本地结论不因 AI 输出而改变。
+
+本地证据：core:domain 新增 ProjectEvidence，记录仓库是否归档或复刻、是否有许可证、最近推送时间、最新正式发布时间、所选版本是否预发布、附件数量与名称、是否带官方摘要或校验文件。GitHub 仓库摘要新增 isArchived，DTO、映射与详情仓库同步。Finding 新增八项：归档、复刻、无许可证、所选版本为预发布、空发布、有提交但超过一年未发版列为需复核，近一年有正式发布和带校验列为正面项。assess 拆成来源、可运行性、提示、仓库、发布五组判断以控制复杂度，风险优先的规则不变。
+
+AI 解读：AiAnalysisRepository 调用 OpenAI 兼容的 /chat/completions，不引入新依赖，复用翻译通道的代理配置。用户在详情页点「AI 解读」后先配置接口地址、模型和可选密钥。地址必须是 https，或本机 localhost、127.0.0.1 的 http，带账号密码、查询串或片段的地址一律拒绝。发送前展示完整出站内容，确认后才发送；出站内容只有公开项目事实，不含密钥、本地路径或已安装应用。密钥经 KSafe 存在 tokens 实例，设置存在 prefs 实例，密钥只随请求发往所填地址。结果分摘要、正面、风险和建议，仅作参考并附免责说明，AI 无权审批或执行安装。错误全部类型化为十种。三语各新增 31 条，补登 whatsnew 38。
+
+验证：桌面 JVM 编译通过；JVM 测试 811 项通过，无失败或跳过，其中 domain 390、data 348、details presentation 8。新增 ProjectAnalysisTest 6 项、AiEndpointTest 3 项、AiInterpretationCodecTest 4 项、AiFactSheetTest 3 项、AiAnalysisRepositoryImplTest 7 项，后者用 MockEngine 核对请求地址、鉴权头、请求体与各类错误映射。spotlessApply 与 git diff --check 通过。
+
+失败原因与处理：detekt 在 composeApp、core:domain、core:presentation、core:data 四个模块仍不通过，均为此前已有且未入基线的发现（AlternativeDialog、DotNetDialog、DefaultDownloadOrchestrator 等），本批改动文件无剩余发现，未重新生成基线。详情页基线里 DetailsViewModel 的签名原先就缺少 installSourceBinder，本批按当前签名做单行更新。重写响应解析时漏掉 choices 首项的 message 一层，被仓库测试发现后修正。
+
+未验收：对话框与新区块的真实渲染，向云端或本地模型发起的真实请求，KSafe 在本机的实际读写，Android 侧（本机无 SDK），konsist-test、lint 与 stabilityCheck（离线缺依赖，未运行）。下一步由用户验收详情页并提供密钥做真实服务验证，再考虑设置页的统一 AI 入口与 detekt 历史欠账。
+
 ## 2026-12-24 功能第七十批 | 2.0.8（37） | AI 智能中心最小版
 
 详情页在来源证据与可运行性之后新增「智能分析」区块。core:domain 的 ProjectAnalysis.assess 以既有 SourceEvidence、Runnability 和仓库星标数为输入，输出 GOOD、ATTENTION、RISK、UNKNOWN 四级结论及类型化发现列表，不发起新网络请求，不接外部 AI 服务或凭证。

@@ -23,6 +23,7 @@ import zed.rainxch.core.presentation.components.reviews.RatingSummaryUi
 import zed.rainxch.core.presentation.components.reviews.ReviewUi
 import zed.rainxch.details.domain.model.ReleaseCategory
 import zed.rainxch.details.domain.model.RepoStats
+import zed.rainxch.details.presentation.model.AiInterpretationDialog
 import zed.rainxch.details.presentation.model.AttestationStatus
 import zed.rainxch.details.presentation.model.DowngradeWarning
 import zed.rainxch.details.presentation.model.DownloadStage
@@ -44,6 +45,7 @@ data class DetailsState(
     val sourceEvidence: SourceEvidence? = null,
     val runnability: Runnability? = null,
     val projectAnalysis: ProjectAnalysis? = null,
+    val aiDialog: AiInterpretationDialog? = null,
     val installableAssets: ImmutableList<GithubAsset> = persistentListOf(),
     val selectedRelease: GithubRelease? = null,
     val allReleases: ImmutableList<GithubRelease> = persistentListOf(),

@@ -39,6 +39,13 @@ import zed.rainxch.core.domain.model.account.github.GithubAsset
 import zed.rainxch.core.domain.model.account.github.GithubRelease
 import zed.rainxch.core.domain.model.account.github.GithubRepoSummary
 import zed.rainxch.core.domain.model.account.github.isEffectivelyPreRelease
+import zed.rainxch.core.domain.model.analysis.AiAnalysisError
+import zed.rainxch.core.domain.model.analysis.AiAnalysisSettings
+import zed.rainxch.core.domain.model.analysis.AiEndpoint
+import zed.rainxch.core.domain.model.analysis.AiFactSheet
+import zed.rainxch.core.domain.model.analysis.AiInterpretationResult
+import zed.rainxch.core.domain.model.analysis.AiProjectFacts
+import zed.rainxch.core.domain.model.analysis.AiSettingsResult
 import zed.rainxch.core.domain.model.apk.ApkPackageInfo
 import zed.rainxch.core.domain.model.error.RateLimitException
 import zed.rainxch.core.domain.model.error.RefreshError
@@ -49,11 +56,13 @@ import zed.rainxch.core.domain.model.installation.isReallyInstalled
 import zed.rainxch.core.domain.model.repository.DiscoveryPlatform
 import zed.rainxch.core.domain.model.repository.FavoriteRepo
 import zed.rainxch.core.domain.model.repository.ProjectAnalysis
+import zed.rainxch.core.domain.model.repository.ProjectEvidence
 import zed.rainxch.core.domain.model.repository.Runnability
 import zed.rainxch.core.domain.model.repository.SourceEvidence
 import zed.rainxch.core.domain.model.reviews.ReviewTarget
 import zed.rainxch.core.domain.model.system.Platform
 import zed.rainxch.core.domain.network.Downloader
+import zed.rainxch.core.domain.repository.AiAnalysisRepository
 import zed.rainxch.core.domain.repository.ExternalImportRepository
 import zed.rainxch.core.domain.repository.FavouritesRepository
 import zed.rainxch.core.domain.repository.InstalledAppsRepository
@@ -94,6 +103,8 @@ import zed.rainxch.details.domain.system.AttestationVerifier
 import zed.rainxch.details.domain.system.InstallationManager
 import zed.rainxch.details.domain.system.VerificationResult
 import zed.rainxch.details.domain.util.VersionHelper
+import zed.rainxch.details.presentation.model.AiConfigError
+import zed.rainxch.details.presentation.model.AiInterpretationDialog
 import zed.rainxch.details.presentation.model.AttestationStatus
 import zed.rainxch.details.presentation.model.DowngradeWarning
 import zed.rainxch.details.presentation.model.DownloadStage
@@ -171,6 +182,7 @@ class DetailsViewModel(
     private val systemInstallSerializer: zed.rainxch.core.domain.system.SystemInstallSerializer,
     private val userSessionRepository: UserSessionRepository,
     private val reviewsRepository: ReviewsRepository,
+    private val aiAnalysisRepository: AiAnalysisRepository,
     private val appScope: CoroutineScope,
     private val packageNameParam: String? = null,
 ) : ViewModel() {
@@ -274,20 +286,226 @@ class DetailsViewModel(
     private fun observeProjectAnalysis() {
         viewModelScope.launch {
             _state
-                .map { Triple(it.sourceEvidence, it.runnability, it.repository?.stargazersCount) }
-                .distinctUntilChanged()
-                .collect { (evidence, runnability, stars) ->
+                .map { state ->
+                    AnalysisInput(
+                        evidence = state.sourceEvidence,
+                        runnability = state.runnability,
+                        stars = state.repository?.stargazersCount,
+                        project =
+                            state.repository?.let { repo ->
+                                val release = state.selectedRelease
+                                ProjectEvidence(
+                                    nowEpochSeconds = Clock.System.now().epochSeconds,
+                                    isArchived = repo.isArchived,
+                                    isFork = repo.isFork,
+                                    hasLicense = state.stats?.let { !it.license.isNullOrBlank() },
+                                    pushedAtEpochSeconds = repo.pushedAt.toEpochSeconds(),
+                                    latestStablePublishedAtEpochSeconds =
+                                        state.allReleases
+                                            .filterNot { it.isEffectivelyPreRelease() }
+                                            .mapNotNull { it.publishedAt.toEpochSeconds() }
+                                            .maxOrNull(),
+                                    selectedIsPrerelease = release?.isEffectivelyPreRelease(),
+                                    selectedAssetCount = release?.assets?.size,
+                                    selectedAssetNames = release?.assets?.map { asset -> asset.name }.orEmpty(),
+                                    selectedHasPublishedDigest = release?.assets?.any { asset -> asset.hasPublishedSha256() },
+                                )
+                            },
+                    )
+                }.distinctUntilChanged()
+                .collect { input ->
                     val analysis =
-                        if (evidence == null && runnability == null) {
+                        if (input.evidence == null && input.runnability == null && input.project == null) {
                             null
                         } else {
-                            ProjectAnalysis.assess(evidence, runnability, stars)
+                            ProjectAnalysis.assess(input.evidence, input.runnability, input.stars, input.project)
                         }
                     if (_state.value.projectAnalysis != analysis) {
                         _state.update { current -> current.copy(projectAnalysis = analysis) }
                     }
                 }
         }
+    }
+
+    private data class AnalysisInput(
+        val evidence: SourceEvidence?,
+        val runnability: Runnability?,
+        val stars: Int?,
+        val project: ProjectEvidence?,
+    )
+
+    private var aiJob: Job? = null
+    private var aiOutbound: String = ""
+    private var aiTarget: String = ""
+    private var aiModel: String = ""
+
+    private fun openAiInterpretation() {
+        aiJob?.cancel()
+        aiJob =
+            viewModelScope.launch {
+                aiOutbound = _state.value.buildAiFactSheet()
+                val settings = aiAnalysisRepository.settings()
+                val dialog =
+                    if (settings.isConfigured) {
+                        rememberAiTarget(settings)
+                        AiInterpretationDialog.Preview(outbound = aiOutbound, target = aiTarget, model = aiModel)
+                    } else {
+                        AiInterpretationDialog.Config(
+                            baseUrl = settings.baseUrl,
+                            model = settings.model,
+                            hasStoredKey = aiAnalysisRepository.hasApiKey(),
+                        )
+                    }
+                _state.update { current -> current.copy(aiDialog = dialog) }
+            }
+    }
+
+    private fun rememberAiTarget(settings: AiAnalysisSettings) {
+        aiTarget = AiEndpoint.hostOf(AiEndpoint.normalize(settings.baseUrl) ?: settings.baseUrl) ?: settings.baseUrl
+        aiModel = settings.model
+    }
+
+    private fun showAiPreview(settings: AiAnalysisSettings) {
+        rememberAiTarget(settings)
+        _state.update { current ->
+            current.copy(aiDialog = AiInterpretationDialog.Preview(outbound = aiOutbound, target = aiTarget, model = aiModel))
+        }
+    }
+
+    private fun submitAiConfig() {
+        val draft = _state.value.aiDialog as? AiInterpretationDialog.Config ?: return
+        aiJob?.cancel()
+        aiJob =
+            viewModelScope.launch {
+                when (val result = aiAnalysisRepository.saveSettings(draft.baseUrl, draft.model, draft.apiKey, keepApiKey = true)) {
+                    AiSettingsResult.Saved -> {
+                        showAiPreview(aiAnalysisRepository.settings())
+                    }
+
+                    is AiSettingsResult.Rejected -> {
+                        _state.update { current ->
+                            val error =
+                                when (result.error) {
+                                    AiAnalysisError.InvalidEndpoint -> AiConfigError.ENDPOINT
+                                    AiAnalysisError.InvalidModel -> AiConfigError.MODEL
+                                    else -> AiConfigError.STORAGE
+                                }
+                            (current.aiDialog as? AiInterpretationDialog.Config)?.let { current.copy(aiDialog = it.copy(error = error)) }
+                                ?: current
+                        }
+                    }
+                }
+            }
+    }
+
+    private fun clearAiApiKey() {
+        val draft = _state.value.aiDialog as? AiInterpretationDialog.Config ?: return
+        aiJob?.cancel()
+        aiJob =
+            viewModelScope.launch {
+                if (aiAnalysisRepository.saveSettings(draft.baseUrl, draft.model, "", keepApiKey = false) == AiSettingsResult.Saved) {
+                    _state.update { current ->
+                        (current.aiDialog as? AiInterpretationDialog.Config)?.let {
+                            current.copy(
+                                aiDialog = it.copy(hasStoredKey = false, apiKey = ""),
+                            )
+                        }
+                            ?: current
+                    }
+                }
+            }
+    }
+
+    private fun String?.toEpochSeconds(): Long? = this?.let { raw -> runCatching { Instant.parse(raw).epochSeconds }.getOrNull() }
+
+    private fun sendAiInterpretation() {
+        if (_state.value.aiDialog is AiInterpretationDialog.Loading) return
+        _state.update { current -> current.copy(aiDialog = AiInterpretationDialog.Loading(aiTarget, aiModel)) }
+        aiJob?.cancel()
+        aiJob =
+            viewModelScope.launch {
+                val result = aiAnalysisRepository.interpret(aiOutbound, _state.value.deviceLanguageCode)
+                _state.update { current ->
+                    current.copy(
+                        aiDialog =
+                            when (result) {
+                                is AiInterpretationResult.Success -> AiInterpretationDialog.Result(result.interpretation, result.model)
+                                is AiInterpretationResult.Failure -> AiInterpretationDialog.Failure(result.error, aiTarget, aiModel)
+                            },
+                    )
+                }
+            }
+    }
+
+    private fun editAiSettings() {
+        aiJob?.cancel()
+        aiJob =
+            viewModelScope.launch {
+                val settings = aiAnalysisRepository.settings()
+                _state.update { current ->
+                    current.copy(
+                        aiDialog =
+                            AiInterpretationDialog.Config(
+                                baseUrl = settings.baseUrl,
+                                model = settings.model,
+                                hasStoredKey = aiAnalysisRepository.hasApiKey(),
+                            ),
+                    )
+                }
+            }
+    }
+
+    private fun updateAiConfig(transform: (AiInterpretationDialog.Config) -> AiInterpretationDialog.Config) {
+        _state.update { current ->
+            (current.aiDialog as? AiInterpretationDialog.Config)?.let { current.copy(aiDialog = transform(it)) } ?: current
+        }
+    }
+
+    private fun dismissAiDialog() {
+        aiJob?.cancel()
+        _state.update { current -> current.copy(aiDialog = null) }
+    }
+
+    private fun RawDetailsState.buildAiFactSheet(): String {
+        val repo = repository
+        val release = selectedRelease
+        val stableCount = if (releasesLoadFailed) null else allReleases.count { !it.isEffectivelyPreRelease() }
+        return AiFactSheet.build(
+            AiProjectFacts(
+                project = repo?.fullName,
+                host = sourceEvidence?.host,
+                description = repo?.description,
+                language = repo?.language,
+                topics = repo?.topics.orEmpty(),
+                isFork = repo?.isFork,
+                isArchived = repo?.isArchived,
+                license = stats?.license,
+                stars = stats?.stars ?: repo?.stargazersCount,
+                forks = stats?.forks ?: repo?.forksCount,
+                openIssues = stats?.openIssues,
+                ratingAverage = reviewSummary?.average,
+                ratingCount = reviewSummary?.count,
+                pushedAtEpochSeconds = repo?.pushedAt.toEpochSeconds(),
+                latestStablePublishedAtEpochSeconds =
+                    allReleases
+                        .filterNot { it.isEffectivelyPreRelease() }
+                        .mapNotNull { it.publishedAt.toEpochSeconds() }
+                        .maxOrNull(),
+                stableReleaseCount = stableCount,
+                selectedTag = release?.tagName,
+                selectedIsPrerelease = release?.isEffectivelyPreRelease(),
+                selectedPublishedAtEpochSeconds = release?.publishedAt.toEpochSeconds(),
+                selectedPublisher = release?.author?.login,
+                assets = release?.assets?.map { asset -> AiProjectFacts.AiAssetFact(asset.name, asset.size) }.orEmpty(),
+                selectedHasChecksum =
+                    projectAnalysis?.let { analysis ->
+                        ProjectAnalysis.Finding.CHECKSUM_AVAILABLE in analysis.findings
+                    },
+                localLevel = projectAnalysis?.level?.name,
+                localFindings = projectAnalysis?.findings?.map { finding -> finding.name }.orEmpty(),
+                releaseNotes = release?.description,
+            ),
+        )
     }
 
     private fun observeSourceEvidence() {
@@ -438,6 +656,42 @@ class DetailsViewModel(
 
             DetailsAction.OnDismissDowngradeWarning -> {
                 dismissDowngradeWarning()
+            }
+
+            DetailsAction.OnOpenAiInterpretation -> {
+                openAiInterpretation()
+            }
+
+            DetailsAction.OnDismissAiDialog -> {
+                dismissAiDialog()
+            }
+
+            is DetailsAction.OnAiBaseUrlChanged -> {
+                updateAiConfig { it.copy(baseUrl = action.value, error = null) }
+            }
+
+            is DetailsAction.OnAiModelChanged -> {
+                updateAiConfig { it.copy(model = action.value, error = null) }
+            }
+
+            is DetailsAction.OnAiApiKeyChanged -> {
+                updateAiConfig { it.copy(apiKey = action.value, error = null) }
+            }
+
+            DetailsAction.OnAiClearApiKey -> {
+                clearAiApiKey()
+            }
+
+            DetailsAction.OnAiConfigSubmit -> {
+                submitAiConfig()
+            }
+
+            DetailsAction.OnAiEditSettings -> {
+                editAiSettings()
+            }
+
+            DetailsAction.OnAiSend -> {
+                sendAiInterpretation()
             }
 
             DetailsAction.OnConfirmDowngradeInstall -> {

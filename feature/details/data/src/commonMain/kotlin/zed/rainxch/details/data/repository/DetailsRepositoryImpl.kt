@@ -99,6 +99,7 @@ class DetailsRepositoryImpl(
             pushedAt = pushedAt,
             defaultBranch = defaultBranch ?: "main",
             sourceHost = sourceHost,
+            isArchived = archived,
         )
 
     @Serializable
@@ -139,6 +140,7 @@ class DetailsRepositoryImpl(
             updatedAt = updatedAt,
             pushedAt = pushedAt,
             defaultBranch = defaultBranch,
+            isArchived = archived,
         )
 
     override suspend fun getRepositoryById(id: Long): GithubRepoSummary {

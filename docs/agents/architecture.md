@@ -33,7 +33,7 @@ Koin. Each feature's data module declares its bindings in `data/di/SharedModule.
 
 ## Core repositories (`core/domain`)
 
-`FavouritesRepository`, `StarredRepository`, `InstalledAppsRepository`, `SeenReposRepository`, `HiddenReposRepository`, `TweaksRepository`, `UserSessionRepository` (signed-in user, token, session expiry), `ProxyRepository`, `RateLimitRepository`, `ExternalImportRepository`, `MirrorRepository`, `AnnouncementsRepository`, `CacheRepository`, `BrowseFilterStore`, `HostTokenRepository`. `SearchHistoryRepository` lives in `feature/search/domain`.
+`FavouritesRepository`, `StarredRepository`, `InstalledAppsRepository`, `SeenReposRepository`, `HiddenReposRepository`, `TweaksRepository`, `UserSessionRepository` (signed-in user, token, session expiry), `ProxyRepository`, `RateLimitRepository`, `ExternalImportRepository`, `MirrorRepository`, `AnnouncementsRepository`, `CacheRepository`, `BrowseFilterStore`, `HostTokenRepository`, `AiAnalysisRepository` (opt-in AI interpretation on the details page: an OpenAI-compatible endpoint, model and KSafe-encrypted key; the fact sheet is shown to the user before it is sent, the client shares the translation proxy scope, and the reply never changes the local `ProjectAnalysis` verdict). `SearchHistoryRepository` lives in `feature/search/domain`.
 
 System interfaces with Android and Desktop implementations: `Installer`, `InstallerStatusProvider`, `PackageMonitor`, `SystemInstallSerializer`.
 

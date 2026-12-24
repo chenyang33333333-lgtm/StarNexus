@@ -90,6 +90,7 @@ import zed.rainxch.core.presentation.utils.isPullToRefreshSupported
 import zed.rainxch.core.presentation.utils.rememberIconSeedColor
 import zed.rainxch.details.presentation.components.ApkInspectSheet
 import zed.rainxch.details.presentation.components.PlatformHandoffSheet
+import zed.rainxch.details.presentation.components.sections.AiInterpretationDialogHost
 import zed.rainxch.details.presentation.components.sections.about
 import zed.rainxch.details.presentation.components.sections.header
 import zed.rainxch.details.presentation.components.sections.logs
@@ -248,6 +249,8 @@ fun DetailsRoot(
         state.handoff?.let { handoff ->
             PlatformHandoffSheet(handoff = handoff, onAction = viewModel::onAction)
         }
+
+        AiInterpretationDialogHost(dialog = state.aiDialog, onAction = viewModel::onAction)
 
         state.downgradeWarning?.let { warning ->
             KomiDialog(
@@ -670,7 +673,10 @@ fun DetailsScreen(
                         }
 
                         state.projectAnalysis?.let { analysis ->
-                            projectAnalysis(analysis)
+                            projectAnalysis(
+                                analysis,
+                                onAiInterpretation = { onAction(DetailsAction.OnOpenAiInterpretation) },
+                            )
                         }
 
                         state.stats?.let { stats ->

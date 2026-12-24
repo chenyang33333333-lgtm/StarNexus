@@ -169,4 +169,28 @@ sealed interface DetailsAction {
     data class OnDownloadForTransfer(
         val assetUrl: String,
     ) : DetailsAction
+
+    data object OnOpenAiInterpretation : DetailsAction
+
+    data object OnDismissAiDialog : DetailsAction
+
+    data class OnAiBaseUrlChanged(
+        val value: String,
+    ) : DetailsAction
+
+    data class OnAiModelChanged(
+        val value: String,
+    ) : DetailsAction
+
+    data class OnAiApiKeyChanged(
+        val value: String,
+    ) : DetailsAction
+
+    data object OnAiClearApiKey : DetailsAction
+
+    data object OnAiConfigSubmit : DetailsAction
+
+    data object OnAiEditSettings : DetailsAction
+
+    data object OnAiSend : DetailsAction
 }

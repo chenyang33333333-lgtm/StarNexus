@@ -21,6 +21,7 @@ data class GithubRepoSummary(
     val updatedAt: String,
     val pushedAt: String? = null,
     val isFork: Boolean = false,
+    val isArchived: Boolean = false,
     val availablePlatforms: List<DiscoveryPlatform> = emptyList(),
     val downloadCount: Long = 0,
     val latestReleaseDate: String? = null,

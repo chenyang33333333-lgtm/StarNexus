@@ -16,7 +16,7 @@ import zed.rainxch.core.domain.model.settings.ProxyConfig
 
 class TranslationClientProvider(
     proxyConfigFlow: StateFlow<ProxyConfig>,
-) {
+) : HttpClientProvider {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
 
@@ -38,7 +38,7 @@ class TranslationClientProvider(
             }.launchIn(scope)
     }
 
-    val client: HttpClient get() = currentClient
+    override val client: HttpClient get() = currentClient
 
     fun close() {
         currentClient.close()

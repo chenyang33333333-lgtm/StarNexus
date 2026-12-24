@@ -1,0 +1,15 @@
+{
+  "versionCode": 38,
+  "versionName": "2.0.9",
+  "releaseDate": "2026-12-25",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Smart analysis on the details page now also checks for archived or forked repositories, a missing license, pre-release and empty releases, recent stable releases and release checksums.",
+        "An optional AI interpretation sends public project facts to an OpenAI-compatible endpoint that you configure. Nothing is sent until you preview and confirm it, the key is stored encrypted, and the local verdict is never replaced."
+      ]
+    }
+  ]
+}

@@ -37,12 +37,14 @@ import zed.rainxch.core.data.network.ExternalMatchApi
 import zed.rainxch.core.data.network.ExternalMatchApiSelector
 import zed.rainxch.core.data.network.ForgejoClientRegistry
 import zed.rainxch.core.data.network.GitHubClientProvider
+import zed.rainxch.core.data.network.HttpClientProvider
 import zed.rainxch.core.data.network.MirrorApiClient
 import zed.rainxch.core.data.network.MockExternalMatchApi
 import zed.rainxch.core.data.network.ProxyManager
 import zed.rainxch.core.data.network.ProxyTesterImpl
 import zed.rainxch.core.data.network.TranslationClientProvider
 import zed.rainxch.core.data.network.createPlatformHttpClient
+import zed.rainxch.core.data.repository.AiAnalysisRepositoryImpl
 import zed.rainxch.core.data.repository.AnnouncementsCacheStoreImpl
 import zed.rainxch.core.data.repository.AnnouncementsRepositoryImpl
 import zed.rainxch.core.data.repository.BrowseFilterStoreImpl
@@ -52,6 +54,7 @@ import zed.rainxch.core.data.repository.FavouritesRepositoryImpl
 import zed.rainxch.core.data.repository.HiddenReposRepositoryImpl
 import zed.rainxch.core.data.repository.HostTokenRepositoryImpl
 import zed.rainxch.core.data.repository.InstalledAppsRepositoryImpl
+import zed.rainxch.core.data.repository.KSafeKeyValueStore
 import zed.rainxch.core.data.repository.ProxyRepositoryImpl
 import zed.rainxch.core.data.repository.RateLimitRepositoryImpl
 import zed.rainxch.core.data.repository.ReviewsRepositoryImpl
@@ -69,6 +72,7 @@ import zed.rainxch.core.domain.model.settings.ProxyScope
 import zed.rainxch.core.domain.model.system.Platform
 import zed.rainxch.core.domain.network.MirrorLatencyProbe
 import zed.rainxch.core.domain.network.ProxyTester
+import zed.rainxch.core.domain.repository.AiAnalysisRepository
 import zed.rainxch.core.domain.repository.AnnouncementsCacheStore
 import zed.rainxch.core.domain.repository.AnnouncementsRepository
 import zed.rainxch.core.domain.repository.BrowseFilterStore
@@ -350,6 +354,22 @@ val networkModule =
         single<TranslationClientProvider> {
             TranslationClientProvider(
                 proxyConfigFlow = ProxyManager.configFlow(ProxyScope.TRANSLATION),
+            )
+        }
+
+        // AI interpretation shares the translation proxy scope: both are auxiliary text services.
+        single<HttpClientProvider>(qualifier = named("ai")) {
+            TranslationClientProvider(
+                proxyConfigFlow = ProxyManager.configFlow(ProxyScope.TRANSLATION),
+            )
+        }
+
+        single<AiAnalysisRepository> {
+            AiAnalysisRepositoryImpl(
+                settingsStore = KSafeKeyValueStore(get(qualifier = named("prefs"))),
+                secretStore = KSafeKeyValueStore(get(qualifier = named("tokens"))),
+                clientProvider = get(qualifier = named("ai")),
+                logger = get(),
             )
         }
 
