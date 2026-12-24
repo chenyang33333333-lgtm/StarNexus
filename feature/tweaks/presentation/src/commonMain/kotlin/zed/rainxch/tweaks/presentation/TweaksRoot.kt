@@ -60,6 +60,7 @@ fun TweaksRoot(
     onNavigateBack: () -> Unit,
     onNavigateToHostTokens: () -> Unit,
     onNavigateToMirrorPicker: () -> Unit,
+    onNavigateToAiSettings: () -> Unit,
     onNavigateToSkippedUpdates: () -> Unit,
     onNavigateToHiddenRepositories: () -> Unit,
     viewModel: TweaksViewModel = koinViewModel(),
@@ -191,6 +192,7 @@ fun TweaksRoot(
                 onOpenLanguage = { viewModel.onAction(TweaksAction.OnLanguagePickerOpen) },
                 onOpenFeedback = { viewModel.onAction(TweaksAction.OnFeedbackClick) },
                 onNavigateToMirrorPicker = onNavigateToMirrorPicker,
+                onNavigateToAiSettings = onNavigateToAiSettings,
                 onNavigateToHiddenRepositories = onNavigateToHiddenRepositories,
                 onNavigateToHostTokens = onNavigateToHostTokens,
                 onNavigateBack = onNavigateBack,
@@ -245,6 +247,7 @@ fun TweaksRoot(
                         state = state,
                         onAction = viewModel::onAction,
                         onNavigateToMirrorPicker = onNavigateToMirrorPicker,
+                        onNavigateToAiSettings = onNavigateToAiSettings,
                     )
                     if (isAndroid()) {
                         installsSection(

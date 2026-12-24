@@ -1,5 +1,13 @@
 # 交接
 
+## 2026-12-25 功能第七十三批 | 2.1.1（40） | 设置页 AI 解读入口
+
+调整页「网络连接」分组新增「AI 解读」入口，进入子页配置 OpenAI 兼容接口地址、模型和可选密钥，可清除已保存的密钥。子页与详情页的 AI 对话框共用 AiAnalysisRepository。实现位于 feature/tweaks 的 aisettings 包，路由为 AiSettingsScreen。三语各新增 4 条，补登 whatsnew 40。
+
+桌面 JVM 编译通过，JVM 测试 812 项通过，spotlessApply 通过，调整页模块 detekt 通过。未实测子页真实显示与 KSafe 本机读写，本批未新增 ViewModel 测试。detekt 在四个模块仍有历史欠账，本批文件无发现；Android 侧、konsist-test、lint 与 stabilityCheck 未验证。下一步由用户在设置页验收，再做运行依赖缺口并入分析结论。
+
+本机工具：Git 在 D://GIT//cmd//git.exe（未入 PATH），JDK 与 Gradle 在 D://开发环境//KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 72 批已本地提交，第 72 批提交为 9c0f05fd。本地 main 领先跟踪分支 origin/main，是否推送由用户决定。
+
 ## 2026-12-25 功能第七十二批 | 2.1.0（39） | 发布者记录查看与清除
 
 Windows 菜单新增「发布者记录」，可查看 publishers-v1.tsv 的全部记录并多选清除，确认框列出将被清除的来源。清除后同一来源的证书变化不再阻止安装，下次安装重新按首次出现处理。实现在 composeApp 的 PublisherRecordsDialog.kt，数据层沿用 PublisherLedger，仅把记录文件位置公开为 file。三语各新增 9 条，补登 whatsnew 39。

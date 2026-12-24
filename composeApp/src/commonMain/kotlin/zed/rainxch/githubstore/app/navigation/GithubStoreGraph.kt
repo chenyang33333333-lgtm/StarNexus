@@ -88,6 +88,9 @@ sealed interface GithubStoreGraph {
     data object HostTokensScreen : GithubStoreGraph
 
     @Serializable
+    data object AiSettingsScreen : GithubStoreGraph
+
+    @Serializable
     data class CategoryListScreen(
         val category: String,
     ) : GithubStoreGraph

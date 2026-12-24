@@ -851,6 +851,10 @@
     <string name="ai_analysis_error_unreachable">無法連接到介面，請檢查位址與網路</string>
     <string name="ai_analysis_error_empty">模型沒有回傳內容，請重試</string>
     <string name="ai_analysis_error_malformed">無法辨識模型回覆的格式</string>
+    <string name="ai_settings_entry_subtitle">設定 AI 解讀使用的 OpenAI 相容介面與模型</string>
+    <string name="ai_settings_save">儲存</string>
+    <string name="ai_settings_saved">AI 解讀設定已儲存。</string>
+    <string name="ai_settings_key_cleared">已清除儲存的 AI 金鑰。</string>
     <string name="zentra_install_confirm">是否在複核後啟動 Windows 安裝程式？備份僅包含之前選擇的檔案。</string>
     <string name="zentra_install_launch">啟動 Windows 安裝程式</string>
     <string name="zentra_result_installed">已確認本機安裝版本與目標版本一致。</string>

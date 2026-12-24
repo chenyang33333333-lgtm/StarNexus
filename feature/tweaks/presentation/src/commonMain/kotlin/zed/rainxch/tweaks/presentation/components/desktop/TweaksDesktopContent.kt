@@ -81,6 +81,7 @@ fun TweaksDesktopContent(
     onOpenLanguage: () -> Unit,
     onOpenFeedback: () -> Unit,
     onNavigateToMirrorPicker: () -> Unit,
+    onNavigateToAiSettings: () -> Unit,
     onNavigateToHiddenRepositories: () -> Unit,
     onNavigateToHostTokens: () -> Unit,
     onNavigateBack: () -> Unit,
@@ -176,6 +177,7 @@ fun TweaksDesktopContent(
                             state = state,
                             onAction = onAction,
                             onNavigateToMirrorPicker = onNavigateToMirrorPicker,
+                            onNavigateToAiSettings = onNavigateToAiSettings,
                         )
 
                     DesktopSection.PRIVACY ->

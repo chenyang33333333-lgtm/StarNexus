@@ -9,7 +9,7 @@
     <ID>CyclomaticComplexMethod:HostTokensViewModel.kt$HostTokensViewModel$fun onAction(action: HostTokensAction)</ID>
     <ID>CyclomaticComplexMethod:PasteProxyUrlSheet.kt$fun parseProxyUrl(raw: String): PastedProxy?</ID>
     <ID>CyclomaticComplexMethod:TweaksKicker.kt$private fun mangaKicker(slot: TweaksDecorSlot): String</ID>
-    <ID>CyclomaticComplexMethod:TweaksRoot.kt$@Composable fun TweaksRoot( onNavigateBack: () -&gt; Unit, onNavigateToHostTokens: () -&gt; Unit, onNavigateToMirrorPicker: () -&gt; Unit, onNavigateToSkippedUpdates: () -&gt; Unit, onNavigateToHiddenRepositories: () -&gt; Unit, viewModel: TweaksViewModel = koinViewModel(), )</ID>
+    <ID>CyclomaticComplexMethod:TweaksRoot.kt$@Composable fun TweaksRoot( onNavigateBack: () -&gt; Unit, onNavigateToHostTokens: () -&gt; Unit, onNavigateToMirrorPicker: () -&gt; Unit, onNavigateToAiSettings: () -&gt; Unit, onNavigateToSkippedUpdates: () -&gt; Unit, onNavigateToHiddenRepositories: () -&gt; Unit, viewModel: TweaksViewModel = koinViewModel(), )</ID>
     <ID>CyclomaticComplexMethod:TweaksViewModel.kt$TweaksViewModel$fun onAction(action: TweaksAction)</ID>
     <ID>CyclomaticComplexMethod:TweaksViewModel.kt$TweaksViewModel$private fun loadProxyConfig()</ID>
     <ID>EmptyFunctionBlock:RestartApp.android.kt${ }</ID>

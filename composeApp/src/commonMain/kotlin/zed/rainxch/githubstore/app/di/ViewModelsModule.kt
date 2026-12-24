@@ -31,6 +31,7 @@ import zed.rainxch.reviews.presentation.moderation.ModerationViewModel
 import zed.rainxch.search.presentation.SearchViewModel
 import zed.rainxch.starred.presentation.StarredReposViewModel
 import zed.rainxch.tweaks.presentation.TweaksViewModel
+import zed.rainxch.tweaks.presentation.aisettings.AiSettingsViewModel
 import zed.rainxch.tweaks.presentation.appinfo.AppInfoViewModel
 import zed.rainxch.tweaks.presentation.feedback.FeedbackViewModel
 import zed.rainxch.tweaks.presentation.hidden.HiddenRepositoriesViewModel
@@ -186,6 +187,7 @@ val viewModelsModule =
         viewModelOf(::SkippedUpdatesViewModel)
         viewModelOf(::HiddenRepositoriesViewModel)
         viewModelOf(::HostTokensViewModel)
+        viewModelOf(::AiSettingsViewModel)
         viewModelOf(::LicensesViewModel)
         viewModelOf(::AppInfoViewModel)
         viewModelOf(::WhatsNewViewModel)

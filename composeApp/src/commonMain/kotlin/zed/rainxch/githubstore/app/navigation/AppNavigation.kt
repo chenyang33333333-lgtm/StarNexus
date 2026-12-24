@@ -84,6 +84,7 @@ import zed.rainxch.starred.presentation.StarredReposRoot
 import zed.rainxch.tweaks.presentation.TweaksRoot
 import zed.rainxch.tweaks.presentation.appinfo.AppInfoRoot
 import zed.rainxch.tweaks.presentation.hidden.HiddenRepositoriesRoot
+import zed.rainxch.tweaks.presentation.aisettings.AiSettingsRoot
 import zed.rainxch.tweaks.presentation.hosttokens.HostTokensRoot
 import zed.rainxch.tweaks.presentation.licenses.LicensesRoot
 import zed.rainxch.tweaks.presentation.mirror.MirrorPickerRoot
@@ -935,6 +936,11 @@ fun AppNavigation(
                             composable<GithubStoreGraph.TweaksScreen> {
                                 TweaksRoot(
                                     onNavigateBack = { navController.popBackStack() },
+                                    onNavigateToAiSettings = {
+                                        navController.navigate(GithubStoreGraph.AiSettingsScreen) {
+                                            launchSingleTop = true
+                                        }
+                                    },
                                     onNavigateToHostTokens = {
                                         navController.navigate(GithubStoreGraph.HostTokensScreen) {
                                             launchSingleTop = true
@@ -989,6 +995,12 @@ fun AppNavigation(
 
                             composable<GithubStoreGraph.HostTokensScreen> {
                                 HostTokensRoot(
+                                    onNavigateBack = { navController.popBackStack() },
+                                )
+                            }
+
+                            composable<GithubStoreGraph.AiSettingsScreen> {
+                                AiSettingsRoot(
                                     onNavigateBack = { navController.popBackStack() },
                                 )
                             }

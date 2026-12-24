@@ -1,5 +1,13 @@
 # 开发日志
 
+## 2026-12-25 功能第七十三批 | 2.1.1（40） | 设置页 AI 解读入口
+
+调整页「网络连接」分组在翻译设置之后新增「AI 解读」入口，点开后进入独立子页，可填写 OpenAI 兼容接口地址、模型名和可选密钥，已保存密钥时可单独清除。子页与详情页的 AI 对话框共用 AiAnalysisRepository，同一份设置和密钥，保存后详情页立即可用。
+
+子页按既有下钻页的模式组织：feature/tweaks 的 aisettings 包含 AiSettingsViewModel（单一 StateFlow、onAction 与事件通道）、AiSettingsRoot 与无状态界面；路由为 GithubStoreGraph.AiSettingsScreen，由 TweaksRoot、桌面侧栏内容与导航图接入。保存与清除的校验沿用领域层的 AiSettingsResult，地址或模型不合法时错误显示在对应输入框下。三语各新增 4 条，补登 whatsnew 40。
+
+验证：桌面 JVM 编译通过；JVM 测试 812 项通过，无失败或跳过；spotlessApply 与 git diff --check 通过。调整页模块 detekt 通过；TweaksRoot 的基线条目因新增一个导航参数按当前签名做单行更新。composeApp、core:domain、core:presentation、core:data 的 detekt 仍有历史欠账，本批文件无发现。未实测子页真实显示、保存后详情页的实际取用与 KSafe 本机读写；调整页模块没有 ViewModel 测试基础设施，本批未新增测试。Android 侧、konsist-test、lint 与 stabilityCheck 未验证。下一步由用户在设置页验收，再做运行依赖缺口并入分析结论。
+
 ## 2026-12-25 功能第七十二批 | 2.1.0（39） | 发布者记录查看与清除
 
 Windows 菜单新增「发布者记录」（PublisherRecordsDialog.kt），列出 publishers-v1.tsv 里的全部记录，每条显示证书主体、指纹前 16 位和来源标识，并显示记录文件位置。可多选后点「清除所选」，确认框列出将被清除的来源并说明无法撤销，确认后逐条调用 PublisherLedger.forget。清除后同一来源的证书变化不再阻止安装，下次安装重新按首次出现处理。没有记录时显示空状态说明。

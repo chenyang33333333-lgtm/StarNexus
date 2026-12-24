@@ -832,6 +832,10 @@
     <string name="ai_analysis_error_unreachable">无法连接到接口，请检查地址与网络</string>
     <string name="ai_analysis_error_empty">模型没有返回内容，请重试</string>
     <string name="ai_analysis_error_malformed">无法识别模型回复的格式</string>
+    <string name="ai_settings_entry_subtitle">配置 AI 解读使用的 OpenAI 兼容接口和模型</string>
+    <string name="ai_settings_save">保存</string>
+    <string name="ai_settings_saved">AI 解读设置已保存。</string>
+    <string name="ai_settings_key_cleared">已清除保存的 AI 密钥。</string>
     <string name="zentra_install_confirm">是否在复核后启动 Windows 安装程序？备份仅包含之前选择的文件。</string>
     <string name="zentra_install_launch">启动 Windows 安装程序</string>
     <string name="zentra_result_installed">已核实本机安装版本与目标版本一致。</string>

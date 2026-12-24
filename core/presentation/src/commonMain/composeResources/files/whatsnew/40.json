@@ -1,0 +1,14 @@
+{
+  "versionCode": 40,
+  "versionName": "2.1.1",
+  "releaseDate": "2026-12-25",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Settings now has an AI interpretation entry under Connectivity. Configure the OpenAI-compatible endpoint, model and key there; the details page uses the same settings."
+      ]
+    }
+  ]
+}

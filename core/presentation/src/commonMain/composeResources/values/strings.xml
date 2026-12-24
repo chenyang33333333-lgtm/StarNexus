@@ -1128,6 +1128,10 @@
     <string name="ai_analysis_error_unreachable">Could not reach the endpoint. Check the address and the network.</string>
     <string name="ai_analysis_error_empty">The model returned no content. Try again.</string>
     <string name="ai_analysis_error_malformed">The model reply was not in a recognised format</string>
+    <string name="ai_settings_entry_subtitle">Configure the OpenAI-compatible endpoint and model used for AI interpretation</string>
+    <string name="ai_settings_save">Save</string>
+    <string name="ai_settings_saved">AI interpretation settings saved.</string>
+    <string name="ai_settings_key_cleared">The stored AI key was cleared.</string>
     <string name="zentra_install_confirm">Open Windows Installer after rechecking this update? The backup contains only the files you selected.</string>
     <string name="zentra_install_launch">Start Windows Installer</string>
     <string name="zentra_result_installed">Installed version verified.</string>

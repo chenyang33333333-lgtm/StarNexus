@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.stringResource
 import zed.rainxch.core.domain.model.appearance.AccentId
 import zed.rainxch.githubstore.core.presentation.res.Res
+import zed.rainxch.githubstore.core.presentation.res.ai_analysis_dialog_title
+import zed.rainxch.githubstore.core.presentation.res.ai_settings_entry_subtitle
 import zed.rainxch.githubstore.core.presentation.res.feedback_hub_subtitle
 import zed.rainxch.githubstore.core.presentation.res.section_app_block
 import zed.rainxch.githubstore.core.presentation.res.section_connectivity
@@ -63,6 +65,7 @@ fun ColumnScope.connectivitySection(
     state: TweaksState,
     onAction: (TweaksAction) -> Unit,
     onNavigateToMirrorPicker: () -> Unit,
+    onNavigateToAiSettings: () -> Unit,
     showHead: Boolean = true,
 ) {
     if (showHead) SettingsSectionHead(stringResource(Res.string.section_connectivity), TweaksDecorSlot.Connectivity)
@@ -73,6 +76,14 @@ fun ColumnScope.connectivitySection(
         onNavigateToMirrorPicker = onNavigateToMirrorPicker,
     )
     translationSectionContent(state = state, onAction = onAction)
+    SettingsGroup {
+        SettingsDrillRow(
+            title = stringResource(Res.string.ai_analysis_dialog_title),
+            subtitle = stringResource(Res.string.ai_settings_entry_subtitle),
+            onClick = onNavigateToAiSettings,
+            last = true,
+        )
+    }
 }
 
 @Composable
