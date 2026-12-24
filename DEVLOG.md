@@ -1,5 +1,13 @@
 # 开发日志
 
+## 2026-12-25 功能第七十二批 | 2.1.0（39） | 发布者记录查看与清除
+
+Windows 菜单新增「发布者记录」（PublisherRecordsDialog.kt），列出 publishers-v1.tsv 里的全部记录，每条显示证书主体、指纹前 16 位和来源标识，并显示记录文件位置。可多选后点「清除所选」，确认框列出将被清除的来源并说明无法撤销，确认后逐条调用 PublisherLedger.forget。清除后同一来源的证书变化不再阻止安装，下次安装重新按首次出现处理。没有记录时显示空状态说明。
+
+数据层沿用第五十九批的 PublisherLedger，entries 与 forget 已有测试，本批只把记录文件位置公开为 file 供界面显示，新增一项测试覆盖清除单条后其余记录保留、重复清除被拒绝以及新证书可重新记录。三语各新增 9 条，补登 whatsnew 39。
+
+验证：桌面 JVM 编译通过；JVM 测试 812 项通过，无失败或跳过，其中 data 349 项。spotlessApply 与 git diff --check 通过。未实测对话框真实显示与真实记录文件的清除，本机无已记录的发布者可核对。detekt 仍在 composeApp、core:domain、core:presentation、core:data 因历史欠账不通过，本批新文件无发现；PublisherTrust.kt 的旧发现未处理。Android 侧、konsist-test、lint 与 stabilityCheck 未验证。下一步由用户在产生记录后验收此入口，再做运行依赖缺口并入分析结论，或设置页的统一 AI 入口。
+
 ## 2026-12-25 功能第七十一批 | 2.0.9（38） | 智能分析扩展证据与可选 AI 解读
 
 详情页智能分析先扩展本地证据，再加入可选的 AI 解读，本地结论不因 AI 输出而改变。

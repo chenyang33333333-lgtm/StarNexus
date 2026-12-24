@@ -49,7 +49,7 @@ object PublisherTrust {
 }
 
 class PublisherLedger internal constructor(
-    private val file: File,
+    val file: File,
 ) {
     constructor() : this(File(DesktopAppDataPaths.appDataDir(), FILE_NAME))
 

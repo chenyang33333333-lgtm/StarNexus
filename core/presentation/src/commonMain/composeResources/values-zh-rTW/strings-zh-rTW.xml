@@ -703,6 +703,15 @@
     <string name="zentra_runtime_unknown">未知</string>
     <string name="zentra_runtime_missing">未偵測到</string>
     <string name="zentra_runtime_note">未偵測到不代表未安裝：可攜版與手動解壓的執行階段不會寫入登錄檔。</string>
+    <string name="zentra_publishers_title">發佈者記錄</string>
+    <string name="zentra_publishers_intro">安裝套件簽章有效時會記錄其簽章憑證。同一來源的憑證發生變化時，安裝會被阻止並提示複核。清除記錄後，下次安裝該來源會重新按首次出現處理。</string>
+    <string name="zentra_publishers_path">記錄檔案：%s</string>
+    <string name="zentra_publishers_clear">清除所選</string>
+    <string name="zentra_publishers_pick">請至少選擇一條要清除的記錄。</string>
+    <string name="zentra_publishers_confirm">以下來源的發佈者記錄將被刪除，此操作無法復原。</string>
+    <string name="zentra_publishers_empty">還沒有記錄任何發佈者。首次安裝帶有效簽章的安裝套件時會記錄其憑證。</string>
+    <string name="zentra_publishers_cleared">已清除 %d 條記錄。</string>
+    <string name="zentra_publishers_failed">無法讀取或更新發佈者記錄。</string>
     <string name="zentra_portable_title">可攜應用程式</string>
     <string name="zentra_portable_add">登記 EXE 和資料目錄（僅記錄路徑）</string>
     <string name="zentra_portable_data">選擇已有資料目錄</string>

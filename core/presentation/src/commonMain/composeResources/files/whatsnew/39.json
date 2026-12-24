@@ -1,0 +1,14 @@
+{
+  "versionCode": 39,
+  "versionName": "2.1.0",
+  "releaseDate": "2026-12-25",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "The Windows menu now lists recorded publishers and their signing certificates. You can select entries to clear when a certificate was replaced on purpose, so the next install is treated as first seen again."
+      ]
+    }
+  ]
+}

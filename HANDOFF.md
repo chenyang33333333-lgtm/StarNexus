@@ -1,5 +1,13 @@
 # 交接
 
+## 2026-12-25 功能第七十二批 | 2.1.0（39） | 发布者记录查看与清除
+
+Windows 菜单新增「发布者记录」，可查看 publishers-v1.tsv 的全部记录并多选清除，确认框列出将被清除的来源。清除后同一来源的证书变化不再阻止安装，下次安装重新按首次出现处理。实现在 composeApp 的 PublisherRecordsDialog.kt，数据层沿用 PublisherLedger，仅把记录文件位置公开为 file。三语各新增 9 条，补登 whatsnew 39。
+
+桌面 JVM 编译通过，JVM 测试 812 项通过，spotlessApply 通过。未实测对话框真实显示与真实记录文件的清除。detekt 的历史欠账未处理，本批新文件无发现；Android 侧、konsist-test、lint 与 stabilityCheck 未验证。下一步由用户在产生记录后验收此入口，再做运行依赖缺口并入分析结论，或设置页的统一 AI 入口。
+
+本机工具：Git 在 D://GIT//cmd//git.exe（未入 PATH），JDK 与 Gradle 在 D://开发环境//KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 71 批已本地提交，第 71 批提交为 3bc17e52。本地 main 领先跟踪分支 origin/main 两个提交，是否推送由用户决定。
+
 ## 2026-12-25 功能第七十一批 | 2.0.9（38） | 智能分析扩展证据与可选 AI 解读
 
 详情页智能分析的本地证据已扩展，并加入可选的 AI 解读。ProjectEvidence 把归档、复刻、许可证、最近推送、最新正式发布、预发布、空发布和校验文件纳入 ProjectAnalysis，结论仍由本地规则给出，风险优先。AI 解读通过 AiAnalysisRepository 调用 OpenAI 兼容接口，地址限 https 或本机 http，发送前预览出站内容并经确认，出站内容只有公开项目事实，密钥经 KSafe 存入 tokens 实例，设置存入 prefs 实例。AI 结果只作参考，不改变本地结论，无权安装。UI 在 sections/ProjectAnalysis.kt、AiInterpretationDialogs.kt 与 AiInterpretationDialogContent.kt，三语各新增 31 条，补登 whatsnew 38。

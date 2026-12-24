@@ -50,6 +50,22 @@ class PublisherTrustTest {
     }
 
     @Test
+    fun forgettingOneSourceKeepsTheOthersAndAllowsANewCertificate() {
+        withLedger { ledger, _ ->
+            val replacement = PublisherRecord(other, "CN=Tool")
+            ledger.remember("github:owner/tool", record)
+            ledger.remember("github:owner/other", PublisherRecord(other, "CN=Other"))
+
+            ledger.forget("GitHub:Owner/Tool")
+
+            assertEquals(mapOf("github:owner/other" to PublisherRecord(other, "CN=Other")), ledger.entries())
+            assertFailsWith<IllegalArgumentException> { ledger.forget("github:owner/tool") }
+            ledger.remember("github:owner/tool", replacement)
+            assertEquals(PublisherTrust.Verdict.MATCH, PublisherTrust.judge(ledger.find("github:owner/tool"), "Valid", other, "CN=Tool"))
+        }
+    }
+
+    @Test
     fun aDamagedOrUnrecognisedLedgerIsRejected() {
         withLedger { _, file ->
             file.writeText("Zentra-Publishers/1\ngithub:owner/tool\t$fingerprint\tCN=Example\n")

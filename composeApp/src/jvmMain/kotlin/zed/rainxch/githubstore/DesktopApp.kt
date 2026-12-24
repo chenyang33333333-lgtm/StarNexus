@@ -70,6 +70,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_alt_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_backup_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_collection_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_portable_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_publishers_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_queue_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
@@ -366,6 +367,10 @@ fun main(args: Array<String>) {
                         Item(
                             text = stringResource(Res.string.zentra_runtime_title),
                             onClick = { desktopScope.launch { owner.showRuntimeInventory() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.zentra_publishers_title),
+                            onClick = { desktopScope.launch { owner.managePublisherRecords() } },
                         )
                     }
                     Item(

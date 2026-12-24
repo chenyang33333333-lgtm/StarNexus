@@ -980,6 +980,15 @@
     <string name="zentra_runtime_unknown">Unknown</string>
     <string name="zentra_runtime_missing">Not detected</string>
     <string name="zentra_runtime_note">Not detected does not mean not installed: portable and manually extracted runtimes do not appear in the registry.</string>
+    <string name="zentra_publishers_title">Publisher records</string>
+    <string name="zentra_publishers_intro">Signing certificates are recorded when an installer has a valid signature. If the certificate for a recorded source changes, installation is blocked for review. After you clear a record, the next install from that source is treated as first seen.</string>
+    <string name="zentra_publishers_path">Record file: %s</string>
+    <string name="zentra_publishers_clear">Clear selected</string>
+    <string name="zentra_publishers_pick">Select at least one record to clear.</string>
+    <string name="zentra_publishers_confirm">The publisher records for these sources will be removed. This cannot be undone.</string>
+    <string name="zentra_publishers_empty">No publisher is recorded yet. A certificate is recorded the first time a validly signed installer is installed.</string>
+    <string name="zentra_publishers_cleared">%d record(s) cleared.</string>
+    <string name="zentra_publishers_failed">The publisher records could not be read or updated.</string>
     <string name="zentra_portable_title">Portable apps</string>
     <string name="zentra_portable_add">Register EXE and data folder (reference only)</string>
     <string name="zentra_portable_data">Select existing data folder</string>

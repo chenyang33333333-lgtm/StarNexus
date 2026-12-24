@@ -684,6 +684,15 @@
     <string name="zentra_runtime_unknown">未知</string>
     <string name="zentra_runtime_missing">未检测到</string>
     <string name="zentra_runtime_note">未检测到不代表未安装：便携版和手动解压的运行时不会写入注册表。</string>
+    <string name="zentra_publishers_title">发布者记录</string>
+    <string name="zentra_publishers_intro">安装包签名有效时会记录其签名证书。同一来源的证书发生变化时，安装会被阻止并提示复核。清除记录后，下次安装该来源会重新按首次出现处理。</string>
+    <string name="zentra_publishers_path">记录文件：%s</string>
+    <string name="zentra_publishers_clear">清除所选</string>
+    <string name="zentra_publishers_pick">请至少选择一条要清除的记录。</string>
+    <string name="zentra_publishers_confirm">以下来源的发布者记录将被删除，此操作无法撤销。</string>
+    <string name="zentra_publishers_empty">还没有记录任何发布者。首次安装带有效签名的安装包时会记录其证书。</string>
+    <string name="zentra_publishers_cleared">已清除 %d 条记录。</string>
+    <string name="zentra_publishers_failed">无法读取或更新发布者记录。</string>
     <string name="zentra_portable_title">便携应用</string>
     <string name="zentra_portable_add">登记 EXE 和数据目录（仅记录路径）</string>
     <string name="zentra_portable_data">选择已有数据目录</string>
