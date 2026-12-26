@@ -1,0 +1,14 @@
+{
+  "versionCode": 51,
+  "versionName": "2.2.2",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Switch liquid glass effects on or off from the Windows File menu."
+      ]
+    }
+  ]
+}

@@ -12,6 +12,8 @@ object DotNetRequirements {
     data class Match(val framework: String, val version: String, val candidates: List<WindowsInventory>)
 
     private const val MAX_BYTES = 128 * 1024
+    private const val MAX_NESTING = 256
+    private const val MAX_DECLARATIONS = 16
     private val versionPattern = Regex("""\d{1,5}\.\d{1,5}\.\d{1,5}""")
     private val labels = mapOf(
         "Microsoft.NETCore.App" to """\.NET(?: Core)? Runtime""",
@@ -25,12 +27,12 @@ object DotNetRequirements {
         val bytes = Files.newInputStream(file, NOFOLLOW_LINKS).use { it.readNBytes(MAX_BYTES + 1) }
         require(bytes.size <= MAX_BYTES)
         val json = bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
-        require(json.count { it == '{' || it == '[' } <= 256)
+        require(json.count { it == '{' || it == '[' } <= MAX_NESTING)
         val options = Json.parseToJsonElement(json).jsonObject.getValue("runtimeOptions").jsonObject
         require("includedFrameworks" !in options)
         require(("framework" in options) xor ("frameworks" in options))
         val declarations = options["frameworks"]?.jsonArray ?: listOf(options.getValue("framework"))
-        require(declarations.size in 1..16)
+        require(declarations.size in 1..MAX_DECLARATIONS)
         val runtimes = RuntimeInventory.classify(apps).getValue(RuntimeInventory.Family.DOTNET)
         return declarations.map { declaration ->
             val fields = declaration.jsonObject

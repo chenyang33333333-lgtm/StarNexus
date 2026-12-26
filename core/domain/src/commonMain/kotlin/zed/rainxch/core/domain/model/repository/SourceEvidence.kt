@@ -77,19 +77,24 @@ data class SourceEvidence(
             publisher: String?,
             owner: String?,
         ): Origin {
-            if (host !in HOSTED_HOSTS) return Origin.SELF_HOSTED
-            if (publisher.isNullOrEmpty()) return Origin.UNKNOWN
-            if (owner.isNullOrEmpty()) return Origin.UNKNOWN
-            return if (publisher.equals(owner, ignoreCase = true)) Origin.OFFICIAL else Origin.THIRD_PARTY
+            return when {
+                host !in HOSTED_HOSTS -> Origin.SELF_HOSTED
+                publisher.isNullOrEmpty() || owner.isNullOrEmpty() -> Origin.UNKNOWN
+                publisher.equals(owner, ignoreCase = true) -> Origin.OFFICIAL
+                else -> Origin.THIRD_PARTY
+            }
         }
 
         private fun maintenance(
             pushedAtEpochSeconds: Long?,
             nowEpochSeconds: Long,
         ): Maintenance {
-            val pushed = pushedAtEpochSeconds ?: return Maintenance.UNKNOWN
-            if (pushed > nowEpochSeconds) return Maintenance.UNKNOWN
-            return if (nowEpochSeconds - pushed > STALE_AFTER_SECONDS) Maintenance.STALE else Maintenance.ACTIVE
+            val pushed = pushedAtEpochSeconds
+            return when {
+                pushed == null || pushed > nowEpochSeconds -> Maintenance.UNKNOWN
+                nowEpochSeconds - pushed > STALE_AFTER_SECONDS -> Maintenance.STALE
+                else -> Maintenance.ACTIVE
+            }
         }
     }
 }

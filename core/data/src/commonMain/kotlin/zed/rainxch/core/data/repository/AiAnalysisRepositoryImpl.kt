@@ -1,5 +1,8 @@
 package zed.rainxch.core.data.repository
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import zed.rainxch.core.domain.model.analysis.AiTask
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.accept
 import io.ktor.client.request.header
@@ -37,6 +40,7 @@ class AiAnalysisRepositoryImpl(
     private val clientProvider: HttpClientProvider,
     private val logger: KomiStoreLogger,
 ) : AiAnalysisRepository {
+    private val settingsLock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
     @Serializable
@@ -74,12 +78,14 @@ class AiAnalysisRepositoryImpl(
         model: String,
         apiKey: String,
         keepApiKey: Boolean,
-    ): AiSettingsResult {
+    ): AiSettingsResult = settingsLock.withLock {
         val endpoint = AiEndpoint.normalize(baseUrl) ?: return AiSettingsResult.Rejected(AiAnalysisError.InvalidEndpoint)
         val cleanModel = model.trim()
         val encoded = json.encodeToString(StoredSettings.serializer(), StoredSettings(endpoint, cleanModel))
-        return when {
+        when {
             cleanModel.isEmpty() -> AiSettingsResult.Rejected(AiAnalysisError.InvalidModel)
+            settings().baseUrl != endpoint && hasApiKey() && !secretStore.remove(KEY_API_KEY) ->
+                AiSettingsResult.Rejected(AiAnalysisError.StorageFailure)
             !settingsStore.writeString(KEY_SETTINGS, encoded) -> AiSettingsResult.Rejected(AiAnalysisError.StorageFailure)
             else -> saveKey(apiKey, keepApiKey)
         }
@@ -88,17 +94,18 @@ class AiAnalysisRepositoryImpl(
     override suspend fun interpret(
         factSheet: String,
         languageTag: String,
+        task: AiTask,
+        preview: AiAnalysisSettings?,
     ): AiInterpretationResult {
-        val settings = settings()
-        val reply =
-            AiEndpoint.normalize(settings.baseUrl)?.let { endpoint ->
-                if (settings.model.isBlank()) {
-                    Reply.Failed(AiAnalysisError.NotConfigured)
-                } else {
-                    val target = Target(endpoint, settings.model, secretStore.readString(KEY_API_KEY))
-                    post(target, requestPayload(target.model, languageTag, factSheet))
-                }
-            } ?: Reply.Failed(AiAnalysisError.InvalidEndpoint)
+        val target = settingsLock.withLock {
+            val settings = settings()
+            if (preview != null && preview != settings) return AiInterpretationResult.Failure(AiAnalysisError.NotConfigured)
+            val endpoint = AiEndpoint.normalize(settings.baseUrl)
+                ?: return AiInterpretationResult.Failure(AiAnalysisError.InvalidEndpoint)
+            if (settings.model.isBlank()) return AiInterpretationResult.Failure(AiAnalysisError.NotConfigured)
+            Target(endpoint, settings.model, secretStore.readString(KEY_API_KEY))
+        }
+        val reply = post(target, requestPayload(target.model, languageTag, factSheet, task))
         return when (reply) {
             is Reply.Failed -> {
                 AiInterpretationResult.Failure(reply.error)
@@ -108,7 +115,7 @@ class AiAnalysisRepositoryImpl(
                 when {
                     reply.text == null -> AiInterpretationResult.Failure(AiAnalysisError.MalformedResponse)
                     reply.text.isBlank() -> AiInterpretationResult.Failure(AiAnalysisError.EmptyResponse)
-                    else -> AiInterpretationResult.Success(AiInterpretationCodec.parse(reply.text), settings.model)
+                    else -> AiInterpretationResult.Success(AiInterpretationCodec.parse(reply.text), target.model)
                 }
             }
         }
@@ -196,6 +203,7 @@ private fun requestPayload(
     model: String,
     languageTag: String,
     factSheet: String,
+    task: AiTask,
 ): String =
     buildJsonObject {
         put("model", model)
@@ -206,7 +214,7 @@ private fun requestPayload(
                 add(
                     buildJsonObject {
                         put("role", "system")
-                        put("content", AiInterpretationCodec.systemPrompt)
+                        put("content", AiInterpretationCodec.systemPrompt + " " + task.instruction)
                     },
                 )
                 add(

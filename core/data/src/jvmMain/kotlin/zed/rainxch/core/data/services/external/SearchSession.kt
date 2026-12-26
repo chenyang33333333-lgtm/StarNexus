@@ -1,5 +1,8 @@
 package zed.rainxch.core.data.services.external
 
+private const val MAX_LIMIT = 600
+private const val PAGE_SIZE = 30
+
 class SearchSession(
     private val term: String,
     private val sources: List<FederatedSearch.Source>,
@@ -16,11 +19,11 @@ class SearchSession(
     private var limit = 0
     private val failures = linkedSetOf<FederatedSearch.Source>()
 
-    val hasMore: Boolean get() = limit < 600 && cursors.values.any { it.next != null || it.items.size > limit }
+    val hasMore: Boolean get() = limit < MAX_LIMIT && cursors.values.any { it.next != null || it.items.size > limit }
 
     suspend fun load(setup: SetupList): FederatedSearch.Results {
         require(hasMore)
-        limit += 30
+        limit += PAGE_SIZE
         val response = FederatedSearch.search(term, sources, setup, limit) { source, query ->
             val cursor = cursors.getValue(source)
             val page = cursor.next

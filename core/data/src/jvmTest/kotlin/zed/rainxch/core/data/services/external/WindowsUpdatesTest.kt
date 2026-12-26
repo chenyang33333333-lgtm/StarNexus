@@ -9,6 +9,36 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WindowsUpdatesTest {
+    @Test
+    fun installPathsAndRelatedVersions() {
+        val folder = "D:\\Apps\\Editor"
+        val item = WindowsInventory.parse(listOf("key\tEditor 1.0\t1.0\tTest\t0\t$folder")).single()
+        assertEquals(folder, item.directory)
+        assertTrue(InstallReview.matches(folder, listOf("d:\\apps\\editor\\main.exe")))
+        assertFalse(InstallReview.matches(folder, listOf("D:\\Apps\\Editor2\\main.exe")))
+        assertEquals(null, InstallReview.directory("D:\\Apps\\..\\Windows"))
+        assertEquals(null, InstallReview.directory("\\\\host\\share"))
+        assertEquals(setOf(item.id, "b"), InstallReview.related(listOf(item, item.copy(id = "b", label = "Editor 2.0"))))
+    }
+
+    @Test
+    fun lockSurvivesReleaseChangeAndRequiresExplicitUnlock() = runBlocking {
+        val dir = createTempDirectory().toFile()
+        try {
+            val file = dir.resolve("versions")
+            suspend fun check(version: String) = WindowsUpdates.check(sources, bindings, apps) {
+                SetupCheck(SetupCheck.State.INSTALLER, version)
+            }
+            val locked = WindowsUpdates.save(file, check("2.0"), true, emptyMap(), bindings, lock = true)
+            val later = check("3.0")
+            assertTrue(later.all { it.skipped(WindowsUpdates.read(file)) })
+            assertFailsWith<IllegalArgumentException> { WindowsUpdates.save(file, later, false, locked, bindings) }
+            assertTrue(WindowsUpdates.save(file, later, false, locked, bindings, lock = true).isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     private val sources = listOf("github:abc/editor", "codeberg:abc/editor").map { requireNotNull(WindowsSource.parse(it)) }
     private val apps = listOf("a", "b").map { WindowsInventory(it.repeat(64), "Editor", "1.0", "Test") }
     private val bindings = apps.zip(sources).associate { it.first.id to it.second.key }

@@ -13,6 +13,8 @@ data class PublisherRecord(
     fun serialize(): String = "$fingerprint\t$subject"
 
     companion object {
+        private const val MAX_SUBJECT_LENGTH = 512
+
         private val FINGERPRINT = Regex("[0-9A-Fa-f]{64}")
 
         fun of(
@@ -21,10 +23,9 @@ data class PublisherRecord(
         ): PublisherRecord? {
             val normalized = fingerprint?.trim()?.uppercase().orEmpty()
             val name = subject?.trim().orEmpty()
-            if (!FINGERPRINT.matches(normalized)) return null
-            if (name.isEmpty() || name.length > 512) return null
-            if (name.any { it.isISOControl() || it == '\t' }) return null
-            return PublisherRecord(normalized, name)
+            val sizeOk =
+                name.isNotEmpty() && name.length <= MAX_SUBJECT_LENGTH && name.none { it.isISOControl() || it == '\t' }
+            return if (FINGERPRINT.matches(normalized) && sizeOk) PublisherRecord(normalized, name) else null
         }
     }
 }
@@ -38,11 +39,15 @@ object PublisherTrust {
         fingerprint: String?,
         subject: String?,
     ): Verdict {
-        if (status == "NotSigned") return Verdict.UNSIGNED
-        if (status != "Valid") return Verdict.INVALID
-        val current = PublisherRecord.of(fingerprint, subject) ?: return Verdict.UNKNOWN
-        if (recorded == null) return Verdict.FIRST_SEEN
-        return if (recorded.fingerprint.equals(current.fingerprint, ignoreCase = true)) Verdict.MATCH else Verdict.CHANGED
+        val current = if (status == "Valid") PublisherRecord.of(fingerprint, subject) else null
+        return when {
+            status == "NotSigned" -> Verdict.UNSIGNED
+            status != "Valid" -> Verdict.INVALID
+            current == null -> Verdict.UNKNOWN
+            recorded == null -> Verdict.FIRST_SEEN
+            recorded.fingerprint.equals(current.fingerprint, ignoreCase = true) -> Verdict.MATCH
+            else -> Verdict.CHANGED
+        }
     }
 
     fun blocks(verdict: Verdict): Boolean = verdict == Verdict.CHANGED
@@ -81,7 +86,7 @@ class PublisherLedger internal constructor(
 
     private fun read(): Pair<List<String>, Map<String, PublisherRecord>> {
         if (Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return emptyList<String>() to emptyMap()
-        require(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() in 1L..65536L) {
+        require(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() in 1L..MAX_FILE_BYTES) {
             "The publisher ledger is not a regular file of a plausible size"
         }
         val lines = Files.readAllLines(file.toPath())
@@ -90,7 +95,7 @@ class PublisherLedger internal constructor(
         for (line in lines.drop(1)) {
             if (line.isBlank()) continue
             val parts = line.split('\t')
-            require(parts.size == 3) { "Malformed publisher ledger line" }
+            require(parts.size == LINE_PARTS) { "Malformed publisher ledger line" }
             val key = requireNotNull(WindowsSource.parse(parts[0])) { "Malformed publisher ledger source" }.identity
             val record = requireNotNull(PublisherRecord.of(parts[1], parts[2])) { "Malformed publisher record" }
             require(entries.put(key, record) == null) { "Duplicate publisher ledger entry" }
@@ -130,7 +135,7 @@ class PublisherLedger internal constructor(
         for (line in lines.drop(1)) {
             if (line.isBlank()) continue
             val parts = line.split('\t')
-            require(parts.size == 3) { "Malformed publisher ledger line" }
+            require(parts.size == LINE_PARTS) { "Malformed publisher ledger line" }
             val key = requireNotNull(WindowsSource.parse(parts[0])) { "Malformed publisher ledger source" }.identity
             require(entries.put(key, requireNotNull(PublisherRecord.of(parts[1], parts[2]))) == null) {
                 "Duplicate publisher ledger entry"
@@ -143,6 +148,8 @@ class PublisherLedger internal constructor(
         const val FILE_NAME = "publishers-v1.tsv"
         const val HEADER = "Zentra-Publishers/1"
         const val MAX_ENTRIES = 512
+        const val LINE_PARTS = 3
+        const val MAX_FILE_BYTES = 65536L
         val lock = Any()
     }
 }

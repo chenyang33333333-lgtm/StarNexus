@@ -9,6 +9,7 @@ import zed.rainxch.core.data.services.DesktopInstaller
 import zed.rainxch.core.data.services.FileLocationsProvider
 import zed.rainxch.core.data.services.external.BoundVersion
 import zed.rainxch.core.data.services.external.ManagedDownload
+import zed.rainxch.core.data.services.external.BackupSigner
 import zed.rainxch.core.data.services.external.ManagedInstall
 import zed.rainxch.core.data.services.external.SetupCheck
 import zed.rainxch.core.data.services.external.SetupList
@@ -26,6 +27,9 @@ import zed.rainxch.core.domain.network.Downloader
 import zed.rainxch.core.domain.system.Installer
 import zed.rainxch.githubstore.core.presentation.res.Res
 import zed.rainxch.githubstore.core.presentation.res.win_cancel
+import zed.rainxch.githubstore.core.presentation.res.pc_lock
+import zed.rainxch.githubstore.core.presentation.res.pc_unlock
+import zed.rainxch.githubstore.core.presentation.res.pc_locked
 import zed.rainxch.githubstore.core.presentation.res.zentra_backup_busy
 import zed.rainxch.githubstore.core.presentation.res.zentra_backup_destination
 import zed.rainxch.githubstore.core.presentation.res.zentra_backup_done
@@ -70,6 +74,12 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_prepare_backup
 import zed.rainxch.githubstore.core.presentation.res.zentra_prepare_one
 import zed.rainxch.githubstore.core.presentation.res.zentra_prepare_retry
 import zed.rainxch.githubstore.core.presentation.res.zentra_prepare_review
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_cancelled
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_busy
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_restart_required
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_restart_started
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_launch_error
+import zed.rainxch.githubstore.core.presentation.res.zentra_recover_identity
 import zed.rainxch.githubstore.core.presentation.res.zentra_recover_done
 import zed.rainxch.githubstore.core.presentation.res.zentra_recover_failed
 import zed.rainxch.githubstore.core.presentation.res.zentra_recover_offer
@@ -194,6 +204,9 @@ private suspend fun Window.showUpdateResults(
             getString(Res.string.zentra_prepare_backup),
             getString(Res.string.zentra_fetch_action),
         ).toMutableList()
+    val lockAction = actions.size
+    actions.add(getString(Res.string.pc_lock))
+    actions.add(getString(Res.string.pc_unlock))
     val gitLabAction = if (rows.any { it.source.provider == "gitlab" }) actions.size else -1
     if (gitLabAction >= 0) actions.add(getString(Res.string.zentra_gitlab_check))
     val evidenceAction = if (rows.any { it.check.evidence != null }) actions.size else -1
@@ -203,6 +216,7 @@ private suspend fun Window.showUpdateResults(
             rows.map { row ->
                 val status =
                     when {
+                        row.locked(records) -> Res.string.pc_locked
                         row.check.state == SetupCheck.State.CONFLICT -> Res.string.zentra_pre_conflict
                         row.local == null -> Res.string.zentra_bound_missing
                         row.check.state == SetupCheck.State.UNSUPPORTED -> Res.string.zentra_pre_unsupported
@@ -248,6 +262,15 @@ private suspend fun Window.showUpdateResults(
             )
         if (action <= 0) return
         val chosen = list.selectedIndices.map { rows[it] }
+        if (action == lockAction || action == lockAction + 1) {
+            val lock = action == lockAction
+            if (chosen.isEmpty() || chosen.any { it.local == null || it.locked(records) == lock || (lock && !it.canSkip && it.comparison != BoundVersion.CURRENT) }) {
+                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_pre_unavailable))
+            } else {
+                records = withContext(Dispatchers.IO) { WindowsUpdates.change(chosen, lock, records, lock = true) }
+            }
+            continue
+        }
         if (action == evidenceAction) {
             val row = chosen.singleOrNull()
             val info = row?.check?.evidence
@@ -289,6 +312,10 @@ private suspend fun Window.showUpdateResults(
             JOptionPane.showMessageDialog(this, getString(Res.string.zentra_gitlab_readonly))
             continue
         }
+        if (action in 3..4 && chosen.any { it.skipped(records) }) {
+            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_pre_unavailable))
+            continue
+        }
         if (action == 4 && chosen.any { it.source.provider == "winget" }) {
             JOptionPane.showMessageDialog(this, getString(Res.string.zentra_wg_versions))
             continue
@@ -314,7 +341,7 @@ private suspend fun Window.showUpdateResults(
             continue
         }
         val skip = action == 1
-        if (chosen.isEmpty() || chosen.any { !it.canSkip || it.skipped(records) == skip }) {
+        if (chosen.isEmpty() || chosen.any { !it.canSkip || it.locked(records) || it.skipped(records) == skip }) {
             JOptionPane.showMessageDialog(this, getString(Res.string.zentra_updates_choose))
             continue
         }
@@ -504,11 +531,12 @@ private suspend fun Window.reviewManagedUpdate(
     busy.isVisible = true
     var state = UpdateBatch.State.VERIFY
     var outcomeSeen: ManagedInstall.Outcome? = null
+    var approved: BackupSigner.Report? = null
     val message =
         try {
             val installer = GlobalContext.get().get<Installer>() as DesktopInstaller
             val outcome =
-                ManagedInstall.review(plan, saved, file, installer, { inspectSource(it) {} }) { report ->
+                ManagedInstall.review(ManagedInstall.Request(plan, saved, file, installer) { inspectSource(it) {} }) { report ->
                     withContext(Dispatchers.Main) {
                         busy.isVisible = false
                         val lines =
@@ -546,6 +574,7 @@ private suspend fun Window.reviewManagedUpdate(
                                 options.first(),
                             ) == 1
                         if (accepted) {
+                            approved = report
                             busy.title = getString(Res.string.zentra_result_waiting)
                         }
                         busy.isVisible = accepted
@@ -597,7 +626,9 @@ private suspend fun Window.reviewManagedUpdate(
     } else {
         JOptionPane.showMessageDialog(this, content, title, JOptionPane.PLAIN_MESSAGE)
     }
-    if (outcomeSeen == ManagedInstall.Outcome.FAILED) offerMsiRecovery(plan, saved, busy, row.local)
+    if (outcomeSeen == ManagedInstall.Outcome.FAILED) {
+        approved?.let { offerMsiRecovery(plan, saved, busy, row.local, it) }
+    }
     return state
 }
 
@@ -606,6 +637,7 @@ private suspend fun Window.offerMsiRecovery(
     saved: File,
     busy: JDialog,
     local: WindowsInventory?,
+    approved: BackupSigner.Report,
 ) {
     val title = getString(Res.string.zentra_recover_title)
     try {
@@ -614,21 +646,27 @@ private suspend fun Window.offerMsiRecovery(
         val report = UpdateBackup.verify(saved, plan.snapshot)
         busy.isVisible = false
         val ready = UpdateRecovery.availability(ManagedInstall.Outcome.FAILED, plan.snapshot, report.intact)
-        if (ready != UpdateRecovery.Availability.READY || local == null) return
+        if (ready != UpdateRecovery.Availability.READY || local == null || !UpdateRecovery.canRestore(plan.snapshot, local)) return
         val prompt =
             arrayOf(
                 getString(Res.string.zentra_recover_offer),
-                plan.snapshot.version,
+                JTextField(local.label + " · " + plan.snapshot.version, 52).apply { isEditable = false },
                 JTextField(saved.absolutePath, 52).apply { isEditable = false },
             )
         val answer =
             JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE)
         if (answer != JOptionPane.OK_OPTION) return
         busy.isVisible = true
-        val result = UpdateRecovery.attempt(plan.snapshot, local, saved)
+        val result = UpdateRecovery.attempt(plan.snapshot, local, saved, approved)
         busy.isVisible = false
         val message =
             when (result) {
+                UpdateRecovery.Result.CANCELLED -> Res.string.zentra_recover_cancelled
+                UpdateRecovery.Result.BUSY -> Res.string.zentra_recover_busy
+                UpdateRecovery.Result.RESTART_REQUIRED -> Res.string.zentra_recover_restart_required
+                UpdateRecovery.Result.RESTART_STARTED -> Res.string.zentra_recover_restart_started
+                UpdateRecovery.Result.LAUNCH_ERROR -> Res.string.zentra_recover_launch_error
+                UpdateRecovery.Result.IDENTITY_MISMATCH -> Res.string.zentra_recover_identity
                 UpdateRecovery.Result.RECOVERED -> Res.string.zentra_recover_done
                 UpdateRecovery.Result.FAILED -> Res.string.zentra_recover_failed
                 UpdateRecovery.Result.UNVERIFIED -> Res.string.zentra_recover_unverified

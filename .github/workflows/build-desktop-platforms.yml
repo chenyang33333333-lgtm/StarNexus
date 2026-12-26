@@ -101,11 +101,11 @@ jobs:
           $line = (Select-String -Path 'gradle/libs.versions.toml' -Pattern 'projectVersionName' | Select-Object -First 1).Line
           $version = [regex]::Match($line, '"(.*?)"').Groups[1].Value
           if ([string]::IsNullOrWhiteSpace($version)) { Write-Error "Could not read projectVersionName"; exit 1 }
-          $appDir = "composeApp/build/compose/binaries/main/app/Komi-Store"
-          if (-not (Test-Path $appDir)) { $appDir = "composeApp/build/compose/binaries/main/app-image/Komi-Store" }
+          $appDir = "composeApp/build/compose/binaries/main/app/StarNexus"
+          if (-not (Test-Path $appDir)) { $appDir = "composeApp/build/compose/binaries/main/app-image/StarNexus" }
           if (-not (Test-Path $appDir)) { Write-Error "app-image directory not found"; exit 1 }
           New-Item -ItemType Directory -Force -Path windows-portable | Out-Null
-          $zip = "windows-portable/Komi-Store-$version-windows-portable.zip"
+          $zip = "windows-portable/StarNexus-$version-windows-portable.zip"
           Compress-Archive -Path $appDir -DestinationPath $zip -Force
           Get-Item $zip | Format-List
 

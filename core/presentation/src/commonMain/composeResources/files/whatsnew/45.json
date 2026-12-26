@@ -1,0 +1,14 @@
+{
+  "versionCode": 45,
+  "versionName": "2.1.6",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Inspect source ZIP files offline from the Windows File menu. Review build manifests, lockfiles and license file names without executing project scripts."
+      ]
+    }
+  ]
+}

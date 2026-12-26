@@ -1,6 +1,7 @@
 package zed.rainxch.core.data.services.external
 
 import kotlinx.coroutines.runBlocking
+import zed.rainxch.core.data.services.external.ManagedInstall.Hooks
 import zed.rainxch.core.data.services.external.ManagedInstall.Outcome
 import java.io.IOException
 import kotlin.test.Test
@@ -22,6 +23,7 @@ class ManagedInstallTest {
                 ManagedInstall.execute(
                     local,
                     true,
+                    Hooks(
                     inspect = {
                         events.add("inspect")
                         valid
@@ -36,6 +38,7 @@ class ManagedInstallTest {
                         0
                     },
                     inventory = { listOf(local.copy(version = "2.0", msiCode = "new")) },
+                    ),
                 )
             assertEquals(Outcome.INSTALLED, outcome)
             assertEquals(listOf("inspect", "approve", "refresh", "inspect", "Publisher"), events)
@@ -79,7 +82,11 @@ class ManagedInstallTest {
             suspend fun blocked(
                 report: BackupSigner.Report,
                 msi: Boolean = true,
-            ) = ManagedInstall.execute(local, msi, { report }, { error("approve") }, { error("refresh") }, { error("launch") })
+            ) = ManagedInstall.execute(
+                local,
+                msi,
+                Hooks({ report }, { error("approve") }, { error("refresh") }, { error("launch") }),
+            )
             assertEquals(Outcome.REFERENCE, blocked(valid.copy(referenceProduct = null)))
             assertEquals(Outcome.REFERENCE, blocked(valid.copy(status = BackupSigner.Status.VALID_ONLY)))
             assertEquals(Outcome.SIGNATURE, blocked(valid.copy(status = BackupSigner.Status.DIFFERENT)))
@@ -97,10 +104,7 @@ class ManagedInstallTest {
                 ManagedInstall.execute(
                     local,
                     true,
-                    { valid },
-                    { error("approve") },
-                    { error("refresh") },
-                    { error("launch") },
+                    Hooks({ valid }, { error("approve") }, { error("refresh") }, { error("launch") }),
                     expected = PublisherRecord("B".repeat(64), "Publisher"),
                 )
             assertEquals(Outcome.PUBLISHER, changed)
@@ -109,11 +113,9 @@ class ManagedInstallTest {
                 ManagedInstall.execute(
                     local,
                     true,
-                    { valid },
-                    { true },
-                    { },
-                    { 0 },
-                    inventory = { listOf(local.copy(version = "2.0", msiCode = "new")) },
+                    Hooks({ valid }, { true }, { }, { 0 }, inventory = {
+                        listOf(local.copy(version = "2.0", msiCode = "new"))
+                    }),
                     expected = PublisherRecord("A".repeat(64), "Publisher"),
                 )
             assertEquals(Outcome.INSTALLED, same)
@@ -122,21 +124,27 @@ class ManagedInstallTest {
     @Test
     fun cancellationAndEvidenceChangesPreventLaunch() =
         runBlocking {
-            val cancelled = ManagedInstall.execute(local, true, { valid }, { false }, { error("refresh") }, { error("launch") })
+            val cancelled =
+                ManagedInstall.execute(
+                    local,
+                    true,
+                    Hooks({ valid }, { false }, { error("refresh") }, { error("launch") }),
+                )
             assertEquals(Outcome.CANCELLED, cancelled)
             var report = valid
             val changed =
                 ManagedInstall.execute(
                     local,
                     true,
-                    { report },
-                    { true },
-                    { report = valid.copy(fingerprint = "b".repeat(64)) },
-                    { error("launch") },
+                    Hooks({ report }, { true }, { report = valid.copy(fingerprint = "b".repeat(64)) }, { error("launch") }),
                 )
             assertEquals(Outcome.CHANGED, changed)
             assertFailsWith<IOException> {
-                ManagedInstall.execute(local, true, { valid }, { true }, { throw IOException() }, { error("launch") })
+                ManagedInstall.execute(
+                    local,
+                    true,
+                    Hooks({ valid }, { true }, { throw IOException() }, { error("launch") }),
+                )
             }
             Unit
         }

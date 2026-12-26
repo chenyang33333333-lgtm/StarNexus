@@ -64,6 +64,36 @@ class RuntimeRequirementsTest {
         assertTrue(RuntimeRequirements.detect(emptyList(), "x".repeat(RuntimeRequirements.MAX_README_LENGTH)).isEmpty())
     }
 
+    @Test
+    fun negativeAndBundledStatementsStaySilent() {
+        listOf(
+            "No Java 21 required.",
+            "Does not require Python 3.11.",
+            "WebView2 Runtime is optional.",
+            "无需安装 .NET 8。",
+            "自帶 Java 17。",
+            "包含内置 Visual C++ Runtime。",
+        ).forEach { check(RuntimeRequirements.detect(emptyList(), it).isEmpty()) { it } }
+    }
+
+    @Test
+    fun positiveClausesSurviveOtherExclusions() {
+        assertEquals(RuntimeFamily.JAVA, single(readme = "Includes Python and requires Java 21."))
+        assertEquals(RuntimeFamily.DOTNET, single(readme = "Requires .NET 8 and no Java 17."))
+        assertEquals(RuntimeFamily.JAVA, single(readme = "No .NET 8 needed. Requires Java 21."))
+        assertEquals(RuntimeFamily.DOTNET, single(readme = "无需 Java 17，但需要 .NET 8。"))
+        assertEquals(RuntimeFamily.PYTHON, single(readme = "Java 17 is optional; requires Python 3.11"))
+        assertEquals(RuntimeFamily.JAVA, single(readme = "Java 17 is bundled. Requires Java 21."))
+    }
+
+    @Test
+    fun auxiliaryFilesAndSelfContainedPackagesAreNotEvidence() {
+        val files =
+            listOf("app-net8.0.zip.sha256", "webview2.exe.sig", "app-with-jre.zip", "app-net8-self-contained.exe", "app.network.exe")
+        assertTrue(RuntimeRequirements.detect(files, null).isEmpty())
+        assertEquals(RuntimeFamily.JAVA, single(files + "app.jar"))
+    }
+
     private fun single(
         assetNames: List<String> = emptyList(),
         readme: String? = null,

@@ -59,7 +59,11 @@ class WindowsSource private constructor(
             val valid =
                 when (provider) {
                     "winget" -> {
-                        winId.matches(id)
+                        winId.matches(id) || id in setOf(
+                            "Microsoft.VCRedist.2015+.x86",
+                            "Microsoft.VCRedist.2015+.x64",
+                            "Microsoft.VCRedist.2015+.arm64",
+                        )
                     }
 
                     "forgejo" -> {

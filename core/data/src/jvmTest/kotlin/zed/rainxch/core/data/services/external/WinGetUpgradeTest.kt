@@ -1,5 +1,6 @@
 package zed.rainxch.core.data.services.external
 
+import zed.rainxch.core.data.services.external.WinGetInstall.Hooks
 import kotlinx.coroutines.runBlocking
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -32,12 +33,13 @@ class WinGetUpgradeTest {
     @Test
     fun upgradeIsPinnedAndRequiresConsent() = runBlocking {
         for (consent in listOf(false, true)) {
-            val result = WinGetInstall.performPinned(source, report, { consent }, { report }, { args ->
-                assertTrue(consent)
-                assertEquals(listOf("upgrade", "--id", "Vendor.Tool", "--exact", "--source", "winget",
-                    "--disable-interactivity", "--version", "2.0"), args)
-                0
-            }, local.version) { "2.0" }
+            val result =
+                WinGetInstall.performPinned(source, report, local.version, Hooks({ consent }, { report }, { args ->
+                    assertTrue(consent)
+                    assertEquals(listOf("upgrade", "--id", "Vendor.Tool", "--exact", "--source", "winget",
+                        "--disable-interactivity", "--version", "2.0"), args)
+                    0
+                }, { "2.0" }))
             assertEquals(if (consent) WinGetInstall.Result.VERIFIED else WinGetInstall.Result.BLOCKED, result)
         }
     }

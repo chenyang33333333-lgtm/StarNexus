@@ -1,5 +1,6 @@
 package zed.rainxch.core.domain.repository
 
+import zed.rainxch.core.domain.model.analysis.AiTask
 import zed.rainxch.core.domain.model.analysis.AiAnalysisSettings
 import zed.rainxch.core.domain.model.analysis.AiInterpretationResult
 import zed.rainxch.core.domain.model.analysis.AiSettingsResult
@@ -21,5 +22,7 @@ interface AiAnalysisRepository {
     suspend fun interpret(
         factSheet: String,
         languageTag: String,
+        task: AiTask = AiTask.GENERAL,
+        preview: AiAnalysisSettings? = null,
     ): AiInterpretationResult
 }

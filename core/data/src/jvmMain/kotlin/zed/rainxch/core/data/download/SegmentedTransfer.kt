@@ -11,8 +11,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -32,6 +34,9 @@ internal sealed interface SegmentedOutcome {
 internal object SegmentedTransfer {
     private const val BUFFER_BYTES = 64 * 1024
     private const val PROGRESS_TICK_MILLIS = 120L
+    private const val HTTP_NOT_FOUND = 404
+    private const val HTTP_GONE = 410
+    private const val HTTP_PARTIAL_CONTENT = 206
 
     suspend fun fetch(
         client: OkHttpClient,
@@ -42,31 +47,74 @@ internal object SegmentedTransfer {
         unregister: (Call) -> Unit = {},
         progress: suspend (Long) -> Unit = {},
     ): SegmentedOutcome {
-        val spans = SegmentedPlan.plan(total) ?: return SegmentedOutcome.Unsupported
+        val transfer =
+            Transfer(
+                client = client,
+                total = total,
+                target = target,
+                request = request,
+                register = register,
+                unregister = unregister,
+            )
+        val outcome = SegmentedPlan.plan(total)?.let { spans -> transfer.probe() ?: transfer.run(spans, progress) }
+        return outcome ?: SegmentedOutcome.Unsupported
+    }
 
-        probe(client, total, request, register, unregister)?.let { return it }
+    private class Transfer(
+        val client: OkHttpClient,
+        val total: Long,
+        val target: File,
+        val request: suspend (String?) -> Request,
+        val register: (Call) -> Unit,
+        val unregister: (Call) -> Unit,
+    ) {
+        suspend fun run(
+            spans: List<SegmentedPlan.Span>,
+            progress: suspend (Long) -> Unit,
+        ): SegmentedOutcome {
+            if (target.exists() && !target.delete()) return SegmentedOutcome.Unsupported
+            target.parentFile?.mkdirs()
+            val received = AtomicLong(0)
+            val failure = AtomicReference<Throwable?>(null)
+            val ticks = Channel<Long>(Channel.CONFLATED)
+            val outcome =
+                try {
+                    collect(spans, failure, received, ticks, progress)
+                    if (received.get() == total) {
+                        progress(total)
+                        SegmentedOutcome.Complete(total)
+                    } else {
+                        SegmentedOutcome.Failed
+                    }
+                } catch (e: CancellationException) {
+                    target.delete()
+                    throw e
+                } catch (_: SegmentFailed) {
+                    SegmentedOutcome.Failed
+                } catch (_: IOException) {
+                    SegmentedOutcome.Failed
+                } finally {
+                    ticks.close()
+                }
+            return if (outcome is SegmentedOutcome.Complete) outcome else failed()
+        }
 
-        if (target.exists() && !target.delete()) return SegmentedOutcome.Unsupported
-        target.parentFile?.mkdirs()
+        private fun failed(): SegmentedOutcome.Failed {
+            target.delete()
+            return SegmentedOutcome.Failed
+        }
 
-        val received = AtomicLong(0)
-        val failure = AtomicReference<Throwable?>(null)
-        val ticks = Channel<Long>(Channel.CONFLATED)
-        var outcome: SegmentedOutcome = SegmentedOutcome.Failed
-        try {
+        private suspend fun collect(
+            spans: List<SegmentedPlan.Span>,
+            failure: AtomicReference<Throwable?>,
+            received: AtomicLong,
+            ticks: Channel<Long>,
+            progress: suspend (Long) -> Unit,
+        ) {
             supervisorScope {
                 val segments =
                     spans.map { span ->
-                        async(Dispatchers.IO) {
-                            try {
-                                downloadSegment(client, span, total, target, request, register, unregister, received, ticks)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Throwable) {
-                                failure.compareAndSet(null, e)
-                                throw e
-                            }
-                        }
+                        async(Dispatchers.IO) { downloadGuarded(span, failure, received, ticks) }
                     }
                 while (true) {
                     val problem = failure.get()
@@ -81,118 +129,103 @@ internal object SegmentedTransfer {
                 }
                 segments.awaitAll()
             }
-            if (received.get() == total) {
-                progress(total)
-                outcome = SegmentedOutcome.Complete(total)
-            }
-        } catch (e: CancellationException) {
-            target.delete()
-            throw e
-        } catch (_: SegmentFailed) {
-            outcome = SegmentedOutcome.Failed
-        } catch (_: IOException) {
-            outcome = SegmentedOutcome.Failed
-        } finally {
-            ticks.close()
         }
 
-        return if (outcome is SegmentedOutcome.Complete) {
-            outcome
-        } else {
-            target.delete()
-            SegmentedOutcome.Failed
-        }
-    }
-
-    private suspend fun probe(
-        client: OkHttpClient,
-        total: Long,
-        request: suspend (String?) -> Request,
-        register: (Call) -> Unit,
-        unregister: (Call) -> Unit,
-    ): SegmentedOutcome? {
-        val call = client.newCall(request(null).newBuilder().head().build())
-        register(call)
-        return try {
-            call.execute().use { response ->
-                when {
-                    response.code == 404 || response.code == 410 -> {
-                        SegmentedOutcome.Gone
-                    }
-
-                    !response.isSuccessful -> {
-                        SegmentedOutcome.Unsupported
-                    }
-
-                    response.header("Accept-Ranges")?.contains("bytes", ignoreCase = true) != true -> {
-                        SegmentedOutcome.Unsupported
-                    }
-
-                    response
-                        .header("Content-Length")
-                        ?.trim()
-                        ?.toLongOrNull()
-                        ?.let { it != total } == true -> {
-                        SegmentedOutcome.Unsupported
-                    }
-
-                    else -> {
-                        null
-                    }
-                }
+        private suspend fun downloadGuarded(
+            span: SegmentedPlan.Span,
+            failure: AtomicReference<Throwable?>,
+            received: AtomicLong,
+            ticks: Channel<Long>,
+        ) {
+            try {
+                downloadSegment(span, received, ticks)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure.compareAndSet(null, e)
+                throw e
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: IOException) {
-            if (call.isCanceled()) throw CancellationException("segmented probe cancelled")
-            SegmentedOutcome.Unsupported
-        } finally {
-            unregister(call)
         }
-    }
 
-    private suspend fun downloadSegment(
-        client: OkHttpClient,
-        span: SegmentedPlan.Span,
-        total: Long,
-        target: File,
-        request: suspend (String?) -> Request,
-        register: (Call) -> Unit,
-        unregister: (Call) -> Unit,
-        received: AtomicLong,
-        ticks: Channel<Long>,
-    ) {
-        val call = client.newCall(request(span.header()))
-        register(call)
-        try {
-            call.execute().use { response ->
-                if (response.code != 206) throw SegmentFailed()
-                val range = ContentRange.parse(response.header("Content-Range"))
-                if (range?.start != span.start || range.total != total) throw SegmentFailed()
-                var written = 0L
-                RandomAccessFile(target, "rw").use { output ->
-                    output.seek(span.start)
-                    response.body.byteStream().use { input ->
-                        val buffer = ByteArray(BUFFER_BYTES)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            if (written + read > span.length) throw SegmentFailed()
-                            output.write(buffer, 0, read)
-                            written += read
-                            ticks.trySend(received.addAndGet(read.toLong()))
-                        }
-                    }
-                }
-                if (written != span.length) throw SegmentFailed()
+        suspend fun probe(): SegmentedOutcome? {
+            val call = client.newCall(request(null).newBuilder().head().build())
+            register(call)
+            return try {
+                call.execute().use { response -> probeOutcome(response) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IOException) {
+                if (call.isCanceled()) throw CancellationException("segmented probe cancelled")
+                SegmentedOutcome.Unsupported
+            } finally {
+                unregister(call)
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            if (call.isCanceled()) throw e
-            throw SegmentFailed()
-        } finally {
-            unregister(call)
+        }
+
+        private fun probeOutcome(response: Response): SegmentedOutcome? =
+            when {
+                response.code == HTTP_NOT_FOUND || response.code == HTTP_GONE -> SegmentedOutcome.Gone
+                !response.isSuccessful -> SegmentedOutcome.Unsupported
+                response.header("Accept-Ranges")?.contains("bytes", ignoreCase = true) != true -> SegmentedOutcome.Unsupported
+                response
+                    .header("Content-Length")
+                    ?.trim()
+                    ?.toLongOrNull()
+                    ?.let { it != total } == true -> SegmentedOutcome.Unsupported
+                else -> null
+            }
+
+        private suspend fun downloadSegment(
+            span: SegmentedPlan.Span,
+            received: AtomicLong,
+            ticks: Channel<Long>,
+        ) {
+            val call = client.newCall(request(span.header()))
+            register(call)
+            try {
+                call.execute().use { response -> write(response, span, received, ticks) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                throw if (call.isCanceled()) e else SegmentFailed()
+            } finally {
+                unregister(call)
+            }
+        }
+
+        private fun write(
+            response: Response,
+            span: SegmentedPlan.Span,
+            received: AtomicLong,
+            ticks: Channel<Long>,
+        ) {
+            if (response.code != HTTP_PARTIAL_CONTENT) throw SegmentFailed()
+            val range = ContentRange.parse(response.header("Content-Range"))
+            if (range?.start != span.start || range.total != total) throw SegmentFailed()
+            RandomAccessFile(target, "rw").use { output ->
+                output.seek(span.start)
+                response.body.byteStream().use { input -> copy(input, output, span, received, ticks) }
+            }
+        }
+
+        private fun copy(
+            input: InputStream,
+            output: RandomAccessFile,
+            span: SegmentedPlan.Span,
+            received: AtomicLong,
+            ticks: Channel<Long>,
+        ) {
+            var written = 0L
+            val buffer = ByteArray(BUFFER_BYTES)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (written + read > span.length) throw SegmentFailed()
+                output.write(buffer, 0, read)
+                written += read
+                ticks.trySend(received.addAndGet(read.toLong()))
+            }
+            if (written != span.length) throw SegmentFailed()
         }
     }
 

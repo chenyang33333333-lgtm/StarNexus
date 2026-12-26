@@ -24,7 +24,7 @@ class SetupHistory internal constructor(private val path: File) {
     ) {
         fun checked(): DownloadSpec {
             val source = requireNotNull(WindowsSource.parse("github:" + project))
-            require(asset.size > 0 && asset.name.length <= 255 && tag.length in 1..255)
+            require(asset.size > 0 && asset.name.length <= MAX_TEXT_LENGTH && tag.length in 1..MAX_TEXT_LENGTH)
             require(asset.name.endsWith(".exe", true) || asset.name.endsWith(".msi", true))
             require(tag.none { it.isISOControl() })
             return requireNotNull(SetupCheck(SetupCheck.State.INSTALLER, tag, asset, releaseId).deferredDownload(source, projectId))
@@ -35,7 +35,7 @@ class SetupHistory internal constructor(private val path: File) {
         if (!path.exists()) return emptyList()
         require(path.isFile && path.length() <= MAX_SIZE)
         val items = Json.decodeFromString<List<Record>>(Files.readString(path.toPath()))
-        require(items.size <= 200 && items.distinctBy { it.project.lowercase() }.size == items.size)
+        require(items.size <= MAX_ITEMS && items.distinctBy { it.project.lowercase() }.size == items.size)
         return items.map { it.checked() }
     }
 
@@ -43,7 +43,7 @@ class SetupHistory internal constructor(private val path: File) {
         require(spec.requireReviewedAsset && spec.installPolicy == InstallPolicy.DeferUntilUserAction)
         synchronized(lock) {
             val next = read().filterNot { it.packageName.equals(spec.packageName, true) } + spec
-            write(next.takeLast(200))
+            write(next.takeLast(MAX_ITEMS))
         }
     }
 
@@ -74,5 +74,7 @@ class SetupHistory internal constructor(private val path: File) {
     private companion object {
         val lock = Any()
         const val MAX_SIZE = 1048576
+        const val MAX_TEXT_LENGTH = 255
+        const val MAX_ITEMS = 200
     }
 }

@@ -15,23 +15,34 @@ data class BackupProduct(
     enum class Identity { EXACT, FAMILY, CONFLICT, UNKNOWN }
 
     fun identity(installed: WindowsInventory?, reference: BackupProduct?): Identity {
-        val current = installed?.msiCode ?: return Identity.UNKNOWN
-        if (status != Status.CONSISTENT || productCode == null) return Identity.UNKNOWN
-        if (reference != null) {
-            if (reference.status == Status.UNKNOWN || reference.productCode == null) return Identity.UNKNOWN
-            if (reference.status != Status.CONSISTENT || reference.productCode != current) return Identity.CONFLICT
-            if (upgradeCode != null && reference.upgradeCode != null && upgradeCode != reference.upgradeCode) {
-                return Identity.CONFLICT
-            }
-        }
+        val current = installed?.msiCode
+        if (current == null || status != Status.CONSISTENT || productCode == null) return Identity.UNKNOWN
         return when {
+            reference == null -> directIdentity(current, null)
+            reference.status == Status.UNKNOWN || reference.productCode == null -> Identity.UNKNOWN
+            reference.status != Status.CONSISTENT || reference.productCode != current -> Identity.CONFLICT
+            upgradeCode != null && reference.upgradeCode != null && upgradeCode != reference.upgradeCode -> Identity.CONFLICT
+            else -> directIdentity(current, reference)
+        }
+    }
+
+    private fun directIdentity(
+        current: String,
+        reference: BackupProduct?,
+    ): Identity =
+        when {
             productCode == current -> Identity.EXACT
             upgradeCode != null && upgradeCode == reference?.upgradeCode -> Identity.FAMILY
             else -> Identity.UNKNOWN
         }
-    }
 
     companion object {
+        private const val NAME_AND_VERSION_COUNT = 2
+        private const val MSI_FIELD_COUNT = 4
+        private const val MSI_PRODUCT_CODE_INDEX = 2
+        private const val MSI_UPGRADE_CODE_INDEX = 3
+        private const val MAX_FIELD_LENGTH = 256
+
         private val codePattern = Regex("[{][0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}[}]")
 
         internal fun guid(raw: String) = raw.uppercase().takeIf {
@@ -41,37 +52,52 @@ data class BackupProduct(
         private val numeric = Regex("[vV]?[0-9]{1,9}(?:[.][0-9]{1,9}){1,3}")
 
         internal fun inspect(file: File, expectedName: String, tag: String): BackupProduct {
-            val command = when (file.extension.lowercase()) {
-                "exe" -> "\$v=[Diagnostics.FileVersionInfo]::GetVersionInfo(\$env:ZENTRA_FILE); " +
-                    "\$v.ProductName; \$v.ProductVersion"
-                "msi" -> "\$i=New-Object -ComObject WindowsInstaller.Installer; " +
-                    "\$db=\$i.GetType().InvokeMember('OpenDatabase','InvokeMethod',\$null,\$i,@([string]\$env:ZENTRA_FILE,[int]0)); " +
-                    "foreach (\$key in 'ProductName','ProductVersion','ProductCode','UpgradeCode') { " +
-                    "\$sql='SELECT Value FROM Property WHERE Property = ''' + \$key + ''''; " +
-                    "\$view=\$db.GetType().InvokeMember('OpenView','InvokeMethod',\$null,\$db,@(\$sql)); " +
-                    "\$view.GetType().InvokeMember('Execute','InvokeMethod',\$null,\$view,\$null) | Out-Null; " +
-                    "\$r=\$view.GetType().InvokeMember('Fetch','InvokeMethod',\$null,\$view,\$null); " +
-                    "if (\$null -eq \$r) { '-' } else { " +
-                    "\$r.GetType().InvokeMember('StringData','GetProperty',\$null,\$r,@(1)) } }"
-                else -> return BackupProduct(Status.UNKNOWN)
-            }
-            return try {
-                val lines = windowsQuery(command, file)
-                if (file.extension.equals("msi", true)) {
-                    if (lines.size != 4 || lines.take(2).contains("-")) return BackupProduct(Status.UNKNOWN)
-                    compare(lines.take(2), expectedName, tag).copy(productCode = guid(lines[2]), upgradeCode = guid(lines[3]))
-                } else {
-                    compare(lines, expectedName, tag)
+            val command =
+                when (file.extension.lowercase()) {
+                    "exe" ->
+                        "\$v=[Diagnostics.FileVersionInfo]::GetVersionInfo(\$env:ZENTRA_FILE); " +
+                            "\$v.ProductName; \$v.ProductVersion"
+                    "msi" ->
+                        "\$i=New-Object -ComObject WindowsInstaller.Installer; " +
+                            "\$db=\$i.GetType().InvokeMember('OpenDatabase','InvokeMethod',\$null,\$i,@([string]\$env:ZENTRA_FILE,[int]0)); " +
+                            "foreach (\$key in 'ProductName','ProductVersion','ProductCode','UpgradeCode') { " +
+                            "\$sql='SELECT Value FROM Property WHERE Property = ''' + \$key + ''''; " +
+                            "\$view=\$db.GetType().InvokeMember('OpenView','InvokeMethod',\$null,\$db,@(\$sql)); " +
+                            "\$view.GetType().InvokeMember('Execute','InvokeMethod',\$null,\$view,\$null) | Out-Null; " +
+                            "\$r=\$view.GetType().InvokeMember('Fetch','InvokeMethod',\$null,\$view,\$null); " +
+                            "if (\$null -eq \$r) { '-' } else { " +
+                            "\$r.GetType().InvokeMember('StringData','GetProperty',\$null,\$r,@(1)) } }"
+                    else -> return BackupProduct(Status.UNKNOWN)
                 }
+            return try {
+                fromQuery(windowsQuery(command, file), file.extension.equals("msi", true), expectedName, tag)
             } catch (_: IOException) {
                 BackupProduct(Status.UNKNOWN)
             }
         }
 
+        private fun fromQuery(
+            lines: List<String>,
+            msi: Boolean,
+            expectedName: String,
+            tag: String,
+        ): BackupProduct =
+            when {
+                !msi -> compare(lines, expectedName, tag)
+                lines.size != MSI_FIELD_COUNT || lines.take(NAME_AND_VERSION_COUNT).any { it == "-" } ->
+                    BackupProduct(Status.UNKNOWN)
+                else ->
+                    compare(lines.take(NAME_AND_VERSION_COUNT), expectedName, tag).copy(
+                        productCode = guid(lines[MSI_PRODUCT_CODE_INDEX]),
+                        upgradeCode = guid(lines[MSI_UPGRADE_CODE_INDEX]),
+                    )
+            }
+
         internal fun compare(lines: List<String>, expectedName: String, tag: String): BackupProduct {
-            if (lines.size != 2 || expectedName.isBlank() ||
-                lines.any { it.isBlank() || it.length > 256 || it.any(Char::isISOControl) }
-            ) return BackupProduct(Status.UNKNOWN)
+            val readable =
+                lines.size == NAME_AND_VERSION_COUNT && expectedName.isNotBlank() &&
+                    lines.all { it.isNotBlank() && it.length <= MAX_FIELD_LENGTH && it.none(Char::isISOControl) }
+            if (!readable) return BackupProduct(Status.UNKNOWN)
             val name = lines[0].trim()
             val version = lines[1].trim()
             fun parts(value: String) = value.trimStart('v', 'V').split('.').map { it.toInt() }.dropLastWhile { it == 0 }

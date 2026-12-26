@@ -1,5 +1,6 @@
 package zed.rainxch.details.presentation
 
+import zed.rainxch.core.domain.model.analysis.AiTask
 import org.jetbrains.compose.resources.StringResource
 import zed.rainxch.core.domain.model.account.github.GithubAsset
 import zed.rainxch.core.domain.model.account.github.GithubRelease
@@ -171,6 +172,12 @@ sealed interface DetailsAction {
     ) : DetailsAction
 
     data object OnOpenAiInterpretation : DetailsAction
+
+    data class OnAiTask(val task: AiTask) : DetailsAction
+
+    data object OnPinAiProject : DetailsAction
+
+    data object OnClearAiProject : DetailsAction
 
     data object OnDismissAiDialog : DetailsAction
 

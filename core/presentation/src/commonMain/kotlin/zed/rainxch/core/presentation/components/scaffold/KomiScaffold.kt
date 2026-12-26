@@ -44,6 +44,8 @@ import zed.rainxch.core.presentation.components.surfaces.KomiSurfaceElevation
 import zed.rainxch.core.presentation.components.text.KomiText
 import zed.rainxch.core.presentation.components.text.KomiTextRole
 import zed.rainxch.core.presentation.locals.LocalPersonality
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
 import zed.rainxch.core.presentation.components.surfaces.glassBackdrop
 import zed.rainxch.core.presentation.personality.MangaPersonality
 import zed.rainxch.core.presentation.personality.classicPersonality
@@ -81,8 +83,8 @@ fun KomiScaffold(
     Box(modifier = modifier.fillMaxSize().scrollsChrome(chrome).foldsTabCard(tabCard)) {
         HandTopBarToTabCard(slot = tabCard, topBar = topBar)
         Scaffold(
-            modifier = if (isManga) Modifier else Modifier.glassBackdrop(colors),
-            containerColor = if (isManga) colors.background else androidx.compose.ui.graphics.Color.Transparent,
+            modifier = if (isManga || LocalGlassMode.current != GlassMode.FULL) Modifier else Modifier.glassBackdrop(colors),
+            containerColor = if (isManga || LocalGlassMode.current != GlassMode.FULL) colors.background else androidx.compose.ui.graphics.Color.Transparent,
             contentColor = colors.onBackground,
             contentWindowInsets = tabCardContentInsets(tabCard),
             topBar = {
@@ -106,23 +108,7 @@ fun KomiScaffold(
             floatingActionButton = { if (!fabInBar) scaffoldFab?.invoke() },
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
-                if (isManga && grid) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .matchParentSize()
-                                .gridPaper(color = colors.onSurface, opacity = colors.gridOpacity),
-                    )
-                }
-                if (isManga && screentone) {
-                    Box(
-                        modifier =
-                            Modifier.matchParentSize().screentoneFill(
-                                color = colors.onSurface,
-                                opacity = colors.screentoneOpacity,
-                            ),
-                    )
-                }
+                ScaffoldDecorations(isManga = isManga, grid = grid, screentone = screentone)
                 content(innerPadding)
                 chrome?.let { FloatingActionBar(chrome = it, floatingActionButton = floatingActionButton, padding = innerPadding) }
             }
@@ -130,6 +116,28 @@ fun KomiScaffold(
         KomiTabCard(slot = tabCard, fab = floatingActionButton, modifier = Modifier.align(Alignment.BottomCenter))
         toastState?.let { KomiToastHost(state = it) }
         overlay?.invoke()
+    }
+}
+
+@Composable
+private fun BoxScope.ScaffoldDecorations(isManga: Boolean, grid: Boolean, screentone: Boolean) {
+    val colors = LocalPersonality.current.colors
+    if (isManga && grid) {
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .gridPaper(color = colors.onSurface, opacity = colors.gridOpacity),
+        )
+    }
+    if (isManga && screentone) {
+        Box(
+            modifier =
+                Modifier.matchParentSize().screentoneFill(
+                    color = colors.onSurface,
+                    opacity = colors.screentoneOpacity,
+                ),
+        )
     }
 }
 

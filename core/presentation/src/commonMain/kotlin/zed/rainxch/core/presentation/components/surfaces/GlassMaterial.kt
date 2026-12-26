@@ -23,6 +23,14 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
 import zed.rainxch.core.presentation.personality.model.PersonalityColors
 
+enum class GlassMode(val cardAlpha: Float, val tabAlpha: Float) {
+    FULL(0.62f, 0.86f),
+    LIGHT(0.88f, 0.96f),
+    OFF(1f, 1f),
+}
+
+val LocalGlassMode = androidx.compose.runtime.staticCompositionLocalOf { GlassMode.FULL }
+
 @Composable
 internal fun Modifier.pressLens(
     interaction: MutableInteractionSource,
@@ -83,19 +91,22 @@ internal fun Modifier.glassSheen(colors: PersonalityColors): Modifier =
         onDrawBehind { drawRect(reflection) }
     }
 
+private val HALO_CENTER = Offset(0.08f, 0.1f)
+private val GLOW_CENTER = Offset(0.9f, 0.8f)
+
 internal fun Modifier.glassBackdrop(colors: PersonalityColors): Modifier =
     drawWithCache {
         val radius = size.maxDimension.coerceAtLeast(1f)
         val halo =
             Brush.radialGradient(
                 listOf(colors.primary.copy(alpha = 0.22f), colors.primary.copy(alpha = 0f)),
-                center = Offset(size.width * 0.08f, size.height * 0.1f),
+                center = Offset(size.width * HALO_CENTER.x, size.height * HALO_CENTER.y),
                 radius = radius * 0.72f,
             )
         val glow =
             Brush.radialGradient(
                 listOf(colors.primaryContainer.copy(alpha = 0.56f), colors.primaryContainer.copy(alpha = 0f)),
-                center = Offset(size.width * 0.9f, size.height * 0.8f),
+                center = Offset(size.width * GLOW_CENTER.x, size.height * GLOW_CENTER.y),
                 radius = radius * 0.58f,
             )
         onDrawBehind {

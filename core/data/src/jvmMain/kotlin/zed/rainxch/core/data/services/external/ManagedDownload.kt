@@ -14,6 +14,8 @@ import java.security.MessageDigest
 import java.util.UUID
 
 object ManagedDownload {
+    private const val MAX_META_BYTES = 4096L
+    private val PACKAGES = setOf("exe", "msi")
     internal fun pendingName(row: WindowsUpdates.Result): String {
         require(supported(row))
         val local = requireNotNull(row.local)
@@ -32,20 +34,23 @@ object ManagedDownload {
         val asset = requireNotNull(row.check.asset)
         val part = File(directory, PartialNaming.part(name))
         val meta = File(directory, PartialNaming.meta(name))
-        if (!Files.isRegularFile(part.toPath(), LinkOption.NOFOLLOW_LINKS) ||
-            !Files.isRegularFile(meta.toPath(), LinkOption.NOFOLLOW_LINKS) ||
-            meta.length() !in 1..4096L || part.length() !in 1L until asset.size
-        ) return@withContext 0L
+        val filesPresent =
+            Files.isRegularFile(part.toPath(), LinkOption.NOFOLLOW_LINKS) &&
+                Files.isRegularFile(meta.toPath(), LinkOption.NOFOLLOW_LINKS)
+        if (!filesPresent || meta.length() !in 1..MAX_META_BYTES || part.length() !in 1L until asset.size) {
+            return@withContext 0L
+        }
         val stored = PartialIdentity.parse(meta.readText())
         if (stored == PartialIdentity(asset.id, asset.digest, asset.size)) part.length() else 0L
     }
 
     fun supported(row: WindowsUpdates.Result): Boolean {
         val check = row.check
-        val file = check.asset ?: return false
-        val repository = check.repositoryId ?: return false
-        return row.canSkip && file.size > 0 && file.name.substringAfterLast('.').lowercase() in setOf("exe", "msi") &&
-            check.deferredDownload(row.source, repository) != null
+        val file = check.asset
+        val repository = check.repositoryId
+        if (file == null || repository == null) return false
+        val installable = file.size > 0 && file.name.substringAfterLast('.').lowercase() in PACKAGES
+        return row.canSkip && installable && check.deferredDownload(row.source, repository) != null
     }
 
     suspend fun download(

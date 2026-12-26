@@ -1,19 +1,93 @@
 # 交接
 
+## 2026-12-26 功能第八十五批 | 2.2.2（51）→ 2.2.3（52） | StarNexus（星枢）更名
+
+统一应用显示名、窗口与首页、Android 启动器、Windows 包名和开始菜单组、Windows 便携构建路径及 README。繁体为星樞。保留应用 ID、签名、数据目录、历史文件格式、上游归属和非 Windows 桌面包名。备份恢复仍使用原路径。两轮桌面构建通过，17 份名称资源 XML、52.json 和差异检查通过，无构建失败。下一步核验 Windows 新安装与旧版升级、Android 启动器和 CI 产物。本次未打包或发布。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1。沿用既有启动、打包和备份流程及 gradle/libs.versions.toml 依赖，无新增依赖或锁文件变更。验证命令 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 --continue，868 项通过，失败、错误、跳过均为 0。
+
+## 2026-12-26 功能第八十四批 | 2.2.1（50）→ 2.2.2（51） | 液态玻璃分档
+
+文件 → 液态玻璃特效。经典主题完整档保留背景光晕、卡片透镜、弹簧与标签边缘；轻量档提高不透明度，去掉背景光晕和卡片透镜、弹簧；关闭档使用实色。应用数据目录 glass-mode.txt 记录档位，退出后可复制备份并原位恢复。同步补上纳管更新批量操作前的忽略及锁定检查。英文、简繁中文 XML、50/51 版本 JSON 与 git diff --check 通过，构建无失败。尚未实测窗口、性能与重启回读。下一步统一导航、主题、背景和强调色设置，使用 100 条结果对比帧耗时、内存和 GPU，验收键盘与触控。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1。沿用既有启动、打包和备份流程及 gradle/libs.versions.toml 依赖，无新增依赖或锁文件变更。验证命令 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 --continue，868 项通过，失败、错误、跳过均为 0。
+
+## 2026-12-26 功能第八十三批 | 2.2.0（49）→ 2.2.1（50） | Windows 安装复查与锁定
+
+文件 → 安装与卸载管理。根据登记目录、进程路径和同发布者名称提示运行与疑似多版本。多选后打开系统设置，由用户逐项卸载，确认后复查登记和目录。记录为应用数据目录 removal-checks.txt，锁定写入 windows-skipped.tsv，退出后一起备份或恢复。仅限制纳管更新，旧版无法读取 LOCK 标记，降级前解锁。首次编译因在非挂起转换中读取资源失败，改用 map 后通过。新增路径和跨版本锁定测试。未实测系统窗口、真实卸载、特殊包和下载中断。下一步用隔离样本验收，不自动删除目录。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1。沿用既有启动、打包和备份流程及 gradle/libs.versions.toml 依赖，无新增依赖或锁文件变更。验证命令 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 --continue，868 项通过，失败、错误、跳过均为 0。
+
+## 2026-12-26 功能第八十二批 | 2.1.9（48）→ 2.2.0（49） | Windows 离线同步与换机
+
+文件 → 同步与换机。导出新建明文快照（含隐藏合集成员，限 4 MiB、10000 条，SHA-256 仅用于检错）。支持 GitHub 和 Codeberg 收藏标识、合集、装机清单，可选把纳管来源加入清单、迁移主题字体语言。导入先预览，只补新增项，身份与分类冲突保留本机，设置另行勾选覆盖。确认时重读文件与本机状态，分存储写入并复核，部分写入后可重新导入。换机前保留原机快照，在新机预览合并，再反向导出合并。只用可信文件。不上传、不自动安装、不传播删除，不含凭证或安装状态。三语各新增 24 项，补记 whatsnew/49.json。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2 和 Gradle 9.8.1，沿用既有 JAVA_HOME、GRADLE_USER_HOME，无依赖或锁文件变更。首次混合 Swing 组件数组类型推断警告导致编译失败，显式指定元素类型后 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 --continue 成功。JVM 866 项通过，无失败、错误或跳过。新增 6 项临时文件及模拟存储测试。三语 XML、版本 JSON 与差异检查通过。
+
+未操作个人数据库。未实测双机窗口、真实 Room 与偏好存储、Android。下一步使用隔离配置和临时数据库验证双向交换与清单恢复。无后台云同步，快照不加密，分存储合并不保证整体回滚。
+
+## 2026-12-26 功能第八十一批 | 2.1.8（47）→ 2.1.9（48） | Windows 运行库核对与补齐
+
+文件菜单和本机清单共用运行依赖窗口，扫描注册表，可刷新、核对 .NET 配置文件或选择七类目标。按同一条记录的数字版本前缀与 x86、x64、ARM64 检查，不按最低版本推断。只有位数时不猜 CPU 架构。提供经确认的厂商页面，部分版本组合提供 WinGet 复核，显式架构仅支持带架构标识的 VC 包。仅放行三种固定 VC 目录标识的加号。复用原有二次确认，核对包标识与版本，WinGet 报告成功后重扫，无法确认时显示未验证。新增三语各 18 项及 whatsnew/48.json。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，沿用第 75 批环境，依赖及锁文件不变。执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest :feature:details:presentation:detekt :feature:tweaks:presentation:detekt --offline --max-workers=4 --continue 成功。860 项 JVM 测试零失败、错误或跳过，新增 9 项。三语 XML、版本 JSON 与差异检查通过。
+
+模拟清单与目录样例验证，未安装运行库或操作个人软件。未实测窗口、各厂商版本命名与实际 WinGet 安装。便携版可能漏检，版本前缀不保证兼容。详情页仍为类别提示。下一步在隔离环境验证不同架构的安装与重扫。
+
+## 2026-12-26 功能第八十批 | 2.1.7（46）→ 2.1.8（47） | AI 分析与替代品推荐
+
+详情页 AI 解读增加综合、用途、更新摘要、健康度、运行依赖、构建可行性、安装排查与双项目对比。先暂存项目再打开另一项目或版本，暂存快照仅在进程内，可清除。按任务筛选事实，预览后确认发送。设置变化后拦截旧预览，更换接口地址保存时清除旧接口密钥，同接口改模型可保留。Windows 替代品支持截图、录屏、编辑和密码管理四类用途短语及可选 AI 推荐，候选限内置六项，结果仅供阅读。三语各新增 17 项，更新密钥及预览提示，补记 whatsnew/47.json。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，依赖和锁文件未变。沿用第 75 批环境运行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest :feature:details:presentation:detekt :feature:tweaks:presentation:detekt --offline --max-workers=4 --continue。首次详情页 detekt 两处行长超限，换行后通过。JVM 851 项通过，零失败、错误或跳过，新增 8 项。三语 XML、版本 JSON 与差异检查通过。
+
+使用模拟网络与存储，未连接真实模型或发送用户数据。未验证真实窗口、密钥存储、Android 及全项目静态检查。安装排查和构建建议只依据项目资料，不读取故障日志或执行命令。用途搜索限本地目录，未实现全网自然语言检索。下一步实测双项目切换、长文本预览和接口变更，按授权验证真实模型。
+
+## 2026-12-26 功能第七十九批 | 2.1.6（45）→ 2.1.7（46） | 源码构建流程演练与 JAR 样例校验
+
+文件菜单 → 源码构建预检。由用户选择官方包状态，有兼容包时结束预检，未知时保留阻止提示。离线检查 ZIP 中根目录 Gradle 清单、锁文件、许可、子模块和提交号线索。可另存新的 TXT 预检报告，含样例模板摘要和文件摘要，长列表只展示前 20 项。三语各新增 14 项及 whatsnew/46.json。
+
+模拟执行接口仅由测试调用，核对模拟审批的仓库、提交、ZIP、锁文件、许可和模板摘要，缺少执行端时停止。测试用 JDK 编译固定空 Java 程序并封装 app.jar，检查文件类型、大小、摘要、条目、CRC、入口和类文件头。不加载产物，不运行用户源码。覆盖超时、异常、错配、额外文件等。初次编译出现数据类构造可见性警告及跨模块属性访问错误，已修复。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，沿用第 75 批环境，依赖和锁文件不变。执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 --continue 成功。843 项通过，零失败、错误或跳过，含新增 5 项。三语 XML、版本 JSON 与差异检查通过。未实测界面及导出。尚无真实隔离执行端，未自动查询官方包或验证远端来源、实际许可和依赖，未运行真实 Gradle 源码构建、Windows 打包与安装。下一步在受控隔离环境实现并验证执行、断网、资源限制与产物交接。
+
+## 2026-12-26 功能第七十八批 | 2.1.5（44）→ 2.1.6（45） | Windows 源码构建预检
+
+文件菜单 → 源码构建预检。离线读取用户选择的 ZIP，复用 PortableZip 路径检查，限制 256 MiB、2 万项、声明展开体积 1 GiB、核验元数据 32 MiB。识别构建清单、锁文件、顶层许可文件、说明文件与子模块配置。核对清单、锁文件和顶层许可条目大小与 CRC，显示 SHA-256，读取前后复核整个 ZIP 摘要。ZIP 注释中的提交号仅作未验证线索。三语各 14 项，whatsnew/45.json。未写出源码或执行脚本。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，无依赖和锁文件变更。沿用第 75 批环境执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 --continue 成功。838 项通过，零失败、错误或跳过，含 5 项源码 ZIP 测试。三语 XML 与版本 JSON 解析通过。未实测窗口。本机 Windows 沙盒和 Hyper-V 均未启用，未变更系统，待确认隔离执行环境。官方包自动分流、仓库与提交绑定、许可审核、构建模板、隔离编译、产物检查和打包仍未完成。
+
+## 2026-12-26 功能第七十七批 | 2.1.4（43）→ 2.1.5（44） | 恢复前复核 MSI 身份
+
+更新窗口保留本次用户确认的签名报告。恢复确认后通过 BackupSigner 重新检查旧包摘要、签名、证书指纹和旧版产品元数据，要求与已确认的旧包一致且产品代码精确匹配。未知或不匹配时停止，三语提示原因。补充 whatsnew/44.json，无新增依赖。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，依赖和锁文件不变。沿用第 75 批环境执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 --continue 成功。JVM 833 项通过，零失败、错误和跳过，含恢复 13 项（新增 3 项）。三语 XML、版本 JSON 和差异检查通过。沙盒未启用，未改系统设置。仅临时文件及模拟签名、安装结果，未验收真实签名、界面与回退。下一步在已启用的隔离环境验证受控签名 MSI 和失败恢复。
+
+## 2026-12-26 功能第七十六批 | 2.1.3（42）→ 2.1.4（43） | Windows MSI 失败恢复
+
+统一恢复入口和执行检查，要求备份仅含一个 MSI、旧版本一致、原产品代码可用。确认框显示软件名、版本和备份目录。执行前复核备份，区分取消、安装忙、重启、启动异常与失败，仅零退出码读取清单，按唯一记录、原标识、产品代码与版本确认恢复。清单读取失败列为未验证。三语更新，补充 whatsnew/43.json。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，依赖和锁文件不变。沿用第 75 批环境，执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 --continue 成功。JVM 830 项无失败、错误或跳过，含恢复 10 项（新增 4 项）。XML、版本 JSON 和差异检查通过。临时文件和模拟退出码验证，未运行真实安装包或实测窗口、重启和回退。下一步在隔离环境用受控 MSI 核对真实版本恢复与交互。
+
+## 2026-12-26 功能第七十五批 | 2.1.2（41）→ 2.1.3（42） | Windows 更新与运行库识别修复
+
+修复未提交重构中的 Compose 布局作用域与颜色类型、便携文件复制取消检查、下载地址来源传递、WinGet 选择和回调、MSI 复核与更新窗口调用。测试发现 MSI 非零退出仍读取软件清单，现先处理退出码，仅成功后复核。详情页与 AI 共用的运行库推断跳过常见校验附件、自包含命名和否定或可选分句，新增 3 项测试。补充 whatsnew/42.json。
+
+Windows x64，D:\Projects\Zentra，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，沿用现有依赖和锁文件。设置 JAVA_HOME 与 GRADLE_USER_HOME 后执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 --continue 成功。JVM 报告 826 项，失败、错误、跳过均为 0。未操作个人软件。未验证真实安装、回退、窗口交互、Android 和完整静态检查。下一步用受控安装包复核更新和失败恢复，抽查真实 README 中多依赖混写的漏报。
+
 ## 2026-12-25 功能第七十四批 | 2.1.2（41） | 运行依赖缺口并入分析结论
 
 详情页智能分析会提示本机缺少的项目运行库。RuntimeRequirements 按附件名和 README 推断 .NET、Java、Python、Visual C++、WebView2 需求，RuntimeStatusRepository 在 Windows 上读取注册表给出已安装类别，未知时不产生结论；缺口显示为 RUNTIME_MISSING 需复核项并附推断依据。实现分布在 core/domain 的 system/RuntimeRequirements.kt 与 repository/RuntimeStatusRepository.kt、core/data 的 DesktopRuntimeStatusRepository.kt 与 AndroidRuntimeStatusRepository.kt、详情页的 DetailsViewModel 与 sections/ProjectAnalysis.kt。三语各新增 7 条，补登 whatsnew 41。
 
 桌面 JVM 编译通过，JVM 测试 823 项通过，spotlessApply 通过，调整页与详情页模块 detekt 通过。未实测详情页真实显示与真实项目的推断准确度；composeApp、core:domain、core:presentation、core:data 的 detekt 历史欠账未处理；Android 侧、konsist-test、lint 与 stabilityCheck 未验证。下一步由用户在详情页验收，再按误报情况收紧推断规则。
 
-本机工具：Git 在 D://GIT//cmd//git.exe（未入 PATH），JDK 与 Gradle 在 D://开发环境//KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 73 批已本地提交，第 73 批提交为 ed2c6691。本地 main 领先跟踪分支 origin/main，是否推送由用户决定。
+本机工具：Git 在 D://DevEnv//Git//cmd//git.exe（已加入用户 PATH，2026-12-25 由 D://GIT 迁入），JDK 与 Gradle 在 D://DevEnv//KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例，本机无 Android SDK。第 57 至 73 批已本地提交，第 73 批提交为 ed2c6691。本地 main 领先跟踪分支 origin/main，是否推送由用户决定。
 ## 2026-12-25 功能第七十三批 | 2.1.1（40） | 设置页 AI 解读入口
 
 调整页「网络连接」分组新增「AI 解读」入口，进入子页配置 OpenAI 兼容接口地址、模型和可选密钥，可清除已保存的密钥。子页与详情页的 AI 对话框共用 AiAnalysisRepository。实现位于 feature/tweaks 的 aisettings 包，路由为 AiSettingsScreen。三语各新增 4 条，补登 whatsnew 40。
 
 桌面 JVM 编译通过，JVM 测试 812 项通过，spotlessApply 通过，调整页模块 detekt 通过。未实测子页真实显示与 KSafe 本机读写，本批未新增 ViewModel 测试。detekt 在四个模块仍有历史欠账，本批文件无发现；Android 侧、konsist-test、lint 与 stabilityCheck 未验证。下一步由用户在设置页验收，再做运行依赖缺口并入分析结论。
 
-本机工具：Git 在 D://GIT//cmd//git.exe（未入 PATH），JDK 与 Gradle 在 D://开发环境//KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 72 批已本地提交，第 72 批提交为 9c0f05fd。本地 main 领先跟踪分支 origin/main，是否推送由用户决定。
+本机工具：Git 在 D://DevEnv//Git//cmd//git.exe（已加入用户 PATH，2026-12-25 由 D://GIT 迁入），JDK 与 Gradle 在 D://DevEnv//KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例，本机无 Android SDK。第 57 至 72 批已本地提交，第 72 批提交为 9c0f05fd。本地 main 领先跟踪分支 origin/main，是否推送由用户决定。
 
 ## 2026-12-25 功能第七十二批 | 2.1.0（39） | 发布者记录查看与清除
 
@@ -21,7 +95,7 @@ Windows 菜单新增「发布者记录」，可查看 publishers-v1.tsv 的全�
 
 桌面 JVM 编译通过，JVM 测试 812 项通过，spotlessApply 通过。未实测对话框真实显示与真实记录文件的清除。detekt 的历史欠账未处理，本批新文件无发现；Android 侧、konsist-test、lint 与 stabilityCheck 未验证。下一步由用户在产生记录后验收此入口，再做运行依赖缺口并入分析结论，或设置页的统一 AI 入口。
 
-本机工具：Git 在 D://GIT//cmd//git.exe（未入 PATH），JDK 与 Gradle 在 D://开发环境//KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 71 批已本地提交，第 71 批提交为 3bc17e52。本地 main 领先跟踪分支 origin/main 两个提交，是否推送由用户决定。
+本机工具：Git 在 D://DevEnv//Git//cmd//git.exe（已加入用户 PATH，2026-12-25 由 D://GIT 迁入），JDK 与 Gradle 在 D://DevEnv//KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例，本机无 Android SDK。第 57 至 71 批已本地提交，第 71 批提交为 3bc17e52。本地 main 领先跟踪分支 origin/main 两个提交，是否推送由用户决定。
 
 ## 2026-12-25 功能第七十一批 | 2.0.9（38） | 智能分析扩展证据与可选 AI 解读
 
@@ -29,7 +103,7 @@ Windows 菜单新增「发布者记录」，可查看 publishers-v1.tsv 的全�
 
 桌面 JVM 编译通过，JVM 测试 811 项通过，spotlessApply 通过。未验收：对话框真实渲染、真实 AI 服务请求、KSafe 本机读写、Android 侧、konsist-test、lint 与 stabilityCheck。detekt 在四个模块因历史欠账不通过，本批文件无发现。下一步由用户验收详情页并提供密钥验证真实服务，再考虑设置页的 AI 入口与 detekt 历史欠账。
 
-本机工具：Git 在 D://GIT//cmd//git.exe（未入 PATH），JDK 与 Gradle 在 D://开发环境//KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 70 批已本地提交，第 70 批功能提交为 d5e8afc7。本地 main 与跟踪分支 origin/main 指向同一提交（2e2276ff），未联网 fetch 核实；是否推送由用户决定。
+本机工具：Git 在 D://DevEnv//Git//cmd//git.exe（已加入用户 PATH，2026-12-25 由 D://GIT 迁入），JDK 与 Gradle 在 D://DevEnv//KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例，本机无 Android SDK。第 57 至 70 批已本地提交，第 70 批功能提交为 d5e8afc7。本地 main 与跟踪分支 origin/main 指向同一提交（2e2276ff），未联网 fetch 核实；是否推送由用户决定。
 
 ## 2026-12-24 功能第七十批 | 2.0.8（37） | AI 智能中心最小版
 
@@ -39,7 +113,7 @@ Windows 菜单新增「发布者记录」，可查看 publishers-v1.tsv 的全�
 
 桌面 JVM 编译通过，domain 374、data 341 项通过，spotlessApply 通过。新增七项领域测试。已重新启动应用并加载 RustDesk、OpenCode 详情，进程正常退出，启动日志无错误；智能分析区块的实际显示尚未获得用户视觉确认，本机无 Android SDK。下一步由用户验收详情页，再做发布者记录查看/清除，或扩展本地分析证据。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 70 批已本地提交，第 70 批功能提交为 d5e8afc7。本次仅修订交接与开发日志，不升版。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例，本机无 Android SDK。第 57 至 70 批已本地提交，第 70 批功能提交为 d5e8afc7。本次仅修订交接与开发日志，不升版。
 
 ## 2026-12-24 功能第六十九批 | 2.0.7（36） | 运行依赖检测独立入口
 
@@ -49,7 +123,7 @@ Windows 菜单新增「运行依赖检测」（showRuntimeInventory，RuntimeDia
 
 桌面 JVM 编译通过，domain 367、data 341 项通过，spotlessApply 通过。用户已实测运行依赖检测对话框与详情页区块，结果正常。下一步可做发布者记录查看/清除，或 AI 智能中心最小范围。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 68 批已本地提交，第 69 批未提交，远端 origin 未推送。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例，本机无 Android SDK。第 57 至 68 批已本地提交，第 69 批未提交，远端 origin 未推送。
 
 ## 2026-12-24 功能第六十八批 | 2.0.6（35） | 统一可运行性判断
 
@@ -57,7 +131,7 @@ Windows 菜单新增「运行依赖检测」（showRuntimeInventory，RuntimeDia
 
 桌面 JVM 编译通过，domain 367、data 340 项通过，spotlessApply 通过。未实测真实渲染；运行依赖缺口未并入结论。下一步可做发布者记录的查看/清除界面，或评估 AI 智能中心最小范围。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 67 批已本地提交，第 68 批未提交，远端 origin 未推送。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例，本机无 Android SDK。第 57 至 67 批已本地提交，第 68 批未提交，远端 origin 未推送。
 
 ## 2026-12-24 功能第六十七批 | 2.0.5（34） | 自建 Forgejo 来源键
 
@@ -65,7 +139,7 @@ WindowsSource.parse 支持 forgejo:主机/所有者/仓库（可带端口、支�
 
 桌面 JVM 编译通过，domain 362、data 340 项通过，spotlessApply 通过。补登 whatsnew 34。未实测真实自建 Forgejo 的查询、安装与绑定。下一步可开始统一可运行性判断，或评估 AI 智能中心的最小可用范围。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 66 批已本地提交，第 67 批未提交，远端 origin 未推送。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例，本机无 Android SDK。第 57 至 66 批已本地提交，第 67 批未提交，远端 origin 未推送。
 
 ## 2026-12-24 功能第六十六批 | 2.0.4（33） | WinGet 与 Scoop 的来源证据
 
@@ -73,7 +147,7 @@ SourceEvidence.catalog(sourceKey) 支持 winget:、scoop: 键，归属 CATALOG�
 
 桌面 JVM 编译通过，domain 362、data 336 项通过，spotlessApply 通过。未实测真实目录复核界面；目录维护状态固定未知（清单无上游推送时间）。下一步可扩展 WindowsSource 支持自建 Forgejo，或开始统一可运行性判断。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例，本机无 Android SDK。第 57 至 65 批已本地提交，第 66 批未提交，远端 origin 未推送。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例，本机无 Android SDK。第 57 至 65 批已本地提交，第 66 批未提交，远端 origin 未推送。
 
 ## 2026-12-24 功能第六十五批 | 2.0.3（32） | 普通下载安装的来源绑定
 
@@ -83,7 +157,7 @@ SourceEvidence.catalog(sourceKey) 支持 winget:、scoop: 键，归属 CATALOG�
 
 桌面 JVM 编译通过，domain 360、data 336 项通过，spotlessApply 通过。本机无 Android SDK，Android 编译未验证；自建 Forgejo 无来源键格式，仍跳过。未实测真实安装绑定与名称匹配准确率。下一步可扩展 WindowsSource 支持自建 Forgejo，或把 WinGet、Scoop 目录纳入来源证据模型。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例。第 57 至 64 批已本地提交，第 65 批未提交，远端 origin 未推送。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例。第 57 至 64 批已本地提交，第 65 批未提交，远端 origin 未推送。
 
 ## 2026-12-24 功能第六十四批 | 2.0.2（31） | 详情页并入异常发布证据
 
@@ -91,7 +165,7 @@ SourceEvidence.catalog(sourceKey) 支持 winget:、scoop: 键，归属 CATALOG�
 
 桌面 JVM 编译通过，domain 360、data 331 项通过，spotlessApply 通过。未实测真实异常仓库渲染；Windows 更新链路的 ReleaseEvidence 保留独立实现用于更新前复核。下一步可做普通下载安装的来源绑定（消除发布者恒为未知），或把 WinGet、Scoop 目录纳入同一证据模型。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例。第 57 至 62 批已本地提交，第 63、64 批未提交，远端 origin 未推送。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例。第 57 至 62 批已本地提交，第 63、64 批未提交，远端 origin 未推送。
 
 ## 2026-12-24 功能第六十三批 | 2.0.1（30） | 详情页统一来源证据
 
@@ -101,7 +175,7 @@ SourceEvidence.catalog(sourceKey) 支持 winget:、scoop: 键，归属 CATALOG�
 
 桌面 JVM 编译通过，domain 358、data 331 项通过，spotlessApply 通过（Compose 函数命名已修正）。未实测真实渲染与多来源判定；WinGet、Scoop 目录证据未纳入同一模型。下一步可把 Windows 侧的 ReleaseEvidence 异常提示（发布者变更、重复 tag、未来日期）并入同一区块，或回到普通下载安装的来源绑定。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射并关闭运行中的桌面实例。第 57 至 62 批已本地提交，第 63 批未提交，远端 origin 未推送。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射；构建前需关闭运行中的桌面实例。第 57 至 62 批已本地提交，第 63 批未提交，远端 origin 未推送。
 
 ## 2026-12-24 功能第六十二批 | 2.0.0（29） | 更新失败后的上一版恢复
 
@@ -111,7 +185,7 @@ SourceEvidence.catalog(sourceKey) 支持 winget:、scoop: 键，归属 CATALOG�
 
 桌面 JVM 编译通过，domain 352、data 331 项通过，无失败或跳过，已执行 spotlessApply。未实测真实 MSI 更新失败与降级。下一步可做详情页统一来源证据，或处理普通下载安装缺少来源绑定导致发布者永远显示未知的问题。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射。第 57 至 61 批已本地提交，第 62 批未提交，远端 origin 未推送。构建前需关闭正在运行的桌面实例，否则类文件被替换会让旧进程崩溃。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射。第 57 至 61 批已本地提交，第 62 批未提交，远端 origin 未推送。构建前需关闭正在运行的桌面实例，否则类文件被替换会让旧进程崩溃。
 
 ## 2026-12-24 功能第六十一批 | 1.9.9（28） | 系统级全局搜索热键
 
@@ -121,7 +195,7 @@ Windows 菜单新增「全局搜索热键」对话框：启停、预设组合选
 
 桌面 JVM 编译通过，domain 352、data 325 项通过，无失败或跳过，已执行 spotlessApply。未实测真实热键注册与占用冲突，需重启应用人工验收。下一步回到更新闭环的自动备份与失败恢复，或开始详情页的统一来源证据。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射。第 57 至 59 批已本地提交，第 60、61 批按用户要求暂未提交，远端 origin 未推送。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射。第 57 至 59 批已本地提交，第 60、61 批按用户要求暂未提交，远端 origin 未推送。
 
 ## 2026-12-24 功能第六十批 | 1.9.8（27） | Windows 托盘与关闭闭环
 
@@ -131,7 +205,7 @@ Windows 下注册系统托盘图标（打开主窗口、退出、双击唤回，
 
 桌面 JVM 编译通过，domain 348、data 322 项通过，无失败或跳过，已执行 spotlessApply。未实测真实托盘与关闭对话框，需重启应用人工验收。下一步做系统级全局热键唤起搜索，或回到更新闭环的自动备份与失败恢复。
 
-本机工具：Git 在 D:\GIT\cmd\git.exe（未入 PATH），JDK 与 Gradle 在 D:\开发环境\KomiBuild，构建前需 subst Z: 映射。第 57 至 60 批已本地提交，远端 origin 未推送。
+本机工具：Git 在 D:\DevEnv\Git\cmd\git.exe（已加入用户 PATH，2026-12-25 由 D:\GIT 迁入），JDK 与 Gradle 在 D:\DevEnv\KomiBuild，项目路径已为纯英文（D:\Projects\Zentra，2026-12-25 由 D:\工具\Zentra 改名而来），无需创建 subst Z: 映射。第 57 至 60 批已本地提交，远端 origin 未推送。
 
 ## 2026-12-23 功能第五十九批 | 1.9.7（26） | 分段下载与发布者记录
 
@@ -147,7 +221,7 @@ Windows 文件菜单 → Windows 沙盒试用。共用只读 PowerShell 探针�
 
 桌面 JVM 编译通过，domain 344、data 307 项通过，无失败或跳过。新增 4 项覆盖预检缺失与冲突、只读配置、摘要及配置篡改、取消和启动失败清理。PowerShell 7 模拟判定 19 项通过。修复 Kotlin 调用 PowerShell 时查询引号丢失。本机沙盒功能未启用且启动器缺失，其他七项通过。未启用系统功能，未实测窗口、真实启动、隔离效果或安装。下一步在已启用沙盒的受控环境复核窗口、策略生效与关闭清理。
 
-新机 D:\开发环境\KomiBuild 已配置官方 Temurin 21.0.13.1+2 ZIP 和 Gradle 9.8.1，分别核对官方与包装器 SHA-256。首次下载超时后使用官方分发地址。中文项目路径触发 AGP 路径检查，单独跳过检查后 Kover 仍读错路径。复现时沿用末尾环境变量，在空闲盘符执行 subst.exe Z: "D:\工具\Zentra"，切到 Z:\ 运行 .\gradlew.bat :composeApp:compileKotlinJvm :core:data:jvmTest :core:domain:jvmTest --offline --max-workers=4，返回原目录后执行 subst.exe Z: /D。本次映射已解除。
+新机 D:\DevEnv\KomiBuild 已配置官方 Temurin 21.0.13.1+2 ZIP 和 Gradle 9.8.1，分别核对官方与包装器 SHA-256。首次下载超时后使用官方分发地址。中文项目路径触发 AGP 路径检查，单独跳过检查后 Kover 仍读错路径。复现时沿用末尾环境变量，在空闲盘符执行 subst.exe Z: "D:\工具\Zentra"，切到 Z:\ 运行 .\gradlew.bat :composeApp:compileKotlinJvm :core:data:jvmTest :core:domain:jvmTest --offline --max-workers=4，返回原目录后执行 subst.exe Z: /D。本次映射已解除。
 
 ## 2026-12-23 功能第五十七批 | 1.9.5（24） | Windows 沙盒只读预检
 
@@ -500,7 +574,7 @@ Windows 文件菜单 → 装机清单 → 检查安装包，选择 1 至 20 个�
 
 ## 历史进度（2026-12-22 功能第三批）
 
-沿用下方环境及测试命令，日志 D:\开发环境\KomiBuild\source.log。495 项通过。文件菜单可输入 WinGet ID 精确查询，不自动接受源协议。清单每行兼容旧标识，可附加制表符和手动来源。清空来源解除绑定，重复来源拒绝写入。来源未经核实，不授权安装。文件现在可能含仓库名称，需按私有数据备份。WinGet 别名缺失或路径重定向时会反馈不可用。
+沿用下方环境及测试命令，日志 D:\DevEnv\KomiBuild\source.log。495 项通过。文件菜单可输入 WinGet ID 精确查询，不自动接受源协议。清单每行兼容旧标识，可附加制表符和手动来源。清空来源解除绑定，重复来源拒绝写入。来源未经核实，不授权安装。文件现在可能含仓库名称，需按私有数据备份。WinGet 别名缺失或路径重定向时会反馈不可用。
 
 继续按 docs/REFACTOR_PLAN.md 的模块与验收条件逐项开发。下一步补全跨源归属与可恢复的分类装机清单，再覆盖下载、更新与回退，不能将局部测试视作整体验收。旧预览未重启。用户要求全部完成再审查。
 
@@ -512,7 +586,7 @@ Windows EXE/MSI 安装走 WindowsPackageReview，摘要由支持该能力的下�
 
 在“文件”菜单选择已安装的 Windows 软件，确认后才查询当前用户和本机卸载项。选择记录存入开发环境 APPDATA 下 Komi-Store/windows-selection.txt，备份恢复同数据目录。文件仅含注册表项路径的 SHA-256 标识。取消不写入，取消勾选可移出本次可见项。尚未接入软件库的仓库归属和更新绑定，不能识别所有便携版或商店程序。不要将原有自动扫描接口直接连接到手动清单。
 
-验证命令为 .\gradlew.bat :core:domain:jvmTest :core:data:jvmTest :composeApp:compileKotlinJvm --max-workers=4。最新日志为 D:\开发环境\KomiBuild\win3.log。491 项通过，未实测真实软件扫描、安装与对话框。下一步用受控清单验证跨源身份匹配和手动绑定，继续补全可信来源与更新归属。
+验证命令为 .\gradlew.bat :core:domain:jvmTest :core:data:jvmTest :composeApp:compileKotlinJvm --max-workers=4。最新日志为 D:\DevEnv\KomiBuild\win3.log。491 项通过，未实测真实软件扫描、安装与对话框。下一步用受控清单验证跨源身份匹配和手动绑定，继续补全可信来源与更新归属。
 
 ## 历史进度（2026-12-22 功能第一批）
 
@@ -526,14 +600,14 @@ Windows EXE/MSI 安装走 WindowsPackageReview，摘要由支持该能力的下�
 
 ## 复现
 
-首轮开发窗口启动成功。项目没有跟踪 Gradle 依赖锁文件，升级前检查版本目录与各模块配置。构建日志位于 D:\开发环境\KomiBuild 下的 build.log、run.log 和 batch2.log。
+首轮开发窗口启动成功。项目没有跟踪 Gradle 依赖锁文件，升级前检查版本目录与各模块配置。构建日志位于 D:\DevEnv\KomiBuild 下的 build.log、run.log 和 batch2.log。
 
 Windows x64，使用 [Adoptium Temurin 21](https://adoptium.net/temurin/releases/?version=21) 的 Windows x64 JDK 21.0.13.1+2 ZIP，按官方摘要校验后解压。Gradle 9.8.1 由 gradle/wrapper/gradle-wrapper.properties 固定，使用项目包装器。Kotlin 2.4.20、Compose 1.12.2、AGP 9.4.1 和其他版本见 gradle/libs.versions.toml。仓库源见 settings.gradle.kts，依赖见各模块 build.gradle.kts 与 build-logic/convention。Android 构建另需通过 Android Studio SDK Manager 准备 API 37。可选 GitHub 登录配置 GITHUB_CLIENT_ID 写入未跟踪的 local.properties，勿提交凭证。
 
 在项目根目录以 PowerShell 运行，环境变量仅限当前进程。
 
 ```powershell
-$d = 'D:\开发环境\KomiBuild'
+$d = 'D:\DevEnv\KomiBuild'
 $env:JAVA_HOME = "$d\jdk-21.0.13.1+2"
 $env:GRADLE_USER_HOME = "$d\gradle"
 $env:ANDROID_HOME = "$d\android"

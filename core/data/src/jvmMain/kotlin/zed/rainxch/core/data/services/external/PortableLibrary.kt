@@ -43,7 +43,7 @@ class PortableLibrary(
         require(Files.isRegularFile(file, NOFOLLOW_LINKS) && Files.size(file) <= MAX_SIZE)
         return Files.readAllLines(file).map { row ->
             val parts = row.split('\t')
-            require(parts.size == 3)
+            require(parts.size == LINE_PARTS)
             Entry(Path.of(parts[0]), Path.of(parts[1]), parts[2])
         }.also { rows -> require(rows.distinctBy { it.program }.size == rows.size) }
     }
@@ -78,5 +78,6 @@ class PortableLibrary(
     private companion object {
         val lock = Any()
         const val MAX_SIZE = 1024 * 1024
+        const val LINE_PARTS = 3
     }
 }

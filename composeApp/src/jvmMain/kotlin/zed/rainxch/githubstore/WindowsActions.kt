@@ -5,7 +5,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import zed.rainxch.core.data.services.WindowsPackageReview
 import zed.rainxch.core.data.services.external.PublisherTrust
-import zed.rainxch.core.data.services.external.RuntimeInventory
 import zed.rainxch.core.data.services.external.WindowsInventory
 import zed.rainxch.core.data.services.external.WindowsSource
 import zed.rainxch.githubstore.core.presentation.res.Res
@@ -35,10 +34,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_binding_clear
 import zed.rainxch.githubstore.core.presentation.res.zentra_binding_confirm
 import zed.rainxch.githubstore.core.presentation.res.zentra_binding_missing
 import zed.rainxch.githubstore.core.presentation.res.zentra_binding_pick
-import zed.rainxch.githubstore.core.presentation.res.zentra_dotnet_check
-import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_hint
 import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_title
-import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_unknown
 import zed.rainxch.githubstore.core.presentation.res.zentra_setup_previous
 import zed.rainxch.githubstore.core.presentation.res.zentra_setup_save
 import java.awt.BorderLayout
@@ -176,35 +172,7 @@ internal suspend fun Window.chooseWindowsApps() {
                 )
             if (action <= 0) return
             if (action == runtimeAction) {
-                val unknown = getString(Res.string.zentra_runtime_unknown)
-                val report =
-                    RuntimeInventory.classify(apps).entries.joinToString("\n\n") { (family, matches) ->
-                        val details =
-                            matches.joinToString("\n") { app ->
-                                listOf(app.label, app.version, app.publisher).filter { it.isNotBlank() }.joinToString(" · ")
-                            }
-                        family.title + "\n" + details.ifEmpty { unknown }
-                    }
-                val output =
-                    javax.swing.JTextArea(report, 18, 65).apply {
-                        isEditable = false
-                        caretPosition = 0
-                    }
-                val summary = arrayOf(getString(Res.string.zentra_runtime_hint), JScrollPane(output))
-                val choices = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_dotnet_check))
-                if (JOptionPane.showOptionDialog(
-                        this,
-                        summary,
-                        options[action],
-                        JOptionPane.DEFAULT_OPTION,
-                        JOptionPane.PLAIN_MESSAGE,
-                        null,
-                        choices,
-                        choices.first(),
-                    ) == 1
-                ) {
-                    compareDotNet(apps)
-                }
+                showRuntimeInventory(apps)
                 continue
             }
             if (action == 2 && previous != null) {

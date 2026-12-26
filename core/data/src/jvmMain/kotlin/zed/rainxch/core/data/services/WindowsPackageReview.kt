@@ -89,20 +89,32 @@ internal fun windowsQuery(
     if (file != null) builder.environment()["ZENTRA_FILE"] = file.absolutePath
     if (shortcut != null) builder.environment()["ZENTRA_SHORTCUT"] = shortcut.absolutePath
     val process = builder.redirectError(ProcessBuilder.Redirect.DISCARD).start()
-    try {
-        val output =
-            CompletableFuture.supplyAsync {
-                process.inputStream.bufferedReader().use { it.readLines() }
-            }
-        if (!process.waitFor(30, TimeUnit.SECONDS)) throw IOException("Windows query timed out")
-        val lines = output.get(5, TimeUnit.SECONDS).map { it.removePrefix("\uFEFF") }
-        if (process.exitValue() != 0) throw IOException("Windows query failed")
-        return lines
-    } catch (e: java.util.concurrent.TimeoutException) {
-        throw IOException(e)
-    } catch (e: ExecutionException) {
-        throw IOException(e)
+    return try {
+        io { readOutput(process) }
     } finally {
         if (process.isAlive) process.destroyForcibly()
     }
 }
+
+private fun readOutput(process: Process): List<String> {
+    val output =
+        CompletableFuture.supplyAsync {
+            process.inputStream.bufferedReader().use { it.readLines() }
+        }
+    if (!process.waitFor(QUERY_TIMEOUT_SECONDS, TimeUnit.SECONDS)) throw IOException("Windows query timed out")
+    val lines = output.get(OUTPUT_WAIT_SECONDS, TimeUnit.SECONDS).map { it.removePrefix("\uFEFF") }
+    if (process.exitValue() != 0) throw IOException("Windows query failed")
+    return lines
+}
+
+private fun <T> io(block: () -> T): T =
+    try {
+        block()
+    } catch (e: IOException) {
+        throw e
+    } catch (e: Exception) {
+        throw IOException(e)
+    }
+
+private const val QUERY_TIMEOUT_SECONDS = 30L
+private const val OUTPUT_WAIT_SECONDS = 5L

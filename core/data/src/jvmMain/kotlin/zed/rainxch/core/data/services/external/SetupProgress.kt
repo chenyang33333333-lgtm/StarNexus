@@ -1,5 +1,7 @@
 package zed.rainxch.core.data.services.external
 
+private const val MAX_BATCH = 20
+
 class SetupProgress(list: SetupList) {
     private val choices = list.sourceChoices()
     private val owners = choices.associate { (row, source) -> source.identity to row }
@@ -23,5 +25,5 @@ class SetupProgress(list: SetupList) {
         rows.indices.filter { index ->
             val (row, source) = rows[index]
             owners[source.identity] == row && row.split(" | ")[1] == source.key
-        }.take(20)
+        }.take(MAX_BATCH)
 }

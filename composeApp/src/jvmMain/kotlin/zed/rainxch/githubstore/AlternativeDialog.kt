@@ -1,6 +1,18 @@
 package zed.rainxch.githubstore
 
 import org.jetbrains.compose.resources.getString
+import org.koin.core.context.GlobalContext
+import zed.rainxch.core.domain.model.analysis.AiEndpoint
+import zed.rainxch.core.domain.model.analysis.AiInterpretationResult
+import zed.rainxch.core.domain.model.analysis.AiTask
+import zed.rainxch.core.domain.repository.AiAnalysisRepository
+import zed.rainxch.githubstore.core.presentation.res.ai_task_recommend
+import zed.rainxch.githubstore.core.presentation.res.ai_task_need
+import zed.rainxch.githubstore.core.presentation.res.ai_task_confirm
+import zed.rainxch.githubstore.core.presentation.res.ai_task_failed
+import zed.rainxch.githubstore.core.presentation.res.ai_analysis_send
+import zed.rainxch.githubstore.core.presentation.res.ai_analysis_error_not_configured
+import zed.rainxch.githubstore.core.presentation.res.ai_analysis_result_disclaimer
 import zed.rainxch.core.data.services.external.AlternativeCatalog
 import zed.rainxch.core.data.services.external.AlternativeCatalog.App as Candidate
 import zed.rainxch.core.data.services.external.AlternativeCatalog.Purpose
@@ -66,7 +78,9 @@ internal suspend fun Window.browseAlternatives(open: (String) -> Unit) {
         lineWrap = true
         wrapStyleWord = true
     }
-    fun candidates() = AlternativeCatalog.search(query.text, Purpose.entries.getOrNull(group.selectedIndex - 1), labels, reasons)
+    fun selectedPurpose() = Purpose.entries.getOrNull(group.selectedIndex - 1)
+    fun candidates() = AlternativeCatalog.search(query.text, selectedPurpose(), labels, reasons)
+        .ifEmpty { AlternativeCatalog.byNeed(query.text, selectedPurpose()) }
     fun refresh() {
         val apps = candidates()
         list.setListData(apps.map { it.title }.toTypedArray())
@@ -85,15 +99,23 @@ internal suspend fun Window.browseAlternatives(open: (String) -> Unit) {
     })
     refresh()
     val prompt = arrayOf(
-        group, getString(Res.string.zentra_collection_filter), query, JScrollPane(list), JScrollPane(details),
+        getString(Res.string.ai_task_need), group, getString(Res.string.zentra_collection_filter), query, JScrollPane(list), JScrollPane(details),
         getString(Res.string.zentra_alt_note),
     )
-    val actions = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_pre_open), getString(Res.string.zentra_list_add))
+    val actions = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_pre_open), getString(Res.string.zentra_list_add), getString(Res.string.ai_task_recommend))
     while (true) {
         val action = JOptionPane.showOptionDialog(
             this, prompt, title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions.first(),
         )
         if (action <= 0) return
+        if (action == 3) {
+            if (query.text.isBlank() && selectedPurpose() == null) {
+                JOptionPane.showMessageDialog(this, getString(Res.string.ai_task_need))
+            } else {
+                recommendAlternatives(AlternativeCatalog.recommendations(query.text, selectedPurpose(), reasons))
+            }
+            continue
+        }
         val selected = candidates().getOrNull(list.selectedIndex) ?: continue
         if (action == 1) {
             open("githubstore://repo/" + selected.repository)
@@ -101,4 +123,39 @@ internal suspend fun Window.browseAlternatives(open: (String) -> Unit) {
         }
         addSearchProjects(listOf(selected.project))
     }
+}
+
+private suspend fun Window.recommendAlternatives(facts: String) {
+    val repository = GlobalContext.get().get<AiAnalysisRepository>()
+    val settings = repository.settings()
+    val title = getString(Res.string.ai_task_recommend)
+    if (!settings.isConfigured) {
+        JOptionPane.showMessageDialog(this, getString(Res.string.ai_analysis_error_not_configured), title, JOptionPane.INFORMATION_MESSAGE)
+        return
+    }
+    fun view(text: String) = JScrollPane(JTextArea(text, 16, 64).apply {
+        isEditable = false
+        lineWrap = true
+        wrapStyleWord = true
+        caretPosition = 0
+    })
+    val target = AiEndpoint.hostOf(settings.baseUrl) ?: return
+    val preview = getString(Res.string.ai_task_confirm) + "\n" + target + " · " + settings.model + "\n\n" + facts
+    val options = arrayOf(getString(Res.string.win_cancel), getString(Res.string.ai_analysis_send))
+    val confirmed = JOptionPane.showOptionDialog(
+        this, view(preview), title, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+        null, options, options.first(),
+    )
+    if (confirmed != 1) return
+    val response = repository.interpret(facts, java.util.Locale.getDefault().toLanguageTag(), AiTask.RECOMMEND, settings)
+    val result = when (response) {
+        is AiInterpretationResult.Failure -> getString(Res.string.ai_task_failed)
+        is AiInterpretationResult.Success -> {
+            val content = response.interpretation
+            val disclaimer = getString(Res.string.ai_analysis_result_disclaimer, response.model)
+            (listOf(content.summary) + content.positives + content.risks + content.advice + disclaimer)
+                .filter { it.isNotBlank() }.joinToString("\n\n")
+        }
+    }
+    JOptionPane.showMessageDialog(this, view(result), title, JOptionPane.INFORMATION_MESSAGE)
 }

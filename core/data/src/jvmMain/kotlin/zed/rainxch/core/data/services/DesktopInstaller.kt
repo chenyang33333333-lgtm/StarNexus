@@ -103,8 +103,6 @@ class DesktopInstaller(
     }
 
     override fun choosePrimaryAsset(assets: List<GithubAsset>): GithubAsset? {
-        if (assets.isEmpty()) return null
-
         val priority =
             when (platform) {
                 Platform.ANDROID -> {
@@ -145,6 +143,7 @@ class DesktopInstaller(
 
         val assetsToConsider = compatibleAssets.ifEmpty { assets }
 
+        if (assets.isEmpty()) return null
         return AssetSelector.choose(
             assets = assetsToConsider,
             deviceArch = systemArchitecture,
@@ -580,7 +579,7 @@ class DesktopInstaller(
         try {
             ProcessBuilder(
                 "notify-send",
-                "--app-name=Komi Store",
+                "--app-name=StarNexus",
                 title,
                 message,
                 "-u",

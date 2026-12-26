@@ -1,8 +1,8 @@
-# Zentra（臻途）
+# StarNexus（星枢）
 
-Windows 优先的七端应用管理工具，正在基于 Komi Store 重构。当前为第十五批开发快照。接手请先读 [交接与复现](HANDOFF.md)、[开发约定](AGENTS.md)、[范围与验收](docs/REFACTOR_PLAN.md) 和 [开发日志](DEVLOG.md)。
+Windows 优先的七端应用管理工具，正在基于 Komi Store 重构。原项目名为 Zentra（臻途）。接手请先读 [交接与复现](HANDOFF.md)、[开发约定](AGENTS.md)、[范围与验收](docs/REFACTOR_PLAN.md) 和 [开发日志](DEVLOG.md)。
 
-以下保留上游介绍、下载链接和贡献说明。链接中的发行包属于 Komi Store，Zentra 尚未发布。
+以下保留上游介绍、下载链接和贡献说明。链接中的发行包属于 Komi Store，StarNexus 尚未发布。
 
 ---
 

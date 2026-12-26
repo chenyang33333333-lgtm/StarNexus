@@ -1,5 +1,23 @@
 package zed.rainxch.details.presentation.components.sections
 
+import zed.rainxch.core.domain.model.analysis.AiTask
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import zed.rainxch.githubstore.core.presentation.res.ai_task_recommend
+import zed.rainxch.githubstore.core.presentation.res.ai_task_general
+import zed.rainxch.githubstore.core.presentation.res.ai_task_explain
+import zed.rainxch.githubstore.core.presentation.res.ai_task_release
+import zed.rainxch.githubstore.core.presentation.res.ai_task_health
+import zed.rainxch.githubstore.core.presentation.res.ai_task_runtime
+import zed.rainxch.githubstore.core.presentation.res.ai_task_build
+import zed.rainxch.githubstore.core.presentation.res.ai_task_troubleshoot
+import zed.rainxch.githubstore.core.presentation.res.ai_task_compare
+import zed.rainxch.githubstore.core.presentation.res.ai_task_pin
+import zed.rainxch.githubstore.core.presentation.res.ai_task_clear
+import zed.rainxch.githubstore.core.presentation.res.ai_task_help
+import zed.rainxch.githubstore.core.presentation.res.ai_task_notes
+import zed.rainxch.githubstore.core.presentation.res.ai_task_back
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -48,12 +66,58 @@ fun AiInterpretationDialogHost(
 ) {
     when (dialog) {
         null -> Unit
+        is AiInterpretationDialog.Tasks -> TaskDialog(dialog, onAction, modifier)
         is AiInterpretationDialog.Config -> ConfigDialog(dialog, onAction, modifier)
         is AiInterpretationDialog.Preview -> PreviewDialog(dialog, onAction, modifier)
         is AiInterpretationDialog.Loading -> NoticeDialog(dialog.target, dialog.model, null, onAction, modifier)
         is AiInterpretationDialog.Result -> ResultDialog(dialog, onAction, modifier)
         is AiInterpretationDialog.Failure -> NoticeDialog(dialog.target, dialog.model, dialog.error, onAction, modifier)
     }
+}
+
+private val AiTask.label
+    get() = when (this) {
+        AiTask.RECOMMEND -> Res.string.ai_task_recommend
+        AiTask.GENERAL -> Res.string.ai_task_general
+        AiTask.EXPLAIN -> Res.string.ai_task_explain
+        AiTask.RELEASE -> Res.string.ai_task_release
+        AiTask.HEALTH -> Res.string.ai_task_health
+        AiTask.RUNTIME -> Res.string.ai_task_runtime
+        AiTask.BUILD -> Res.string.ai_task_build
+        AiTask.TROUBLESHOOT -> Res.string.ai_task_troubleshoot
+        AiTask.COMPARE -> Res.string.ai_task_compare
+    }
+
+@Composable
+private fun TaskDialog(
+    dialog: AiInterpretationDialog.Tasks,
+    onAction: (DetailsAction) -> Unit,
+    modifier: Modifier,
+) {
+    KomiDialog(
+        onDismissRequest = { onAction(DetailsAction.OnDismissAiDialog) },
+        modifier = modifier,
+        title = { DialogTitle() },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                CaptionText(stringResource(Res.string.ai_task_help))
+                dialog.pinned?.let { CaptionText(it) }
+                for (task in AiTask.entries) {
+                    when {
+                        task == AiTask.RECOMMEND -> Unit
+                        task == AiTask.COMPARE && !dialog.canCompare -> Unit
+                        task == AiTask.RELEASE && !dialog.hasNotes -> CaptionText(stringResource(Res.string.ai_task_notes))
+                        else -> DialogTextButton(task.label) { onAction(DetailsAction.OnAiTask(task)) }
+                    }
+                }
+                DialogTextButton(Res.string.ai_task_pin) { onAction(DetailsAction.OnPinAiProject) }
+                if (dialog.pinned != null) {
+                    DialogTextButton(Res.string.ai_task_clear) { onAction(DetailsAction.OnClearAiProject) }
+                }
+            }
+        },
+        confirmButton = { CancelButton(onAction) },
+    )
 }
 
 @Composable
@@ -114,6 +178,7 @@ private fun PreviewDialog(
         title = { DialogTitle() },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CaptionText(stringResource(dialog.task.label))
                 CaptionText(stringResource(Res.string.ai_analysis_preview_intro, dialog.target, dialog.model))
                 OutboundText(dialog.outbound)
             }
@@ -123,6 +188,7 @@ private fun PreviewDialog(
         },
         dismissButton = {
             Column(horizontalAlignment = Alignment.End) {
+                DialogTextButton(Res.string.ai_task_back) { onAction(DetailsAction.OnOpenAiInterpretation) }
                 DialogTextButton(Res.string.ai_analysis_edit_settings) { onAction(DetailsAction.OnAiEditSettings) }
                 CancelButton(onAction)
             }
@@ -179,7 +245,11 @@ private fun ResultDialog(
         modifier = modifier,
         title = { DialogTitle() },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CaptionText(stringResource(dialog.task.label))
                 SectionText(Res.string.ai_analysis_result_summary, listOf(content.summary))
                 SectionText(Res.string.ai_analysis_result_positives, content.positives.map(::bullet))
                 SectionText(Res.string.ai_analysis_result_risks, content.risks.map(::bullet))
@@ -190,5 +260,6 @@ private fun ResultDialog(
         confirmButton = {
             DialogTextButton(Res.string.done) { onAction(DetailsAction.OnDismissAiDialog) }
         },
+        dismissButton = { DialogTextButton(Res.string.ai_task_back) { onAction(DetailsAction.OnOpenAiInterpretation) } },
     )
 }

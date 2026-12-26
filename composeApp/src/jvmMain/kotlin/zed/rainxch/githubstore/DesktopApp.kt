@@ -4,6 +4,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.githubstore.core.presentation.res.pc_glass_full
+import zed.rainxch.githubstore.core.presentation.res.pc_glass_light
+import zed.rainxch.githubstore.core.presentation.res.pc_glass_off
+import zed.rainxch.githubstore.core.presentation.res.pc_failed
+import zed.rainxch.githubstore.core.presentation.res.pc_glass
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -62,12 +70,15 @@ import zed.rainxch.githubstore.core.presentation.res.menubar_help_menu
 import zed.rainxch.githubstore.core.presentation.res.menubar_help_privacy
 import zed.rainxch.githubstore.core.presentation.res.recently_viewed
 import zed.rainxch.githubstore.core.presentation.res.sandbox_title
+import zed.rainxch.githubstore.core.presentation.res.source_build_title
 import zed.rainxch.githubstore.core.presentation.res.tray_open
 import zed.rainxch.githubstore.core.presentation.res.tweaks_title
 import zed.rainxch.githubstore.core.presentation.res.win_inventory
 import zed.rainxch.githubstore.core.presentation.res.win_lookup
 import zed.rainxch.githubstore.core.presentation.res.zentra_alt_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_backup_title
+import zed.rainxch.githubstore.core.presentation.res.pc_review
+import zed.rainxch.githubstore.core.presentation.res.pc_sync_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_collection_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_portable_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_publishers_title
@@ -133,6 +144,10 @@ fun main(args: Array<String>) {
 
     application {
         var deepLinkUri by mutableStateOf(deepLinkArg)
+        val glassFile = remember { java.io.File(zed.rainxch.core.data.local.DesktopAppDataPaths.appDataDir(), "glass-mode.txt") }
+        var glassMode by remember {
+            mutableStateOf(runCatching { GlassMode.valueOf(glassFile.readText().trim()) }.getOrDefault(GlassMode.FULL))
+        }
         val windowState = remember { WindowStateStore.load() }
         val desktopScope = rememberCoroutineScope()
         var windowVisible by remember { mutableStateOf(true) }
@@ -300,6 +315,25 @@ fun main(args: Array<String>) {
                         onClick = { desktopScope.launch { owner.editSetupList { deepLinkUri = it } } },
                     )
                     if (DesktopOs.isWindows) {
+                        Menu(text = stringResource(Res.string.pc_glass)) {
+                            val failure = stringResource(Res.string.pc_failed)
+                            for (mode in GlassMode.entries) {
+                                val label = when (mode) {
+                                    GlassMode.FULL -> Res.string.pc_glass_full
+                                    GlassMode.LIGHT -> Res.string.pc_glass_light
+                                    GlassMode.OFF -> Res.string.pc_glass_off
+                                }
+                                CheckboxItem(
+                                    text = stringResource(label),
+                                    checked = glassMode == mode,
+                                    onCheckedChange = {
+                                        runCatching { glassFile.writeText(mode.name) }
+                                            .onSuccess { glassMode = mode }
+                                            .onFailure { javax.swing.JOptionPane.showMessageDialog(owner, failure) }
+                                    },
+                                )
+                            }
+                        }
                         Item(
                             text = stringResource(Res.string.zentra_search_title),
                             onClick = { desktopScope.launch { owner.searchProjects() } },
@@ -329,6 +363,14 @@ fun main(args: Array<String>) {
                             onClick = { desktopScope.launch { owner.browseAlternatives { deepLinkUri = it } } },
                         )
                         Item(
+                            text = stringResource(Res.string.pc_review),
+                            onClick = { desktopScope.launch { owner.reviewInstalled() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.pc_sync_title),
+                            onClick = { desktopScope.launch { owner.deviceTransfer { deepLinkUri = it } } },
+                        )
+                        Item(
                             text = stringResource(Res.string.zentra_collection_title),
                             onClick = { desktopScope.launch { owner.favoriteCollections() } },
                         )
@@ -355,6 +397,10 @@ fun main(args: Array<String>) {
                         Item(
                             text = stringResource(Res.string.win_lookup),
                             onClick = { desktopScope.launch { owner.lookupWinGet() } },
+                        )
+                        Item(
+                            text = stringResource(Res.string.source_build_title),
+                            onClick = { desktopScope.launch { owner.inspectSourceArchive() } },
                         )
                         Item(
                             text = stringResource(Res.string.sandbox_title),
@@ -428,11 +474,13 @@ fun main(args: Array<String>) {
                     )
                 }
             }
-            App(
-                deepLinkUri = deepLinkUri,
-                onDeepLinkConsumed = { deepLinkUri = null },
-                onResolvedDarkTheme = { resolvedDark = it },
-            )
+            CompositionLocalProvider(LocalGlassMode provides glassMode) {
+                App(
+                    deepLinkUri = deepLinkUri,
+                    onDeepLinkConsumed = { deepLinkUri = null },
+                    onResolvedDarkTheme = { resolvedDark = it },
+                )
+            }
         }
     }
 }

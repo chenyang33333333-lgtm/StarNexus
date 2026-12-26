@@ -1,7 +1,7 @@
 <resources>
 
     <!-- Apps feature - App -->
-    <string name="app_name">Komi Store</string>
+    <string name="app_name">StarNexus</string>
 
     <string name="navigate_back">Navigate back</string>
     <string name="check_for_updates">Check for updates</string>
@@ -246,7 +246,7 @@
     <string name="checking_attestation">Checking\u2026</string>
     <string name="unable_to_verify_attestation">Could not verify</string>
     <string name="details_attestation_verified_explainer">This file's SHA-256 matches a build attestation the repository published on GitHub, so it came from the repository's own build.</string>
-    <string name="details_attestation_unverified_explainer">Komi Store couldn't check this file against the repository's build attestations. That alone doesn't make it unsafe.</string>
+    <string name="details_attestation_unverified_explainer">StarNexus couldn't check this file against the repository's build attestations. That alone doesn't make it unsafe.</string>
     <string name="install_version">Install %1$s</string>
     <string name="failed_to_open_app">Failed to open %1$s</string>
     <string name="failed_to_uninstall">Failed to uninstall %1$s</string>
@@ -640,7 +640,7 @@
     <string name="interval_monthly">Every 30 days</string>
 
     <string name="battery_optimization_card_title">Allow background updates</string>
-    <string name="battery_optimization_card_description">Your device aggressively kills background tasks. Whitelist Komi Store from battery optimization so scheduled update checks and silent installs can run reliably.</string>
+    <string name="battery_optimization_card_description">Your device aggressively kills background tasks. Whitelist StarNexus from battery optimization so scheduled update checks and silent installs can run reliably.</string>
     <string name="battery_optimization_card_open">Open settings</string>
     <string name="battery_optimization_card_dismiss">Maybe later</string>
 
@@ -663,7 +663,7 @@
     <string name="import_apps">Import from file</string>
 
     <string name="import_summary_title">Import results — %1$s</string>
-    <string name="import_summary_format_native">Komi Store</string>
+    <string name="import_summary_format_native">StarNexus</string>
     <string name="import_summary_format_obtainium">Obtainium</string>
     <string name="import_summary_imported">%1$d imported</string>
     <string name="import_summary_already_tracked">%1$d already tracked</string>
@@ -676,7 +676,7 @@
     <string name="import_summary_expand">Show details</string>
     <string name="import_summary_collapse">Hide details</string>
     <string name="import_summary_unknown_format">Couldn't read this file</string>
-    <string name="import_summary_unknown_caption">It doesn't look like a Komi Store or Obtainium export. Here's the start of the file:</string>
+    <string name="import_summary_unknown_caption">It doesn't look like a StarNexus or Obtainium export. Here's the start of the file:</string>
 
     <string name="add_from_starred_title">Add from starred</string>
     <string name="starred_picker_title">Add from starred</string>
@@ -831,7 +831,7 @@
     <string name="variant_picker_stale_title">Variant changed — pick again</string>
     <string name="variant_picker_stale_was">Was: %1$s</string>
     <string name="variant_picker_auto_title">Automatic</string>
-    <string name="variant_picker_auto_subtitle">Let Komi Store pick the best variant for your device</string>
+    <string name="variant_picker_auto_subtitle">Let StarNexus pick the best variant for your device</string>
     <string name="markdown_alert_note">Note</string>
     <string name="markdown_alert_tip">Tip</string>
     <string name="markdown_alert_important">Important</string>
@@ -855,7 +855,7 @@
     <string name="win_publisher_new">First time this signing certificate is recorded.</string>
     <string name="win_publisher_changed">The signing certificate differs from the recorded publisher. Installation blocked.</string>
     <string name="win_publisher_unknown">No recorded publisher to compare with. The certificate cannot be judged.</string>
-    <string name="tray_open">Open Zentra</string>
+    <string name="tray_open">Open StarNexus</string>
     <string name="close_tasks_title">Tasks still running</string>
     <string name="close_tasks_message">%1$d download or install tasks are still running. Moving to the tray keeps them running; cancelling them and quitting stops them.</string>
     <string name="close_tasks_background">Run in tray</string>
@@ -863,7 +863,7 @@
     <string name="close_tasks_stay">Stay</string>
     <string name="hotkey_title">Global search hotkey</string>
     <string name="hotkey_enabled">Enable the global search hotkey</string>
-    <string name="hotkey_hint">Press the combo in any window to open Zentra search.</string>
+    <string name="hotkey_hint">Press the combo in any window to open StarNexus search.</string>
     <string name="hotkey_conflict">The hotkey %1$s is already registered by another program. Pick a different combo.</string>
     <string name="win_inventory">Select installed Windows apps…</string>
     <string name="win_notice">Read local uninstall entries? Checked IDs and manual sources stay local. No automatic updates.</string>
@@ -1046,10 +1046,16 @@
     <string name="zentra_install_product">Blocked. MSI product identity or version could not be confirmed. EXE updates are download only.</string>
     <string name="zentra_install_publisher">Blocked. The signing certificate differs from the publisher recorded for this source. Only a changed certificate that someone verified elsewhere can be accepted, and that needs its own decision.</string>
     <string name="zentra_recover_title">Restore previous version</string>
+    <string name="zentra_recover_identity">Recovery stopped because the signature, product or version could not be matched to the approved backup.</string>
     <string name="zentra_recover_offer">The update failed. The backup holds an intact installer of the previous version, so it can be reinstalled. The old installer may refuse a downgrade, and a failure is reported.</string>
     <string name="zentra_recover_done">The previous version is installed again.</string>
     <string name="zentra_recover_failed">Recovery failed. The previous installer returned a non-zero exit code.</string>
-    <string name="zentra_recover_unverified">Recovery ran, but the installed software list does not show the previous version. Check it manually.</string>
+    <string name="zentra_recover_cancelled">Recovery was cancelled. Check the installed version.</string>
+    <string name="zentra_recover_busy">Another installation is in progress. Wait for it to finish before trying again.</string>
+    <string name="zentra_recover_restart_required">Restart Windows before checking the restored version.</string>
+    <string name="zentra_recover_restart_started">The installer initiated a restart. Check the installed version after restarting.</string>
+    <string name="zentra_recover_launch_error">Could not start the recovery installer. Check permissions and Windows Installer.</string>
+    <string name="zentra_recover_unverified">The installer finished, but the previous version could not be confirmed. Check it manually.</string>
     <string name="zentra_recover_unavailable">The backup is incomplete or has no previous installer, so recovery cannot run.</string>
     <string name="source_evidence_title">Source evidence</string>
     <string name="source_evidence_host">Host</string>
@@ -1111,13 +1117,13 @@
     <string name="ai_analysis_endpoint_label">Base URL</string>
     <string name="ai_analysis_model_label">Model</string>
     <string name="ai_analysis_key_label">API key</string>
-    <string name="ai_analysis_key_helper">Leave blank to keep the saved key. Local models need no key.</string>
+    <string name="ai_analysis_key_helper">Leave blank to retain the key for this endpoint. Changing the endpoint clears the old key.</string>
     <string name="ai_analysis_clear_key">Clear key</string>
     <string name="ai_analysis_config_error_endpoint">Invalid base URL: use https://, or a localhost address</string>
     <string name="ai_analysis_error_model">Enter a model name</string>
     <string name="ai_analysis_error_storage">Could not save: secure storage is unavailable</string>
     <string name="ai_analysis_save">Save and continue</string>
-    <string name="ai_analysis_preview_intro">The following will be sent to %1$s (model %2$s). It contains only public project facts: no account, tokens or local paths.</string>
+    <string name="ai_analysis_preview_intro">Review the facts to send to %1$s (model %2$s). Cancel if they include private information.</string>
     <string name="ai_analysis_target">%1$s (model %2$s)</string>
     <string name="ai_analysis_edit_settings">Change settings</string>
     <string name="ai_analysis_send">Send</string>
@@ -1224,7 +1230,7 @@
     <string name="zentra_backup_version">Installed version</string>
     <string name="zentra_backup_select">Select configuration files and/or an old installer (up to 128 unique filenames)</string>
     <string name="zentra_backup_destination">Choose a parent folder for the new copy</string>
-    <string name="zentra_backup_open">Select a Zentra backup folder</string>
+    <string name="zentra_backup_open">Select a StarNexus backup folder</string>
     <string name="zentra_backup_failed">Operation failed. Check the source ID, version, filenames, checksums and free space. Original files were not replaced.</string>
     <string name="zentra_backup_done">Copy verified and saved</string>
     <string name="zentra_backup_busy">Copying and verifying files…</string>
@@ -1386,7 +1392,7 @@
     <string name="external_import_installer_fdroid">F-Droid</string>
     <string name="external_import_installer_browser">Browser</string>
     <string name="external_import_installer_sideload">Sideload</string>
-    <string name="external_import_installer_self">Komi Store</string>
+    <string name="external_import_installer_self">StarNexus</string>
     <string name="external_import_installer_unknown">Unknown source</string>
     <string name="external_import_search_placeholder_url">Paste a github.com URL or search…</string>
     <string name="external_import_undo_linked">Linked %1$s.</string>
@@ -1643,7 +1649,7 @@
     <string name="menubar_go_menu">Go</string>
     <string name="menubar_file_quit">Quit</string>
     <string name="menubar_help_menu">Help</string>
-    <string name="menubar_help_about">About Komi Store</string>
+    <string name="menubar_help_about">About StarNexus</string>
     <string name="menubar_help_feedback">Send feedback…</string>
     <string name="menubar_help_licenses">Open source licenses</string>
     <string name="menubar_help_privacy">Privacy policy</string>
@@ -1838,7 +1844,7 @@
     <string name="tweaks_storage_downloaded_apks_clear">Clear</string>
     <string name="tweaks_storage_empty_size">0 B</string>
 
-    <string name="tweaks_app_info_app_name">Komi Store</string>
+    <string name="tweaks_app_info_app_name">StarNexus</string>
     <string name="tweaks_app_info_tagline">Cross-platform app store for GitHub, Codeberg, and Forgejo releases.</string>
     <string name="tweaks_app_info_community_section">Connect</string>
     <string name="tweaks_app_info_community_title">Join the community</string>
@@ -1858,7 +1864,7 @@
     <string name="tweaks_language_intro_body">The app restarts when you switch language.</string>
 
     <string name="tweaks_licenses_title">Open source licenses</string>
-    <string name="tweaks_licenses_intro_title">Komi Store stands on these libraries.</string>
+    <string name="tweaks_licenses_intro_title">StarNexus stands on these libraries.</string>
     <string name="tweaks_licenses_intro_body">Tap any entry to open its project page.</string>
 
     <!-- Onboarding -->
@@ -1961,7 +1967,7 @@
 
     <!-- Feed (Home) -->
     <string name="bottom_nav_top_charts_title">Top Charts</string>
-    <string name="feed_masthead_title">Komi Store</string>
+    <string name="feed_masthead_title">StarNexus</string>
     <string name="feed_masthead_title_accent">Store</string>
     <string name="feed_masthead_subtitle">発見 · DISCOVER APPS</string>
     <string name="feed_browsing">Browsing</string>
@@ -2142,4 +2148,109 @@
     <string name="sandbox_clean">Sandbox closed, remove copy</string>
     <string name="sandbox_error">Trial failed. Check the file, Windows Sandbox and temporary folder permissions.</string>
     <string name="sandbox_cleanup">Could not remove the temporary copy. Check this folder manually.</string>
+    <string name="source_build_title">Source build preflight</string>
+    <string name="source_build_notice">Prefer a compatible official release. Select a source ZIP for offline inspection. No files will be extracted and no scripts will run.</string>
+    <string name="source_build_revision">Commit in ZIP comment (unverified)</string>
+    <string name="source_build_tools">Detected build files</string>
+    <string name="source_build_locks">Dependency lock or checksum files</string>
+    <string name="source_build_licenses">Top-level license files (review required)</string>
+    <string name="source_build_instructions">Documentation</string>
+    <string name="source_build_submodules">Submodule configuration found. Verify each pinned revision.</string>
+    <string name="source_build_none">Not found</string>
+    <string name="source_build_blocked">Build blocked. No verified isolated build template is available. File names alone cannot establish permission or dependency integrity.</string>
+    <string name="source_build_unsafe">Cannot inspect this archive. Check ZIP format, paths and size (up to 256 MiB and 20,000 entries).</string>
+    <string name="source_build_retry">Choose another ZIP</string>
+    <string name="source_build_close">Close</string>
+    <string name="source_build_more">Additional files omitted</string>
+    <string name="source_build_status">Does this release have a compatible official package?</string>
+    <string name="source_build_official">Yes, use the official package</string>
+    <string name="source_build_unknown">Not confirmed</string>
+    <string name="source_build_absent">Confirmed absent</string>
+    <string name="source_build_check">Check the official release and target architecture before proceeding.</string>
+    <string name="source_build_plan">Offline rehearsal only. No source code was compiled. The official package status is user supplied.</string>
+    <string name="source_build_revision_needed">A full commit ID is missing.</string>
+    <string name="source_build_license_needed">No top-level license file was found.</string>
+    <string name="source_build_target">The sample template expects one root Gradle project with no additional build manifests.</string>
+    <string name="source_build_lock">Missing gradle.lockfile at the project root.</string>
+    <string name="source_build_review">File layout matches. Verify the repository, commit, license, dependency hashes and isolated worker before building.</string>
+    <string name="source_build_export">Save report</string>
+    <string name="source_build_save_error">Could not create the report. Choose a new file in a writable folder.</string>
+    <string name="source_build_saved">Report saved locally.</string>
+    <string name="ai_task_general">Project overview</string>
+    <string name="ai_task_explain">What does this app do?</string>
+    <string name="ai_task_release">Summarize this release</string>
+    <string name="ai_task_health">Maintenance and project health</string>
+    <string name="ai_task_runtime">Runtime requirements</string>
+    <string name="ai_task_build">Source build feasibility</string>
+    <string name="ai_task_troubleshoot">Installation troubleshooting</string>
+    <string name="ai_task_compare">Compare with saved project</string>
+    <string name="ai_task_pin">Remember this project for comparison</string>
+    <string name="ai_task_clear">Clear comparison</string>
+    <string name="ai_task_help">Choose a task to preview its data. To compare, remember a project and open another project or version. The snapshot stays in memory until cleared or the app exits.</string>
+    <string name="ai_task_notes">This release has no notes to summarize.</string>
+    <string name="ai_task_back">Choose another task</string>
+    <string name="ai_task_recommend">AI recommendations</string>
+    <string name="ai_task_need">Describe a need, such as recording my screen. AI suggestions use the built-in catalog.</string>
+    <string name="ai_task_confirm">Check the request before sending. Remove private details and credentials.</string>
+    <string name="ai_task_failed">No recommendation available. Check your AI settings and try again. Local search is still available.</string>
+    <string name="runtime_check_product">Runtime</string>
+    <string name="runtime_check_version">Version prefix, e.g. 8.0 or 3.12. Blank accepts any version.</string>
+    <string name="runtime_check_arch">Required architecture</string>
+    <string name="runtime_check_any">Any architecture</string>
+    <string name="runtime_check_check">Check requirements</string>
+    <string name="runtime_check_refresh">Scan again</string>
+    <string name="runtime_check_match">Matching inventory entry found. Compatibility still requires testing.</string>
+    <string name="runtime_check_different">Detected entries do not match this version or architecture.</string>
+    <string name="runtime_check_uncertain">Version or architecture could not be confirmed. Check the software documentation.</string>
+    <string name="runtime_check_invalid">Enter one to four numeric version fields separated by dots.</string>
+    <string name="runtime_check_vendor">Open vendor page</string>
+    <string name="runtime_check_query">Review WinGet package</string>
+    <string name="runtime_check_manual">No automatic package selection for this request. Check the vendor page.</string>
+    <string name="runtime_check_hint">Select a product before checking. Match uses version prefixes, not minimum versions. Use registry versions for Visual C++.</string>
+    <string name="runtime_check_error">Could not complete the check. Review the inventory or catalog and try again.</string>
+    <string name="runtime_check_mismatch">Package identity or version did not match. Installation was blocked.</string>
+    <string name="runtime_check_back">Edit requirements</string>
+    <string name="runtime_check_open">Continue to the following official page? No installation will start automatically.</string>
+    <string name="pc_sync_title">Sync and move to another PC</string>
+    <string name="pc_sync_export">Export snapshot</string>
+    <string name="pc_sync_import">Preview and merge</string>
+    <string name="pc_sync_note">Move the plain text file to a trusted PC, merge there, then export again to sync back. No uploads, installations or deletions. Only import files you trust.</string>
+    <string name="pc_sync_privacy">Includes repository identifiers, private group names and hidden collection entries. Excludes accounts, credentials, app data and installation paths.</string>
+    <string name="pc_sync_bindings">Include managed sources as setup suggestions only</string>
+    <string name="pc_sync_settings">Include theme, font and language</string>
+    <string name="pc_sync_replace">Replace local theme, font and language with the settings shown</string>
+    <string name="pc_sync_favorites">Favorites</string>
+    <string name="pc_sync_groups">Collection entries</string>
+    <string name="pc_sync_setup">Setup list</string>
+    <string name="pc_sync_excluded">Unsupported favorites excluded</string>
+    <string name="pc_sync_conflicts">Conflicts skipped, local records kept</string>
+    <string name="pc_sync_known">Duplicates skipped</string>
+    <string name="pc_sync_merge">Merge additions</string>
+    <string name="pc_sync_empty">No changes to apply.</string>
+    <string name="pc_sync_done">Merge verified. Review the setup list before installing anything.</string>
+    <string name="pc_sync_failed">Cannot read or save the snapshot. Check the format, checksum and permissions. Export requires a new file.</string>
+    <string name="pc_sync_partial">The merge could not be verified. Some entries may have been saved. Preview again to resume.</string>
+    <string name="pc_sync_stale">The snapshot or local data changed. Preview again before merging.</string>
+    <string name="pc_sync_changes">New items only. Existing records remain on this PC.</string>
+    <string name="pc_sync_system">System default</string>
+    <string name="pc_sync_open">Review setup list</string>
+    <string name="pc_sync_save">Save new file</string>
+    <string name="pc_review">Installed apps and removal</string>
+    <string name="pc_lock">Lock updates</string>
+    <string name="pc_unlock">Unlock</string>
+    <string name="pc_locked">Updates locked</string>
+    <string name="pc_related">Possible duplicate or multiple versions</string>
+    <string name="pc_running">Process in folder</string>
+    <string name="pc_unknown">Status unknown</string>
+    <string name="pc_open">Review removal in Windows</string>
+    <string name="pc_history">Removal checks</string>
+    <string name="pc_check">After removing selected apps in Windows, confirm to rescan. No files will be deleted.</string>
+    <string name="pc_present">Still registered</string>
+    <string name="pc_missing">Registration missing</string>
+    <string name="pc_left">Folder still exists, possibly shared</string>
+    <string name="pc_glass">Liquid glass effects</string>
+    <string name="pc_failed">Operation unavailable</string>
+    <string name="pc_glass_full">Full</string>
+    <string name="pc_glass_light">Light · low power</string>
+    <string name="pc_glass_off">Off</string>
 </resources>

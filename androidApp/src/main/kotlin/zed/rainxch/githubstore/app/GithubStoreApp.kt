@@ -245,7 +245,7 @@ class GithubStoreApp : Application() {
                         latestAssetName = null,
                         latestAssetUrl = null,
                         latestAssetSize = null,
-                        appName = "Komi Store",
+                        appName = "StarNexus",
                         installSource = InstallSource.THIS_APP,
                         installedAt = now,
                         lastCheckedAt = 0L,

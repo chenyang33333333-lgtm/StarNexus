@@ -1,0 +1,14 @@
+{
+  "versionCode": 46,
+  "versionName": "2.1.7",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Check official package availability, inspect the single-module Gradle sample layout and save a local preflight report. This preview does not run source code."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "versionCode": 50,
+  "versionName": "2.2.1",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Review Windows installations, recheck removals and lock managed updates across releases."
+      ]
+    }
+  ]
+}

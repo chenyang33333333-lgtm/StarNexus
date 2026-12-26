@@ -28,10 +28,10 @@ class PendingUpdates internal constructor(private val file: File) {
             require(UUID.fromString(token).toString() == token)
             val provider = requireNotNull(WindowsSource.parse(source)).provider
             require(Regex("[0-9a-f]{64}").matches(oldId))
-            require(label.isNotBlank() && label.length <= 256 && label.none { it.isISOControl() || it.category == CharCategory.FORMAT })
+            require(label.isNotBlank() && label.length <= MAX_TEXT_LENGTH && label.none { it.isISOControl() || it.category == CharCategory.FORMAT })
             require(Regex("[vV]?[0-9]{1,9}(?:[.][0-9]{1,9}){1,3}").matches(version))
             if (provider == "winget") {
-                require(code.isEmpty() && publisher != null && publisher.length <= 256)
+                require(code.isEmpty() && publisher != null && publisher.length <= MAX_TEXT_LENGTH)
                 require(publisher.none { it.isISOControl() || it.category == CharCategory.FORMAT })
             } else {
                 require(provider == "github" && publisher == null && BackupProduct.guid(code) == code)
@@ -44,40 +44,56 @@ class PendingUpdates internal constructor(private val file: File) {
             catalogVersion: String? = null,
         ): WindowsInventory? {
             validate()
-            if (bindings.filterValues { it.equals(source, true) }.keys.singleOrNull() != oldId) return null
-            if (publisher != null) {
-                if (catalogVersion != version) return null
-                return inventory.singleOrNull { it.id == oldId }?.takeIf {
-                    it.version == version && it.publisher == publisher && it.label == label
-                }
+            val bound = bindings.filterValues { it.equals(source, true) }.keys.singleOrNull() == oldId
+            val found = if (!bound) null else if (publisher != null) catalogMatch(inventory, catalogVersion) else productMatch(bindings, inventory)
+            return found
+        }
+
+        private fun catalogMatch(
+            inventory: List<WindowsInventory>,
+            catalogVersion: String?,
+        ): WindowsInventory? {
+            if (catalogVersion != version) return null
+            return inventory.singleOrNull { it.id == oldId }?.takeIf {
+                it.version == version && it.publisher == publisher && it.label == label
             }
+        }
+
+        private fun productMatch(
+            bindings: Map<String, String>,
+            inventory: List<WindowsInventory>,
+        ): WindowsInventory? {
             val old = WindowsInventory(oldId, label, "", "")
             val product = BackupProduct(BackupProduct.Status.CONSISTENT, label, version, code)
             val outcome = ManagedInstall.finish(0, old, product) { inventory }
-            if (outcome != ManagedInstall.Outcome.INSTALLED && outcome != ManagedInstall.Outcome.REBIND) return null
+            val settled =
+                outcome == ManagedInstall.Outcome.INSTALLED || outcome == ManagedInstall.Outcome.REBIND
             val found = inventory.single { it.msiCode == code }
-            if (found.id != oldId && bindings.containsKey(found.id)) return null
-            return found
+            val unclaimed = found.id == oldId || !bindings.containsKey(found.id)
+            return found.takeIf { settled && unclaimed }
         }
     }
 
     companion object {
         private val lock = Any()
         private val active = mutableSetOf<String>()
+        private const val MAX_TEXT_LENGTH = 256
+        private const val MAX_FILE_BYTES = 1048576L
+        private const val MAX_TASKS = 200
     }
 
     private fun read(): List<Task> {
         if (Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return emptyList()
-        require(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() in 1..1048576L)
+        require(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() in 1..MAX_FILE_BYTES)
         val tasks = Json.decodeFromString<List<Task>>(Files.readString(file.toPath()))
-        require(tasks.size <= 200 && tasks.distinctBy { it.oldId }.size == tasks.size)
+        require(tasks.size <= MAX_TASKS && tasks.distinctBy { it.oldId }.size == tasks.size)
         require(tasks.distinctBy { it.token }.size == tasks.size)
         tasks.forEach { it.validate() }
         return tasks
     }
 
     private fun write(tasks: List<Task>) {
-        require(tasks.size <= 200)
+        require(tasks.size <= MAX_TASKS)
         val tmp = File.createTempFile("pending-", ".tmp", file.parentFile)
         try {
             tmp.writeText(Json.encodeToString(tasks))
@@ -119,17 +135,19 @@ class PendingUpdates internal constructor(private val file: File) {
     fun preview(task: Task): WindowsInventory? {
         require(task in list())
         val source = requireNotNull(WindowsSource.parse(task.source))
-        val version = if (source.provider == "winget") {
-            try {
-                val output = source.readWinGet(listOf("list") + source.arguments().drop(1))
-                WinGetReview.installedVersion(source.identifier, output) ?: return null
-            } catch (_: java.io.IOException) {
-                return null
-            }
-        } else null
         val bindings = WindowsInventory.bindings()
-        if (SetupCheck.conflicts(SetupList.current().rowFor(source), bindings)) return null
-        return task.match(bindings, WindowsInventory.scan(), version)
+        val conflicted = SetupCheck.conflicts(SetupList.current().rowFor(source), bindings)
+        return if (conflicted) null else task.match(bindings, WindowsInventory.scan(), catalogVersion(source))
+    }
+
+    private fun catalogVersion(source: WindowsSource): String? {
+        if (source.provider != "winget") return null
+        return try {
+            val output = source.readWinGet(listOf("list") + source.arguments().drop(1))
+            WinGetReview.installedVersion(source.identifier, output)
+        } catch (_: java.io.IOException) {
+            null
+        }
     }
 
     internal fun finishUpgrade(task: Task, verified: Boolean) = synchronized(lock) {

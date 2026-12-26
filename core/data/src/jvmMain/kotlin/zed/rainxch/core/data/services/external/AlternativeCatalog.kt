@@ -22,6 +22,33 @@ object AlternativeCatalog {
 
     fun forPurpose(purpose: Purpose): List<App> = App.entries.filter { purpose in it.purposes }
 
+    private val intents = mapOf(
+        Purpose.SCREENSHOT to Regex("截图|截屏|螢幕擷取|擷圖|截圖|screenshot|screen capture|snagit", RegexOption.IGNORE_CASE),
+        Purpose.RECORDING to Regex("录屏|录制屏幕|屏幕录像|錄影|錄製螢幕|錄屏|screen record|record (my |the )?screen|bandicam", RegexOption.IGNORE_CASE),
+        Purpose.EDITING to Regex("代码编辑|文本编辑|文字編輯|程式碼編輯|记事本|記事本|text editor|code editor|sublime", RegexOption.IGNORE_CASE),
+        Purpose.PASSWORDS to Regex("密码管理|密码保管|管理密码|密碼管理|管理密碼|password manager|manage passwords|1password", RegexOption.IGNORE_CASE),
+    )
+
+    fun byNeed(query: String, purpose: Purpose?): List<App> {
+        val wanted = intents.filterValues { it.containsMatchIn(query) }.keys
+        if (wanted.isEmpty()) return emptyList()
+        return App.entries.filter { app ->
+            (purpose == null || purpose in app.purposes) && wanted.all { it in app.purposes }
+        }
+    }
+
+    fun recommendations(
+        query: String,
+        purpose: Purpose?,
+        reasons: Map<App, String>,
+    ): String = buildString {
+        appendLine("need: " + query.trim().take(400).replace(Regex("\\s+"), " "))
+        purpose?.let { appendLine("category: " + it.name) }
+        App.entries.filter { purpose == null || purpose in it.purposes }.forEach {
+            appendLine(it.title + " | " + it.repository + " | " + reasons.getValue(it))
+        }
+    }
+
     fun search(
         query: String,
         purpose: Purpose?,

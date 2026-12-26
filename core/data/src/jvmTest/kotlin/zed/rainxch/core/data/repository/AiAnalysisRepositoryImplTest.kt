@@ -1,5 +1,6 @@
 package zed.rainxch.core.data.repository
 
+import zed.rainxch.core.domain.model.analysis.AiTask
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -200,6 +201,39 @@ class AiAnalysisRepositoryImplTest {
             assertNull(secretStore.values["ai_analysis_api_key_v1"])
             assertFalse(repository.hasApiKey())
         }
+
+    @Test
+    fun changedDestinationRequiresFreshPreview() = runBlocking {
+        configure()
+        val preview = repository.settings()
+        repository.saveSettings("https://other.example.com/v1", "model-x", "", keepApiKey = true)
+        assertFalse(repository.hasApiKey())
+        val reply = repository.interpret("project: a/b", "zh", AiTask.HEALTH, preview)
+        assertEquals(AiInterpretationResult.Failure(AiAnalysisError.NotConfigured), reply)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun changedModelCannotReuseAnOldPreview() = runBlocking {
+        configure()
+        val preview = repository.settings()
+        repository.saveSettings(URL, "other", "", keepApiKey = true)
+        assertTrue(repository.hasApiKey())
+        repository.interpret("project: a/b", "zh", AiTask.RELEASE, preview)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun taskInstructionsRemainSeparateFromThePreviewedFacts() = runBlocking {
+        configure()
+        for (task in AiTask.entries) {
+            val result = repository.interpret("project: a/b", "zh", task, repository.settings())
+            assertTrue(result is AiInterpretationResult.Success)
+            val body = bodies.last()
+            assertTrue(task.instruction in body && "project: a/b" in body)
+            assertFalse("secret-key" in body)
+        }
+    }
 
     private companion object {
         const val URL = "https://api.example.com/v1"

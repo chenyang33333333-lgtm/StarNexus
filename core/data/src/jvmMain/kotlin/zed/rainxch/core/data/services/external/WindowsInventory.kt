@@ -13,6 +13,7 @@ data class WindowsInventory(
     val version: String,
     val publisher: String,
     val msiCode: String? = null,
+    val directory: String? = null,
 ) {
     class BindingConflict(
         val conflicts: Map<String, String>,
@@ -32,7 +33,7 @@ data class WindowsInventory(
                         Get-ChildItem -LiteralPath ${'$'}path | ForEach-Object {
                             ${'$'}a = Get-ItemProperty -LiteralPath ${'$'}_.PSPath
                             if (${'$'}a.DisplayName -and ${'$'}a.SystemComponent -ne 1 -and !${'$'}a.ParentKeyName) {
-                                (@(${'$'}_.Name,${'$'}a.DisplayName,${'$'}a.DisplayVersion,${'$'}a.Publisher,${'$'}a.WindowsInstaller) | ForEach-Object {
+                                (@(${'$'}_.Name,${'$'}a.DisplayName,${'$'}a.DisplayVersion,${'$'}a.Publisher,${'$'}a.WindowsInstaller,${'$'}a.InstallLocation) | ForEach-Object {
                                     ([string]${'$'}_) -replace '[\r\n\t]', ' '
                                 }) -join [char]9
                             }
@@ -46,10 +47,10 @@ data class WindowsInventory(
             rows
                 .mapNotNull { row ->
                     val fields = row.split('\t')
-                    if (fields.size !in 4..5 || fields[0].isBlank() || fields[1].isBlank()) return@mapNotNull null
+                    if (fields.size !in 4..6 || fields[0].isBlank() || fields[1].isBlank()) return@mapNotNull null
                     val id = MessageDigest.getInstance("SHA-256").digest(fields[0].lowercase().toByteArray()).toHexString()
                     val code = if (fields.getOrNull(4) == "1") BackupProduct.guid(fields[0].substringAfterLast('\\')) else null
-                    WindowsInventory(id, fields[1].trim(), fields[2].trim(), fields[3].trim(), code)
+                    WindowsInventory(id, fields[1].trim(), fields[2].trim(), fields[3].trim(), code, InstallReview.directory(fields.getOrNull(5)))
                 }.distinctBy { it.id }
                 .sortedBy { it.label.lowercase() }
 

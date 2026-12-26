@@ -1,0 +1,14 @@
+{
+  "versionCode": 49,
+  "versionName": "2.2.0",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Move favorites, collections, setup lists and selected appearance preferences between Windows PCs using a local file. Review conflicts before merging."
+      ]
+    }
+  ]
+}

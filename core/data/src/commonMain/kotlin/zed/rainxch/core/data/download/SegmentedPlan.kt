@@ -15,8 +15,7 @@ object SegmentedPlan {
     }
 
     fun plan(total: Long): List<Span>? {
-        if (total < MIN_TOTAL_BYTES) return null
-        val count = minOf(MAX_SEGMENTS, (total / MIN_SEGMENT_BYTES).toInt())
+        val count = if (total < MIN_TOTAL_BYTES) 0 else minOf(MAX_SEGMENTS, (total / MIN_SEGMENT_BYTES).toInt())
         if (count < 2) return null
         val base = total / count
         return (0 until count).map { index ->

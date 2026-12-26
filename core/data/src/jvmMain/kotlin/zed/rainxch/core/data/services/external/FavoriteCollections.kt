@@ -20,25 +20,27 @@ class FavoriteCollections(
         private const val MAX_BYTES = 1048576
         private const val HEADER = "Zentra-Collections/1"
 
+        private const val MAX_NAME_LENGTH = 48
+
+        private val hostedSources = listOf(FederatedSearch.Source.GITHUB, FederatedSearch.Source.CODEBERG)
+
         fun project(repo: FavoriteRepo): FederatedSearch.Project? {
-            val url = runCatching { URI(repo.repoUrl) }.getOrNull() ?: return null
-            val source = when (url.host?.lowercase()) {
-                "github.com" -> FederatedSearch.Source.GITHUB
-                "codeberg.org" -> FederatedSearch.Source.CODEBERG
-                else -> return null
-            }
+            val host = runCatching { URI(repo.repoUrl) }.getOrNull()?.host?.lowercase()
             val path = repo.repoOwner + "/" + repo.repoName
-            if (WindowsSource.parse(source.name + ":" + path)?.identifier != path) return null
-            val project = FederatedSearch.Project(source, path, "")
-            return project.takeIf { it.url.equals(repo.repoUrl.removeSuffix("/"), true) }
+            val candidate = hostedSources.firstOrNull { it.host == host }?.let { FederatedSearch.Project(it, path, "") }
+            val matched =
+                candidate != null &&
+                    WindowsSource.parse(candidate.source.name + ":" + path)?.identifier == path &&
+                    candidate.url.equals(repo.repoUrl.removeSuffix("/"), true)
+            return candidate?.takeIf { matched }
         }
 
         private fun validate(name: String, key: String) {
-            require(name.length in 1..48 && name == name.trim() && name.none { it.isISOControl() || it.category == CharCategory.FORMAT })
+            require(name.length in 1..MAX_NAME_LENGTH && name == name.trim() && name.none { it.isISOControl() || it.category == CharCategory.FORMAT })
             require(WindowsSource.parse(key)?.identity == key)
         }
 
-        private fun encode(groups: Map<String, Set<String>>): String {
+        internal fun encode(groups: Map<String, Set<String>>): String {
             val text = groups.flatMap { (name, members) ->
                 require(members.isNotEmpty())
                 members.map { key ->
@@ -50,7 +52,7 @@ class FavoriteCollections(
             return text
         }
 
-        private fun decode(lines: List<String>): Map<String, Set<String>> {
+        internal fun decode(lines: List<String>): Map<String, Set<String>> {
             val groups = linkedMapOf<String, MutableSet<String>>()
             for (line in lines) {
                 val parts = line.split('\t')

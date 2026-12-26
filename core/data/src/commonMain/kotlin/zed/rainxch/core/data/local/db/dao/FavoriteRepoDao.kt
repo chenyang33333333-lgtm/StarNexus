@@ -25,6 +25,9 @@ interface FavoriteRepoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFavorite(repo: FavoriteRepoEntity)
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun importNewFavorites(repos: List<FavoriteRepoEntity>)
+
     @Delete
     suspend fun deleteFavorite(repo: FavoriteRepoEntity)
 

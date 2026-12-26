@@ -27,7 +27,7 @@ object RuntimeRequirements {
         mapOf(
             RuntimeFamily.DOTNET to
                 Rule(
-                    asset = Regex("""(?:^|[^a-z])net\d|\.net|\bdotnet\b""", RegexOption.IGNORE_CASE),
+                    asset = Regex("""(?:^|[^a-z])net\d|\.net(?:\d|[^a-z]|$)|\bdotnet\b""", RegexOption.IGNORE_CASE),
                     text =
                         Regex(
                             """\.net (?:framework |core |desktop )?(?:\d|runtime)|\bnet\d+\.\d+""" +
@@ -48,7 +48,7 @@ object RuntimeRequirements {
                 ),
             RuntimeFamily.PYTHON to
                 Rule(
-                    asset = Regex("""\.py[zc]$|\.whl$|\bpython""", RegexOption.IGNORE_CASE),
+                    asset = Regex("""\.py[zc]$|\.whl$|\bpython(?:\d|[^a-z]|$)""", RegexOption.IGNORE_CASE),
                     text =
                         Regex(
                             """(?:requires?|needs?|prerequisite|需要)[^\n]{0,30}\bpython\b|pip3? install""" +
@@ -76,14 +76,31 @@ object RuntimeRequirements {
                 ),
         )
 
+    private val auxiliary = Regex("""\.(?:sha(?:1|256|512)|md5|asc|sig|txt|json|xml)$""", RegexOption.IGNORE_CASE)
+    private val bundled =
+        Regex("""(?:^|[-_.])(?:self[-_]?contained|with[-_]?(?:jre|jdk|java|python)|bundled[-_]?jre)(?:[-_.]|$)""", RegexOption.IGNORE_CASE)
+    private val boundary =
+        Regex("""[;\n。；，,！!？?]|\.(?=\s|$)|\b(?:but|however)\b|\band\s+(?=(?:requires?|needs?|no|without|includes?)\b)|但是|但(?=需)""", RegexOption.IGNORE_CASE)
+    private val excluded =
+        Regex(
+            """\b(?:no|without|optional|bundled|includes?(?!\s+(?:support|examples?|instructions?)\b)|not required|not needed|(?:not|never) (?:need|require)s?)\b""" +
+                """|无需|无须|不需|不用|不必|自带|内置|可选|無需|無須|自帶|內建|可選""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    // 按分句过滤否定和自带运行库的说明，保留后续独立的依赖要求。
+    private fun runtimeText(readme: String): String =
+        boundary.splitToSequence(readme).filterNot(excluded::containsMatchIn).joinToString("\n")
+
     fun detect(
         assetNames: List<String>,
         readme: String?,
     ): List<RuntimeRequirement> {
-        val text = readme?.take(MAX_README_LENGTH).orEmpty()
+        val text = runtimeText(readme.orEmpty().take(MAX_README_LENGTH))
+        val candidates = assetNames.filterNot { auxiliary.containsMatchIn(it) || bundled.containsMatchIn(it) }
         return RuntimeFamily.entries.mapNotNull { family ->
             val rule = rules.getValue(family)
-            val evidence = assetNames.firstOrNull(rule.asset::containsMatchIn) ?: rule.text.find(text)?.value
+            val evidence = candidates.firstOrNull(rule.asset::containsMatchIn) ?: rule.text.find(text)?.value
             evidence?.let { RuntimeRequirement(family, it.trim().take(MAX_EVIDENCE_LENGTH)) }
         }
     }

@@ -15,6 +15,12 @@ data class GithubAsset(
 ) {
     fun hasPublishedSha256(): Boolean {
         val value = digest?.removePrefix("sha256:") ?: return false
-        return value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        return value.length == SHA256_HEX_LENGTH && value.all { it in HEX_DIGITS }
+    }
+
+    private companion object {
+        const val SHA256_HEX_LENGTH = 64
+
+        val HEX_DIGITS = (('0'..'9') + ('a'..'f') + ('A'..'F')).toSet()
     }
 }

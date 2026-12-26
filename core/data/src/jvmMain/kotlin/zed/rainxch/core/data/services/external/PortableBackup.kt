@@ -1,6 +1,7 @@
 package zed.rainxch.core.data.services.external
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import zed.rainxch.core.data.network.DesktopDigestVerifier
@@ -13,6 +14,10 @@ import java.util.UUID
 object PortableBackup {
     private const val INDEX = "portable-data-v1.tsv"
     private const val LIMIT = 2L * 1024 * 1024 * 1024
+    private const val MAX_DEPTH = 32
+    private const val MAX_ENTRIES = 4096
+    private const val MAX_NAME_LENGTH = 512
+    private const val BUFFER_BYTES = 64 * 1024
     private val verifier = DesktopDigestVerifier()
 
     data class Plan(
@@ -28,14 +33,14 @@ object PortableBackup {
         require(Files.isDirectory(root, NOFOLLOW_LINKS) && root.toRealPath() == root)
         val entries = mutableListOf<UpdateBackup.Entry>()
         var total = 0L
-        Files.walk(root, 32).use { paths ->
+        Files.walk(root, MAX_DEPTH).use { paths ->
             for (path in paths.iterator()) {
-                ensureActive()
+                currentCoroutineContext().ensureActive()
                 if (path == root) continue
-                require(entries.size < 4096 && path.toRealPath() == path)
+                require(entries.size < MAX_ENTRIES && path.toRealPath() == path)
                 UpdateBackup.checkName(path.fileName.toString())
                 val name = root.relativize(path).toString()
-                require(name.length <= 512 && root.relativize(path).nameCount < 32)
+                require(name.length <= MAX_NAME_LENGTH && root.relativize(path).nameCount < MAX_DEPTH)
                 if (Files.isDirectory(path, NOFOLLOW_LINKS)) {
                     entries.add(UpdateBackup.Entry(name, 0, "dir"))
                 } else {
@@ -117,28 +122,14 @@ object PortableBackup {
         try {
             val output = if (plan.backup == null) Files.createDirectory(stage.resolve("data")) else stage
             for (item in approved) {
-                ensureActive()
+                currentCoroutineContext().ensureActive()
                 val source = root.resolve(item.name)
                 val target = output.resolve(item.name)
                 require(source.normalize() == source && source.startsWith(root) && source.toRealPath() == source)
                 if (item.digest == "dir") {
                     Files.createDirectory(target)
                 } else {
-                    Files.newInputStream(source, NOFOLLOW_LINKS).use { input ->
-                        Files.newOutputStream(target, CREATE_NEW).use { stream ->
-                            val buffer = ByteArray(65536)
-                            var remaining = item.bytes
-                            while (true) {
-                                ensureActive()
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                remaining -= count
-                                require(remaining >= 0)
-                                stream.write(buffer, 0, count)
-                            }
-                            require(remaining == 0L)
-                        }
-                    }
+                    copyFile(source, target, item.bytes)
                 }
             }
             require(scan(output) == approved && entry in library.entries())
@@ -147,6 +138,28 @@ object PortableBackup {
         } finally {
             if (Files.exists(stage, NOFOLLOW_LINKS)) {
                 Files.walk(stage).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
+            }
+        }
+    }
+
+    private suspend fun copyFile(
+        source: Path,
+        target: Path,
+        bytes: Long,
+    ) {
+        Files.newInputStream(source, NOFOLLOW_LINKS).use { input ->
+            Files.newOutputStream(target, CREATE_NEW).use { stream ->
+                val buffer = ByteArray(BUFFER_BYTES)
+                var remaining = bytes
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    remaining -= count
+                    require(remaining >= 0)
+                    stream.write(buffer, 0, count)
+                }
+                require(remaining == 0L)
             }
         }
     }

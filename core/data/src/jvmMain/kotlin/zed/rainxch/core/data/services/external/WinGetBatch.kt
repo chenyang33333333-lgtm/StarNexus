@@ -4,6 +4,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+private const val MAX_BATCH = 20
+
 object WinGetBatch {
     data class Item(
         val source: WindowsSource,
@@ -19,15 +21,17 @@ object WinGetBatch {
         indices: IntArray,
         catalog: Map<Int, WindowsSource>,
     ): List<WindowsSource>? {
-        if (indices.size !in 1..20) return null
+        if (indices.size !in 1..MAX_BATCH) return null
         val seen = mutableSetOf<String>()
         val ids = mutableSetOf<String>()
-        return indices.map { index ->
-            val (row, source) = rows.getOrNull(index) ?: return null
-            if (source.provider != "winget" || catalog[index]?.identity != source.identity) return null
-            if (!seen.add(row) || !ids.add(source.identity)) return null
-            source
-        }
+        val picked =
+            indices.asIterable().mapNotNull { index ->
+                val (row, source) = rows.getOrNull(index) ?: return@mapNotNull null
+                val bound = source.provider == "winget" && catalog[index]?.identity == source.identity
+                val fresh = seen.add(row) && ids.add(source.identity)
+                source.takeIf { bound && fresh }
+            }
+        return picked.takeIf { it.size == indices.size }
     }
 
     suspend fun process(
@@ -36,7 +40,7 @@ object WinGetBatch {
         query: suspend (WindowsSource) -> WinGetReview.Report = WinGetReview::review,
         show: suspend (WindowsSource, WinGetReview.Report) -> WinGetInstall.Result?,
     ): List<Item> {
-        require(sources.size in 1..20 && sources.all { it.provider == "winget" })
+        require(sources.size in 1..MAX_BATCH && sources.all { it.provider == "winget" })
         require(sources.distinctBy { it.identity }.size == sources.size)
         var stop = false
         return sources.map { source ->

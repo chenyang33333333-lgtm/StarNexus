@@ -40,19 +40,28 @@ enum class BoundVersion {
         ): BoundVersion {
             val ids = row.split(" | ").drop(1).map { it.lowercase() }.toSet()
             val matches = bindings.filterValues { it.lowercase() in ids }
-            if (matches.isEmpty()) return UNBOUND
-            val binding = matches.entries.singleOrNull() ?: return UNKNOWN
-            if (!binding.value.equals(source.key, true)) return ALTERNATE
-            if (inventory == null) return NOT_CHECKED
-            val installed = inventory[binding.key]?.version ?: return MISSING
-            if (!numeric.matches(installed) || !numeric.matches(tag)) return UNKNOWN
-            if (!VersionMath.versionsReconcilable(installed, tag)) return UNKNOWN
-            val comparison = VersionMath.compareVersions(installed, tag)
+            val binding = matches.entries.singleOrNull()
+            val installed = binding?.let { inventory?.get(it.key)?.version }
             return when {
-                comparison > 0 -> NEWER_LOCAL
-                comparison < 0 -> UPDATE
-                else -> CURRENT
+                matches.isEmpty() -> UNBOUND
+                binding == null -> UNKNOWN
+                !binding.value.equals(source.key, true) -> ALTERNATE
+                inventory == null -> NOT_CHECKED
+                installed == null -> MISSING
+                !numeric.matches(installed) || !numeric.matches(tag) -> UNKNOWN
+                !VersionMath.versionsReconcilable(installed, tag) -> UNKNOWN
+                else -> relative(installed, tag)
             }
         }
+
+        private fun relative(
+            installed: String,
+            tag: String,
+        ): BoundVersion =
+            when (VersionMath.compareVersions(installed, tag)) {
+                0 -> CURRENT
+                in 1..Int.MAX_VALUE -> NEWER_LOCAL
+                else -> UPDATE
+            }
     }
 }

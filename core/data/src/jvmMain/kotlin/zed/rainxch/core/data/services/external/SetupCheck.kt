@@ -19,18 +19,8 @@ data class SetupCheck(
     val evidence: ReleaseEvidence? = null,
 ) {
     fun deferredDownload(source: WindowsSource, repositoryId: Long): DownloadSpec? {
-        val file = asset ?: return null
-        if (state != State.INSTALLER || source.provider != "github" || !file.hasPublishedSha256()) return null
-        if (repositoryId <= 0 || file.id <= 0 || releaseId == null || releaseId <= 0 || version.isBlank()) return null
-        val uri = try {
-            java.net.URI(file.downloadUrl)
-        } catch (_: java.net.URISyntaxException) {
-            return null
-        }
-        if (uri.scheme != "https" || uri.host != "github.com" || uri.userInfo != null || uri.port != -1) return null
-        if (uri.query != null || uri.fragment != null || uri.normalize() != uri) return null
-        if (!uri.path.equals("/" + source.identifier + "/releases/download/" + version + "/" + file.name, true)) return null
-        if (file.name.any { it.isISOControl() || it in "/\\:" } || version.split('/').any { it == ".." || it == "." }) return null
+        val uri = asset?.takeIf { eligible(it, source, repositoryId) }?.let { downloadUri(it, source) } ?: return null
+        val file = requireNotNull(asset)
         val (owner, name) = source.identifier.split('/')
         return DownloadSpec(
             packageName = source.identifier,
@@ -44,6 +34,32 @@ data class SetupCheck(
             releaseTag = version,
             releaseId = releaseId,
         )
+    }
+
+    private fun eligible(
+        file: GithubAsset,
+        source: WindowsSource,
+        repositoryId: Long,
+    ): Boolean {
+        val hosted = state == State.INSTALLER && source.provider == "github" && file.hasPublishedSha256()
+        val identified = repositoryId > 0 && file.id > 0 && releaseId != null && releaseId > 0
+        return hosted && identified && version.isNotBlank()
+    }
+
+    private fun downloadUri(file: GithubAsset, source: WindowsSource): java.net.URI? {
+        val uri =
+            try {
+                java.net.URI(file.downloadUrl)
+            } catch (_: java.net.URISyntaxException) {
+                null
+            }
+        val trusted = uri?.let { it.scheme == "https" && it.host == "github.com" && it.userInfo == null } == true
+        val plain = uri?.let { it.port == -1 && it.query == null && it.fragment == null } == true
+        val canonical = uri?.normalize() == uri
+        val expected = "/" + source.identifier + "/releases/download/" + version + "/" + file.name
+        val atRelease = uri?.path?.equals(expected, true) == true
+        val clean = file.name.none { it.isISOControl() || it in "/\\:" } && version.split('/').none { it == ".." || it == "." }
+        return uri.takeIf { trusted && plain && canonical && atRelease && clean }
     }
 
     enum class State {
@@ -72,17 +88,27 @@ data class SetupCheck(
             arch: SystemArchitecture,
         ): SetupCheck {
             val latest = releases.filterNot { it.isPrerelease }.maxByOrNull { it.publishedAt }
-                ?: return SetupCheck(State.UNKNOWN)
-            if (arch == SystemArchitecture.UNKNOWN) return SetupCheck(State.UNKNOWN, latest.tagName)
+            return when {
+                latest == null -> SetupCheck(State.UNKNOWN)
+                arch == SystemArchitecture.UNKNOWN -> SetupCheck(State.UNKNOWN, latest.tagName)
+                else -> classify(latest, arch)
+            }
+        }
+
+        private fun classify(
+            latest: GithubRelease,
+            arch: SystemArchitecture,
+        ): SetupCheck {
             val files = latest.assets.filter { it.size > 0 && it.downloadUrl.startsWith("https://") }
             val installer = AssetSelector.chooseWindowsInstaller(files, arch)
             if (installer != null) return SetupCheck(State.INSTALLER, latest.tagName, installer, latest.id)
-            val portable = files.filter {
-                isWindowsPortableArchive(it.name) && AssetArchitectureMatcher.isCompatible(it.name, arch)
-            }
+            val portable =
+                files.filter {
+                    isWindowsPortableArchive(it.name) && AssetArchitectureMatcher.isCompatible(it.name, arch)
+                }
             val zip = AssetSelector.choose(portable, arch, listOf(".zip"))
-            if (zip != null) return SetupCheck(State.PORTABLE, latest.tagName, zip)
-            return SetupCheck(State.NO_MATCH, latest.tagName)
+            val state = if (zip != null) State.PORTABLE else State.NO_MATCH
+            return SetupCheck(state, latest.tagName, zip)
         }
     }
 }

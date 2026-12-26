@@ -1,0 +1,14 @@
+{
+  "versionCode": 42,
+  "versionName": "2.1.3",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "Runtime checks now ignore common checksum files, self-contained packages and README statements about bundled or optional runtimes."
+      ]
+    }
+  ]
+}

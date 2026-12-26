@@ -108,7 +108,6 @@ compose.desktop {
     application {
         mainClass = "zed.rainxch.githubstore.DesktopAppKt"
         nativeDistributions {
-            packageName = "Komi-Store"
             packageVersion =
                 libs.versions.projectVersionName
                     .get()
@@ -119,6 +118,7 @@ compose.desktop {
             val currentOs =
                 org.gradle.internal.os.OperatingSystem
                     .current()
+            packageName = if (currentOs.isWindows) "StarNexus" else "Komi-Store"
             targetFormats(
                 *when {
                     currentOs.isWindows -> arrayOf(TargetFormat.Exe, TargetFormat.Msi)
@@ -129,7 +129,7 @@ compose.desktop {
             )
             windows {
                 iconFile.set(project.file("src/jvmMain/resources/logo/app_icon.ico"))
-                menuGroup = "Komi Store"
+                menuGroup = "StarNexus"
                 shortcut = true
                 perUserInstall = true
             }
@@ -144,7 +144,7 @@ compose.desktop {
                         <array>
                             <dict>
                                 <key>CFBundleURLName</key>
-                                <string>Komi Store Deep Link</string>
+                                <string>StarNexus Deep Link</string>
                                 <key>CFBundleURLSchemes</key>
                                 <array>
                                     <string>githubstore</string>

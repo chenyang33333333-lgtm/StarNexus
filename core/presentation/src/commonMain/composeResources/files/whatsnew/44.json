@@ -1,0 +1,14 @@
+{
+  "versionCode": 44,
+  "versionName": "2.1.5",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "Before restoring a Windows installer, Zentra now rechecks its signing certificate, product identity and version against the approved backup."
+      ]
+    }
+  ]
+}

@@ -11,16 +11,26 @@ enum class RollbackBlock {
 
     companion object {
         fun evaluate(assessment: BackupAssessment, report: BackupSigner.Report): RollbackBlock {
-            if (assessment.status != BackupAssessment.Status.OLDER_VERSION) return VERSION
-            if (report.status != BackupSigner.Status.MATCH && report.status != BackupSigner.Status.VALID_ONLY) return SIGNATURE
             val product = report.product
-            if (product?.status != BackupProduct.Status.CONSISTENT) return PRODUCT
-            if (assessment.installer?.name?.endsWith(".msi", true) != true) return IDENTITY
-            if (report.status != BackupSigner.Status.MATCH || report.referenceProduct == null) return REFERENCE
-            return when (product.identity(assessment.installed, report.referenceProduct)) {
+            val matched = report.status == BackupSigner.Status.MATCH
+            return when {
+                assessment.status != BackupAssessment.Status.OLDER_VERSION -> VERSION
+                !matched && report.status != BackupSigner.Status.VALID_ONLY -> SIGNATURE
+                product?.status != BackupProduct.Status.CONSISTENT -> PRODUCT
+                assessment.installer?.name?.endsWith(".msi", true) != true -> IDENTITY
+                !matched || report.referenceProduct == null -> REFERENCE
+                else -> support(assessment, requireNotNull(product), requireNotNull(report.referenceProduct))
+            }
+        }
+
+        private fun support(
+            assessment: BackupAssessment,
+            product: BackupProduct,
+            reference: BackupProduct,
+        ): RollbackBlock =
+            when (product.identity(assessment.installed, reference)) {
                 BackupProduct.Identity.CONFLICT, BackupProduct.Identity.UNKNOWN -> IDENTITY
                 BackupProduct.Identity.EXACT, BackupProduct.Identity.FAMILY -> SUPPORT
             }
-        }
     }
 }

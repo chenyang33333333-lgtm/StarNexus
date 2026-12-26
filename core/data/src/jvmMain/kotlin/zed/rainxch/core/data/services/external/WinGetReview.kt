@@ -8,13 +8,13 @@ object WinGetReview {
     internal fun installedVersion(id: String, output: String): String? {
         val lines = output.lines()
         val divider = lines.indexOfFirst { it.trim().matches(Regex("-{5,}")) }
-        if (divider < 1) return null
-        val row = lines.drop(divider + 1).filter { it.isNotBlank() }.singleOrNull() ?: return null
-        val fields = row.trim().split(Regex("\\s+"))
-        val index = fields.indices.singleOrNull { fields[it].equals(id, true) } ?: return null
-        if (index == 0) return null
-        return fields.getOrNull(index + 1)?.takeIf {
-            versionPattern.matches(it) && it.any(Char::isDigit)
+        val row = if (divider < 1) null else lines.drop(divider + 1).filter { it.isNotBlank() }.singleOrNull()
+        val fields = row?.trim()?.split(Regex("\\s+"))
+        val index = fields?.indices?.singleOrNull { fields[it].equals(id, true) }
+        return if (index == null || index == 0) {
+            null
+        } else {
+            fields.getOrNull(index + 1)?.takeIf { versionPattern.matches(it) && it.any(Char::isDigit) }
         }
     }
 

@@ -49,6 +49,7 @@ import zed.rainxch.core.presentation.personality.manga.decoration.inkPress
 import zed.rainxch.core.presentation.personality.manga.decoration.screentoneCorner
 import zed.rainxch.core.presentation.personality.manga.decoration.screentoneFill
 import zed.rainxch.core.presentation.personality.mangaPersonality
+import zed.rainxch.core.presentation.personality.model.PersonalityColors
 import zed.rainxch.core.presentation.personality.utils.PersonalityPreview
 import zed.rainxch.core.presentation.spacing.Spacing
 
@@ -254,7 +255,8 @@ private fun ClassicSurface(
     val colors = personality.colors
     val shape = remember(personality.shape.corner) { RoundedCornerShape(personality.shape.corner) }
     val fill = classicFill(personality, paper, elevation)
-    val glass = elevation == KomiSurfaceElevation.Card && paper == KomiSurfacePaper.Surface
+    val mode = LocalGlassMode.current
+    val glass = mode != GlassMode.OFF && elevation == KomiSurfaceElevation.Card && paper == KomiSurfacePaper.Surface
     val border =
         when {
             glass -> glassEdge(colors)
@@ -282,7 +284,7 @@ private fun ClassicSurface(
             Modifier
         }
     val motion =
-        if (glass && clickable) {
+        if (glass && clickable && mode == GlassMode.FULL) {
             val pressed by interaction.collectIsPressedAsState()
             val scale by animateFloatAsState(
                 if (pressed) 0.982f else 1f,
@@ -299,20 +301,34 @@ private fun ClassicSurface(
     Surface(
         modifier = modifier.then(motion),
         shape = shape,
-        color = if (glass) fill.copy(alpha = 0.62f) else fill,
+        color = if (glass) fill.copy(alpha = mode.cardAlpha) else fill,
         contentColor = if (paper == KomiSurfacePaper.Tinted) personality.colorScheme.onSecondaryContainer else colors.onSurface,
         border = border,
         shadowElevation = shadowElevation,
     ) {
-        val sheen =
-            when {
-                glass && clickable -> Modifier.glassSheen(colors).pressLens(interaction, colors)
-                glass -> Modifier.glassSheen(colors)
-                else -> Modifier
-            }
-        Box(modifier = sheen.then(clickModifier).padding(contentPadding)) { content() }
+        Box(
+            modifier =
+                classicSheen(glass = glass, clickable = clickable && mode == GlassMode.FULL, interaction = interaction, colors = colors)
+                    .then(clickModifier)
+                    .padding(contentPadding),
+        ) {
+            content()
+        }
     }
 }
+
+@Composable
+private fun classicSheen(
+    glass: Boolean,
+    clickable: Boolean,
+    interaction: MutableInteractionSource,
+    colors: PersonalityColors,
+): Modifier =
+    when {
+        glass && clickable -> Modifier.glassSheen(colors).pressLens(interaction, colors)
+        glass -> Modifier.glassSheen(colors)
+        else -> Modifier
+    }
 
 // Tonal surfaces: the container color steps up with elevation instead of drawing an outline.
 // A background-colored surface keeps the outline, since it would vanish into the page.

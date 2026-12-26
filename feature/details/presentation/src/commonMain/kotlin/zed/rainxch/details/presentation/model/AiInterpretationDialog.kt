@@ -1,11 +1,15 @@
 package zed.rainxch.details.presentation.model
 
+import zed.rainxch.core.domain.model.analysis.AiTask
 import androidx.compose.runtime.Immutable
 import zed.rainxch.core.domain.model.analysis.AiAnalysisError
 import zed.rainxch.core.domain.model.analysis.AiInterpretation
 
 @Immutable
 sealed interface AiInterpretationDialog {
+    @Immutable
+    data class Tasks(val pinned: String?, val canCompare: Boolean, val hasNotes: Boolean) : AiInterpretationDialog
+
     @Immutable
     data class Config(
         val baseUrl: String = "",
@@ -17,6 +21,7 @@ sealed interface AiInterpretationDialog {
 
     @Immutable
     data class Preview(
+        val task: AiTask,
         val outbound: String,
         val target: String,
         val model: String,
@@ -30,6 +35,7 @@ sealed interface AiInterpretationDialog {
 
     @Immutable
     data class Result(
+        val task: AiTask,
         val interpretation: AiInterpretation,
         val model: String,
     ) : AiInterpretationDialog

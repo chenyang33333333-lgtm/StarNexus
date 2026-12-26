@@ -21,7 +21,8 @@ object WindowsUpdates {
                     (source.provider in setOf("winget", "scoop") && check.state == SetupCheck.State.CATALOG) ||
                     (source.provider == "gitlab" && check.state == SetupCheck.State.RELEASE_LINKS))
         internal val key get() = requireNotNull(local).id + "\t" + source.identity
-        fun skipped(records: Map<String, String>) = canSkip && records[key] == check.version
+        fun locked(records: Map<String, String>) = local != null && records[key] == "LOCK"
+        fun skipped(records: Map<String, String>) = locked(records) || (canSkip && records[key] == check.version)
     }
 
     suspend fun check(
@@ -78,14 +79,14 @@ object WindowsUpdates {
             val parts = line.split('\t')
             require(parts.size == 3 && Regex("[a-f0-9]{64}").matches(parts[0]))
             require(WindowsSource.parse(parts[1])?.identity == parts[1])
-            require(Regex("[vV]?[0-9]{1,9}(?:[.][0-9]{1,9}){1,3}").matches(parts[2]))
+            require(parts[2] == "LOCK" || Regex("[vV]?[0-9]{1,9}(?:[.][0-9]{1,9}){1,3}").matches(parts[2]))
             require(records.put(line.substringBeforeLast('\t'), parts[2]) == null)
         }
         return records
     }
 
-    fun change(rows: List<Result>, skip: Boolean, previous: Map<String, String>): Map<String, String> =
-        save(target, rows, skip, previous, WindowsInventory.bindings(), SetupList.current())
+    fun change(rows: List<Result>, skip: Boolean, previous: Map<String, String>, lock: Boolean = false): Map<String, String> =
+        save(target, rows, skip, previous, WindowsInventory.bindings(), SetupList.current(), lock)
 
     @Synchronized
     internal fun save(
@@ -95,15 +96,16 @@ object WindowsUpdates {
         previous: Map<String, String>,
         bindings: Map<String, String>,
         setup: SetupList? = null,
+        lock: Boolean = false,
     ): Map<String, String> {
         require(rows.isNotEmpty() && read(file) == previous)
         val next = previous.toMutableMap()
         for (row in rows) {
-            require(row.canSkip && row.skipped(previous) != skip)
+            require(if (lock) row.local != null && row.locked(previous) != skip else row.canSkip && !row.locked(previous) && row.skipped(previous) != skip)
             require(setup == null || !SetupCheck.conflicts(setup.rowFor(row.source), bindings))
             val linked = bindings.filterValues { it.equals(row.source.key, true) }
             require(linked.keys.singleOrNull() == requireNotNull(row.local).id)
-            if (skip) next[row.key] = row.check.version else next.remove(row.key)
+            if (skip) next[row.key] = (if (lock) "LOCK" else row.check.version) else next.remove(row.key)
         }
         val tmp = File.createTempFile("skipped-", ".tmp", file.parentFile)
         try {

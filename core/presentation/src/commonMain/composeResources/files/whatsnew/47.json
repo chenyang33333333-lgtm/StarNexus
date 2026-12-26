@@ -1,0 +1,14 @@
+{
+  "versionCode": 47,
+  "versionName": "2.1.8",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Choose a focused AI analysis, summarize a release or compare two projects. Preview the selected facts and destination before sending."
+      ]
+    }
+  ]
+}

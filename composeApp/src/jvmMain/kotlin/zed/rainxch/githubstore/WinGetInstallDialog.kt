@@ -81,7 +81,7 @@ internal suspend fun Window.reviewWinGetBatch(
     JOptionPane.showMessageDialog(this, JScrollPane(summary), title, JOptionPane.PLAIN_MESSAGE)
 }
 
-private suspend fun Window.reviewWinGetInstall(
+internal suspend fun Window.reviewWinGetInstall(
     source: WindowsSource,
     report: WinGetReview.Report,
     output: JTextArea,

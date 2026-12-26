@@ -6,6 +6,24 @@ import kotlin.test.assertTrue
 
 class AlternativeCatalogTest {
     @Test
+    fun matchesNeedsInThreeLanguagesAndRespectsCategory() {
+        val recording = AlternativeCatalog.forPurpose(AlternativeCatalog.Purpose.RECORDING)
+        assertEquals(recording, AlternativeCatalog.byNeed("我想录屏", null))
+        assertEquals(recording, AlternativeCatalog.byNeed("record my screen", null))
+        assertEquals(recording, AlternativeCatalog.byNeed("需要錄製螢幕", null))
+        assertEquals(listOf(AlternativeCatalog.App.SHAREX), AlternativeCatalog.byNeed("截图和录屏", null))
+        assertTrue(AlternativeCatalog.byNeed("截图", AlternativeCatalog.Purpose.PASSWORDS).isEmpty())
+        assertTrue(AlternativeCatalog.byNeed("unrelated", null).isEmpty())
+    }
+
+    @Test
+    fun recommendationsNeverIncludeOtherCategories() {
+        val reasons = AlternativeCatalog.App.entries.associateWith { it.title }
+        val text = AlternativeCatalog.recommendations("password manager", AlternativeCatalog.Purpose.PASSWORDS, reasons)
+        assertTrue("KeePassXC" in text && "ShareX" !in text)
+    }
+
+    @Test
     fun searchesReferenceNameAndLocalizedPurposeWithoutDuplicates() {
         val recording = AlternativeCatalog.Purpose.RECORDING
         val labels = mapOf(recording to "录屏")

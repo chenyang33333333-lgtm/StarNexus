@@ -60,24 +60,23 @@ class AiSettingsViewModel(
         _state.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
             val result = repository.saveSettings(current.baseUrl, current.model, apiKey, keepApiKey = keepStoredKey)
-            _state.update { it.applyResult(result, apiKey, keepStoredKey) }
+            val keyPresent = repository.hasApiKey()
+            _state.update { it.applyResult(result, keyPresent) }
             if (result is AiSettingsResult.Saved) _events.send(success())
         }
     }
 
     private fun AiSettingsState.applyResult(
         result: AiSettingsResult,
-        submittedKey: String,
-        keepStoredKey: Boolean,
+        keyPresent: Boolean,
     ): AiSettingsState =
         when (result) {
             AiSettingsResult.Saved -> {
-                val keyKept = keepStoredKey && (submittedKey.isNotBlank() || hasStoredKey)
-                copy(isSaving = false, apiKey = "", hasStoredKey = keyKept)
+                copy(isSaving = false, apiKey = "", hasStoredKey = keyPresent)
             }
 
             is AiSettingsResult.Rejected -> {
-                copy(isSaving = false, error = result.error.field())
+                copy(isSaving = false, hasStoredKey = keyPresent, error = result.error.field())
             }
         }
 

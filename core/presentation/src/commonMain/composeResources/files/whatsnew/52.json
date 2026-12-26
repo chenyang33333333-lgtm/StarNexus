@@ -1,0 +1,14 @@
+{
+  "versionCode": 52,
+  "versionName": "2.2.3",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Zentra is now StarNexus. Existing data and backup formats are preserved."
+      ]
+    }
+  ]
+}

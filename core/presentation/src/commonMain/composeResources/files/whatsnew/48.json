@@ -1,0 +1,14 @@
+{
+  "versionCode": 48,
+  "versionName": "2.1.9",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Check Windows runtime versions and CPU architectures, visit vendor pages or review a matching WinGet package before installation."
+      ]
+    }
+  ]
+}

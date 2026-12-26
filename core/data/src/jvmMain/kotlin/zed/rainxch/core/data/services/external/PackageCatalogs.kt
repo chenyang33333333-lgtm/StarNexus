@@ -14,8 +14,17 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 object PackageCatalogs {
+    private const val MAX_TERM_LENGTH = 120
+    private const val CALL_TIMEOUT_SECONDS = 20L
+    private const val WINGET_TIMEOUT_SECONDS = 22L
+    private const val OUTPUT_WAIT_SECONDS = 3L
+    private const val WINGET_OUTPUT_BYTES = 128 * 1024
+    private const val SCOOP_TREE_BYTES = 4 * 1024 * 1024
+    private const val MANIFEST_BYTES = 256 * 1024
+    private const val MIN_ROW_TOKENS = 3
+
     private val client by lazy {
-        OkHttpClient.Builder().followRedirects(false).callTimeout(20, TimeUnit.SECONDS).build()
+        OkHttpClient.Builder().followRedirects(false).callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
     }
 
     internal fun executable() = File(System.getenv("LOCALAPPDATA"), "Microsoft/WindowsApps/winget.exe")
@@ -23,7 +32,7 @@ object PackageCatalogs {
     fun hasWinGet() = executable().isFile
 
     internal fun arguments(term: String): List<String> {
-        require(term.length in 1..120 && !term.startsWith('-') && term.none { it.isISOControl() || it == '"' })
+        require(term.length in 1..MAX_TERM_LENGTH && !term.startsWith('-') && term.none { it.isISOControl() || it == '"' })
         return listOf("search", "--id", term, "--source", "winget", "--count", "30", "--disable-interactivity")
     }
 
@@ -33,10 +42,10 @@ object PackageCatalogs {
         val process = ProcessBuilder(listOf(exe.absolutePath) + arguments(term)).redirectErrorStream(true).start()
         try {
             process.outputStream.close()
-            val output = CompletableFuture.supplyAsync { process.inputStream.readNBytes(131073) }
-            check(process.waitFor(22, TimeUnit.SECONDS))
-            val bytes = output.get(3, TimeUnit.SECONDS)
-            check(bytes.size <= 131072 && process.exitValue() == 0)
+            val output = CompletableFuture.supplyAsync { process.inputStream.readNBytes(WINGET_OUTPUT_BYTES + 1) }
+            check(process.waitFor(WINGET_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            val bytes = output.get(OUTPUT_WAIT_SECONDS, TimeUnit.SECONDS)
+            check(bytes.size <= WINGET_OUTPUT_BYTES && process.exitValue() == 0)
             parseWinGet(bytes.decodeToString(), term)
         } finally {
             if (process.isAlive) process.destroyForcibly()
@@ -50,7 +59,7 @@ object PackageCatalogs {
         val rows = lines.drop(divider + 1).filter { it.isNotBlank() }
         val hits = rows.mapNotNull { line ->
             val tokens = line.trim().split(Regex("\\s+")).dropLastWhile { it.equals("winget", true) }
-            if (tokens.size < 3) return@mapNotNull null
+            if (tokens.size < MIN_ROW_TOKENS) return@mapNotNull null
             val id = tokens[tokens.lastIndex - 1]
             if (!id.contains(term, true) || WindowsSource.parse("winget:" + id) == null) return@mapNotNull null
             FederatedSearch.Hit(id, tokens.dropLast(2).joinToString(" ") + "  " + tokens.last())
@@ -66,8 +75,8 @@ object PackageCatalogs {
             .build()
         client.newCall(request).execute().use { response ->
             check(response.isSuccessful)
-            val bytes = response.body.byteStream().readNBytes(4194305)
-            require(bytes.size <= 4194304)
+            val bytes = response.body.byteStream().readNBytes(SCOOP_TREE_BYTES + 1)
+            require(bytes.size <= SCOOP_TREE_BYTES)
             parseScoop(bytes.decodeToString(), term)
         }
     }
@@ -89,8 +98,8 @@ object PackageCatalogs {
         val request = Request.Builder().url(manifestUrl(source)).build()
         client.newCall(request).execute().use { response ->
             check(response.isSuccessful)
-            val bytes = response.body.byteStream().readNBytes(262145)
-            require(bytes.size <= 262144)
+            val bytes = response.body.byteStream().readNBytes(MANIFEST_BYTES + 1)
+            require(bytes.size <= MANIFEST_BYTES)
             manifestVersion(bytes.decodeToString(throwOnInvalidSequence = true))
         }
     }

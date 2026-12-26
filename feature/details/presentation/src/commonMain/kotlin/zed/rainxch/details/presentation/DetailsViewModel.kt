@@ -42,7 +42,7 @@ import zed.rainxch.core.domain.model.account.github.isEffectivelyPreRelease
 import zed.rainxch.core.domain.model.analysis.AiAnalysisError
 import zed.rainxch.core.domain.model.analysis.AiAnalysisSettings
 import zed.rainxch.core.domain.model.analysis.AiEndpoint
-import zed.rainxch.core.domain.model.analysis.AiFactSheet
+import zed.rainxch.core.domain.model.analysis.AiTask
 import zed.rainxch.core.domain.model.analysis.AiInterpretationResult
 import zed.rainxch.core.domain.model.analysis.AiProjectFacts
 import zed.rainxch.core.domain.model.analysis.AiSettingsResult
@@ -385,19 +385,48 @@ class DetailsViewModel(
 
     private var aiJob: Job? = null
     private var aiOutbound: String = ""
+    private var aiTask = AiTask.GENERAL
+    private var aiPreviewSettings = AiAnalysisSettings()
     private var aiTarget: String = ""
     private var aiModel: String = ""
 
-    private fun openAiInterpretation() {
+    private fun showAiTasks() {
+        aiJob?.cancel()
+        val pin = pinnedProject.value
+        val facts = _state.value.aiFacts()
+        val tasks = AiInterpretationDialog.Tasks(
+            pinned = pin?.first,
+            canCompare = pin != null && pin.second != AiTask.pin(facts),
+            hasNotes = !facts.releaseNotes.isNullOrBlank(),
+        )
+        _state.update { it.copy(aiDialog = tasks) }
+    }
+
+    private fun pinAiProject() {
+        val facts = _state.value.aiFacts()
+        val name = listOfNotNull(facts.host, facts.project, facts.selectedTag).joinToString(" · ")
+        if (name.isNotBlank()) pinnedProject.value = name to AiTask.pin(facts)
+        showAiTasks()
+    }
+
+    private fun openAiInterpretation(task: AiTask) {
+        if (task == AiTask.RECOMMEND) return
+        val pin = pinnedProject.value
+        val facts = _state.value.aiFacts()
+        if (task == AiTask.COMPARE && (pin == null || pin.second == AiTask.pin(facts))) {
+            showAiTasks()
+            return
+        }
+        aiTask = task
+        aiOutbound = task.sheet(facts, pin?.second)
         aiJob?.cancel()
         aiJob =
             viewModelScope.launch {
-                aiOutbound = _state.value.buildAiFactSheet()
                 val settings = aiAnalysisRepository.settings()
                 val dialog =
                     if (settings.isConfigured) {
                         rememberAiTarget(settings)
-                        AiInterpretationDialog.Preview(outbound = aiOutbound, target = aiTarget, model = aiModel)
+                        AiInterpretationDialog.Preview(task = aiTask, outbound = aiOutbound, target = aiTarget, model = aiModel)
                     } else {
                         AiInterpretationDialog.Config(
                             baseUrl = settings.baseUrl,
@@ -410,6 +439,7 @@ class DetailsViewModel(
     }
 
     private fun rememberAiTarget(settings: AiAnalysisSettings) {
+        aiPreviewSettings = settings
         aiTarget = AiEndpoint.hostOf(AiEndpoint.normalize(settings.baseUrl) ?: settings.baseUrl) ?: settings.baseUrl
         aiModel = settings.model
     }
@@ -417,7 +447,9 @@ class DetailsViewModel(
     private fun showAiPreview(settings: AiAnalysisSettings) {
         rememberAiTarget(settings)
         _state.update { current ->
-            current.copy(aiDialog = AiInterpretationDialog.Preview(outbound = aiOutbound, target = aiTarget, model = aiModel))
+            current.copy(
+                aiDialog = AiInterpretationDialog.Preview(task = aiTask, outbound = aiOutbound, target = aiTarget, model = aiModel),
+            )
         }
     }
 
@@ -468,17 +500,24 @@ class DetailsViewModel(
     private fun String?.toEpochSeconds(): Long? = this?.let { raw -> runCatching { Instant.parse(raw).epochSeconds }.getOrNull() }
 
     private fun sendAiInterpretation() {
-        if (_state.value.aiDialog is AiInterpretationDialog.Loading) return
+        val dialog = _state.value.aiDialog
+        if (dialog !is AiInterpretationDialog.Preview && dialog !is AiInterpretationDialog.Failure) return
         _state.update { current -> current.copy(aiDialog = AiInterpretationDialog.Loading(aiTarget, aiModel)) }
         aiJob?.cancel()
         aiJob =
             viewModelScope.launch {
-                val result = aiAnalysisRepository.interpret(aiOutbound, _state.value.deviceLanguageCode)
+                val settings = aiAnalysisRepository.settings()
+                if (settings != aiPreviewSettings) {
+                    if (settings.isConfigured) showAiPreview(settings) else editAiSettings()
+                    return@launch
+                }
+                val result = aiAnalysisRepository.interpret(aiOutbound, _state.value.deviceLanguageCode, aiTask, aiPreviewSettings)
                 _state.update { current ->
                     current.copy(
                         aiDialog =
                             when (result) {
-                                is AiInterpretationResult.Success -> AiInterpretationDialog.Result(result.interpretation, result.model)
+                                is AiInterpretationResult.Success ->
+                                    AiInterpretationDialog.Result(aiTask, result.interpretation, result.model)
                                 is AiInterpretationResult.Failure -> AiInterpretationDialog.Failure(result.error, aiTarget, aiModel)
                             },
                     )
@@ -515,46 +554,44 @@ class DetailsViewModel(
         _state.update { current -> current.copy(aiDialog = null) }
     }
 
-    private fun RawDetailsState.buildAiFactSheet(): String {
+    private fun RawDetailsState.aiFacts(): AiProjectFacts {
         val repo = repository
         val release = selectedRelease
         val stableCount = if (releasesLoadFailed) null else allReleases.count { !it.isEffectivelyPreRelease() }
-        return AiFactSheet.build(
-            AiProjectFacts(
-                project = repo?.fullName,
-                host = sourceEvidence?.host,
-                description = repo?.description,
-                language = repo?.language,
-                topics = repo?.topics.orEmpty(),
-                isFork = repo?.isFork,
-                isArchived = repo?.isArchived,
-                license = stats?.license,
-                stars = stats?.stars ?: repo?.stargazersCount,
-                forks = stats?.forks ?: repo?.forksCount,
-                openIssues = stats?.openIssues,
-                ratingAverage = reviewSummary?.average,
-                ratingCount = reviewSummary?.count,
-                pushedAtEpochSeconds = repo?.pushedAt.toEpochSeconds(),
-                latestStablePublishedAtEpochSeconds =
-                    allReleases
-                        .filterNot { it.isEffectivelyPreRelease() }
-                        .mapNotNull { it.publishedAt.toEpochSeconds() }
-                        .maxOrNull(),
-                stableReleaseCount = stableCount,
-                selectedTag = release?.tagName,
-                selectedIsPrerelease = release?.isEffectivelyPreRelease(),
-                selectedPublishedAtEpochSeconds = release?.publishedAt.toEpochSeconds(),
-                selectedPublisher = release?.author?.login,
-                assets = release?.assets?.map { asset -> AiProjectFacts.AiAssetFact(asset.name, asset.size) }.orEmpty(),
-                selectedHasChecksum =
-                    projectAnalysis?.let { analysis ->
-                        ProjectAnalysis.Finding.CHECKSUM_AVAILABLE in analysis.findings
-                    },
-                localLevel = projectAnalysis?.level?.name,
-                localFindings = projectAnalysis?.findings?.map { finding -> finding.name }.orEmpty(),
-                runtimeRequirements = requiredRuntimes().map { it.family.name },
-                releaseNotes = release?.description,
-            ),
+        return AiProjectFacts(
+            project = repo?.fullName,
+            host = sourceEvidence?.host,
+            description = repo?.description,
+            language = repo?.language,
+            topics = repo?.topics.orEmpty(),
+            isFork = repo?.isFork,
+            isArchived = repo?.isArchived,
+            license = stats?.license,
+            stars = stats?.stars ?: repo?.stargazersCount,
+            forks = stats?.forks ?: repo?.forksCount,
+            openIssues = stats?.openIssues,
+            ratingAverage = reviewSummary?.average,
+            ratingCount = reviewSummary?.count,
+            pushedAtEpochSeconds = repo?.pushedAt.toEpochSeconds(),
+            latestStablePublishedAtEpochSeconds =
+                allReleases
+                    .filterNot { it.isEffectivelyPreRelease() }
+                    .mapNotNull { it.publishedAt.toEpochSeconds() }
+                    .maxOrNull(),
+            stableReleaseCount = stableCount,
+            selectedTag = release?.tagName,
+            selectedIsPrerelease = release?.isEffectivelyPreRelease(),
+            selectedPublishedAtEpochSeconds = release?.publishedAt.toEpochSeconds(),
+            selectedPublisher = release?.author?.login,
+            assets = release?.assets?.map { asset -> AiProjectFacts.AiAssetFact(asset.name, asset.size) }.orEmpty(),
+            selectedHasChecksum =
+                projectAnalysis?.let { analysis ->
+                    ProjectAnalysis.Finding.CHECKSUM_AVAILABLE in analysis.findings
+                },
+            localLevel = projectAnalysis?.level?.name,
+            localFindings = projectAnalysis?.findings?.map { finding -> finding.name }.orEmpty(),
+            runtimeRequirements = requiredRuntimes().map { it.family.name },
+            releaseNotes = release?.description,
         )
     }
 
@@ -709,7 +746,14 @@ class DetailsViewModel(
             }
 
             DetailsAction.OnOpenAiInterpretation -> {
-                openAiInterpretation()
+                showAiTasks()
+            }
+
+            is DetailsAction.OnAiTask -> openAiInterpretation(action.task)
+            DetailsAction.OnPinAiProject -> pinAiProject()
+            DetailsAction.OnClearAiProject -> {
+                pinnedProject.value = null
+                showAiTasks()
             }
 
             DetailsAction.OnDismissAiDialog -> {
@@ -3947,6 +3991,7 @@ class DetailsViewModel(
         }
 
     private companion object {
+        val pinnedProject = MutableStateFlow<Pair<String, String>?>(null)
         const val OBTAINIUM_REPO_ID: Long = 523534328
         const val APP_MANAGER_REPO_ID: Long = 268006778
         const val STALLED_STABLE_THRESHOLD_DAYS = 180
