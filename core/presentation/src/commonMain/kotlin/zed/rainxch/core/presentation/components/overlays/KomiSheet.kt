@@ -32,6 +32,10 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+import zed.rainxch.core.presentation.components.surfaces.glassEdge
+import zed.rainxch.core.presentation.components.surfaces.glassSheen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -489,11 +493,12 @@ private fun ClassicCenterDialog(
         Surface(
             modifier = Modifier.widthIn(max = maxWidth).heightIn(max = screenHeight * 0.9f),
             shape = RoundedCornerShape(LocalPersonality.current.shape.corner),
-            color = colors.surfaceContainerHigh,
+            color = colors.surfaceContainerHigh.copy(alpha = if (LocalGlassMode.current == GlassMode.OFF) 1f else 0.94f),
+            border = if (LocalGlassMode.current == GlassMode.OFF) null else glassEdge(colors),
             contentColor = colors.onSurface,
             tonalElevation = 6.dp,
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().then(if (LocalGlassMode.current == GlassMode.OFF) Modifier else Modifier.glassSheen(colors)).padding(24.dp)) {
                 if (title != null) {
                     KomiText(
                         text = title,

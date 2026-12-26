@@ -2253,4 +2253,14 @@
     <string name="pc_glass_full">Full</string>
     <string name="pc_glass_light">Light · low power</string>
     <string name="pc_glass_off">Off</string>
+    <string name="star_wallpaper">Background image</string>
+    <string name="star_opacity">Opacity</string>
+    <string name="star_blur">Blur</string>
+    <string name="star_choose">Choose image</string>
+    <string name="star_reset">Restore default</string>
+    <string name="star_invalid">Choose a local PNG or JPEG up to 20 MB and 24 megapixels.</string>
+    <string name="star_tools">Desktop tools</string>
+    <string name="star_manage">Installations and updates</string>
+    <string name="star_discover">Discovery and organization</string>
+    <string name="star_system">System and diagnostics</string>
 </resources>

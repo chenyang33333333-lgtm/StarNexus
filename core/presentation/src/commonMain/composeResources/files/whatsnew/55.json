@@ -1,0 +1,14 @@
+{
+  "versionCode": 55,
+  "versionName": "2.2.6",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Unify Windows controls and dialogs with the app theme. Customize the glass background and motion."
+      ]
+    }
+  ]
+}

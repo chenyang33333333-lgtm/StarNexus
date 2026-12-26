@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import zed.rainxch.core.presentation.components.surfaces.GlassMode
 import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
 import zed.rainxch.githubstore.core.presentation.res.pc_glass_full
+import zed.rainxch.githubstore.core.presentation.res.star_wallpaper
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassWallpaper
 import zed.rainxch.githubstore.core.presentation.res.pc_glass_light
 import zed.rainxch.githubstore.core.presentation.res.pc_glass_off
 import zed.rainxch.githubstore.core.presentation.res.pc_failed
@@ -148,6 +150,11 @@ fun main(args: Array<String>) {
         var glassMode by remember {
             mutableStateOf(runCatching { GlassMode.valueOf(glassFile.readText().trim()) }.getOrDefault(GlassMode.FULL))
         }
+        val backgroundFile = remember { glassFile.resolveSibling("wallpaper.properties") }
+        var wallpaper by remember { mutableStateOf<zed.rainxch.core.presentation.components.surfaces.GlassWallpaper?>(null) }
+        LaunchedEffect(backgroundFile) {
+            wallpaper = withContext(Dispatchers.IO) { runCatching { readWallpaper(backgroundFile) }.getOrNull() }
+        }
         val windowState = remember { WindowStateStore.load() }
         val desktopScope = rememberCoroutineScope()
         var windowVisible by remember { mutableStateOf(true) }
@@ -274,6 +281,7 @@ fun main(args: Array<String>) {
         }
 
         Window(
+            undecorated = DesktopOs.isWindows,
             onCloseRequest = requestClose,
             visible = windowVisible,
             state = windowState,
@@ -293,9 +301,13 @@ fun main(args: Array<String>) {
             },
         ) {
             var resolvedDark by remember { mutableStateOf<Boolean?>(null) }
-            LaunchedEffect(window, resolvedDark) {
+            var chromeTint by remember { mutableStateOf(0xFF537BAB.toInt()) }
+            LaunchedEffect(window, resolvedDark, glassMode, chromeTint) {
                 val dark = resolvedDark ?: return@LaunchedEffect
-                applyWindowsImmersiveDarkMode(window, dark)
+                if (DesktopOs.isWindows) {
+                    applyWindowsImmersiveDarkMode(window, dark, glassMode == GlassMode.FULL)
+                    DesktopGlass.install(window, dark, glassMode, chromeTint)
+                }
                 applyMacosWindowAppearance(window, dark)
             }
             val owner = window
@@ -308,15 +320,64 @@ fun main(args: Array<String>) {
                     WindowsPackageReview.confirm = { false }
                 }
             }
+            val commands = zed.rainxch.core.presentation.components.surfaces.DesktopCommands(
+                tools = mapOf(
+                    Res.string.zentra_setup_list to { desktopScope.launch { owner.editSetupList { deepLinkUri = it } } },
+                    Res.string.star_wallpaper to { desktopScope.launch { owner.editWallpaper(backgroundFile) { wallpaper = it } } },
+                    Res.string.zentra_search_title to { desktopScope.launch { owner.searchProjects() } },
+                    Res.string.hotkey_title to {
+                        desktopScope.launch {
+                            val chosen = editGlobalHotkey(owner, hotkeyPreference) ?: return@launch
+                            hotkeyStore.save(chosen)
+                            hotkeyPreference = chosen
+                            val result =
+                                if (chosen.enabled) {
+                                    hotkeyService.register(chosen.combo)
+                                } else {
+                                    hotkeyService.unregister()
+                                    WindowsGlobalHotkey.HotkeyResult.OK
+                                }
+                            if (result == WindowsGlobalHotkey.HotkeyResult.BUSY) {
+                                showHotkeyConflict(owner, chosen.combo)
+                            }
+                        }
+                    },
+                    Res.string.zentra_alt_title to { desktopScope.launch { owner.browseAlternatives { deepLinkUri = it } } },
+                    Res.string.pc_review to { desktopScope.launch { owner.reviewInstalled() } },
+                    Res.string.pc_sync_title to { desktopScope.launch { owner.deviceTransfer { deepLinkUri = it } } },
+                    Res.string.zentra_collection_title to { desktopScope.launch { owner.favoriteCollections() } },
+                    Res.string.zentra_zip_title to { desktopScope.launch { owner.extractPortableZip() } },
+                    Res.string.zentra_portable_title to { desktopScope.launch { owner.managePortableApps() } },
+                    Res.string.zentra_updates_title to { desktopScope.launch { owner.checkManagedUpdates() } },
+                    Res.string.zentra_backup_title to { desktopScope.launch { owner.manageBackups() } },
+                    Res.string.zentra_queue_title to { desktopScope.launch { setupQueue.show() } },
+                    Res.string.win_lookup to { desktopScope.launch { owner.lookupWinGet() } },
+                    Res.string.source_build_title to { desktopScope.launch { owner.inspectSourceArchive() } },
+                    Res.string.sandbox_title to { desktopScope.launch { owner.sandboxTrial() } },
+                    Res.string.win_inventory to { desktopScope.launch { owner.chooseWindowsApps() } },
+                    Res.string.zentra_runtime_title to { desktopScope.launch { owner.showRuntimeInventory() } },
+                    Res.string.zentra_publishers_title to { desktopScope.launch { owner.managePublisherRecords() } },
+                ),
+                selectGlass = { mode ->
+                    runCatching { glassFile.writeText(mode.name) }
+                        .onSuccess { glassMode = mode }
+                        .onFailure { desktopScope.launch {
+                            javax.swing.JOptionPane.showMessageDialog(owner, org.jetbrains.compose.resources.getString(Res.string.pc_failed))
+                        } }
+                },
+            )
             MenuBar {
                 Menu(text = stringResource(Res.string.menubar_file_menu)) {
                     Item(
                         text = stringResource(Res.string.zentra_setup_list),
-                        onClick = { desktopScope.launch { owner.editSetupList { deepLinkUri = it } } },
+                        onClick = commands.tools.getValue(Res.string.zentra_setup_list),
                     )
                     if (DesktopOs.isWindows) {
+                        Item(
+                            text = stringResource(Res.string.star_wallpaper),
+                            onClick = commands.tools.getValue(Res.string.star_wallpaper),
+                        )
                         Menu(text = stringResource(Res.string.pc_glass)) {
-                            val failure = stringResource(Res.string.pc_failed)
                             for (mode in GlassMode.entries) {
                                 val label = when (mode) {
                                     GlassMode.FULL -> Res.string.pc_glass_full
@@ -326,97 +387,77 @@ fun main(args: Array<String>) {
                                 CheckboxItem(
                                     text = stringResource(label),
                                     checked = glassMode == mode,
-                                    onCheckedChange = {
-                                        runCatching { glassFile.writeText(mode.name) }
-                                            .onSuccess { glassMode = mode }
-                                            .onFailure { javax.swing.JOptionPane.showMessageDialog(owner, failure) }
-                                    },
+                                    onCheckedChange = { commands.selectGlass(mode) },
                                 )
                             }
                         }
                         Item(
                             text = stringResource(Res.string.zentra_search_title),
-                            onClick = { desktopScope.launch { owner.searchProjects() } },
+                            onClick = commands.tools.getValue(Res.string.zentra_search_title),
                         )
                         Item(
                             text = stringResource(Res.string.hotkey_title),
-                            onClick = {
-                                desktopScope.launch {
-                                    val chosen = editGlobalHotkey(owner, hotkeyPreference) ?: return@launch
-                                    hotkeyStore.save(chosen)
-                                    hotkeyPreference = chosen
-                                    val result =
-                                        if (chosen.enabled) {
-                                            hotkeyService.register(chosen.combo)
-                                        } else {
-                                            hotkeyService.unregister()
-                                            WindowsGlobalHotkey.HotkeyResult.OK
-                                        }
-                                    if (result == WindowsGlobalHotkey.HotkeyResult.BUSY) {
-                                        showHotkeyConflict(owner, chosen.combo)
-                                    }
-                                }
-                            },
+                            onClick = commands.tools.getValue(Res.string.hotkey_title),
                         )
                         Item(
                             text = stringResource(Res.string.zentra_alt_title),
-                            onClick = { desktopScope.launch { owner.browseAlternatives { deepLinkUri = it } } },
+                            onClick = commands.tools.getValue(Res.string.zentra_alt_title),
                         )
                         Item(
                             text = stringResource(Res.string.pc_review),
-                            onClick = { desktopScope.launch { owner.reviewInstalled() } },
+                            onClick = commands.tools.getValue(Res.string.pc_review),
                         )
                         Item(
                             text = stringResource(Res.string.pc_sync_title),
-                            onClick = { desktopScope.launch { owner.deviceTransfer { deepLinkUri = it } } },
+                            onClick = commands.tools.getValue(Res.string.pc_sync_title),
                         )
                         Item(
                             text = stringResource(Res.string.zentra_collection_title),
-                            onClick = { desktopScope.launch { owner.favoriteCollections() } },
+                            onClick = commands.tools.getValue(Res.string.zentra_collection_title),
                         )
                         Item(
                             text = stringResource(Res.string.zentra_zip_title),
-                            onClick = { desktopScope.launch { owner.extractPortableZip() } },
+                            onClick = commands.tools.getValue(Res.string.zentra_zip_title),
                         )
                         Item(
                             text = stringResource(Res.string.zentra_portable_title),
-                            onClick = { desktopScope.launch { owner.managePortableApps() } },
+                            onClick = commands.tools.getValue(Res.string.zentra_portable_title),
                         )
                         Item(
                             text = stringResource(Res.string.zentra_updates_title),
-                            onClick = { desktopScope.launch { owner.checkManagedUpdates() } },
+                            onClick = commands.tools.getValue(Res.string.zentra_updates_title),
                         )
                         Item(
                             text = stringResource(Res.string.zentra_backup_title),
-                            onClick = { desktopScope.launch { owner.manageBackups() } },
+                            onClick = commands.tools.getValue(Res.string.zentra_backup_title),
                         )
                         Item(
                             text = stringResource(Res.string.zentra_queue_title),
-                            onClick = { desktopScope.launch { setupQueue.show() } },
+                            onClick = commands.tools.getValue(Res.string.zentra_queue_title),
                         )
                         Item(
                             text = stringResource(Res.string.win_lookup),
-                            onClick = { desktopScope.launch { owner.lookupWinGet() } },
+                            onClick = commands.tools.getValue(Res.string.win_lookup),
                         )
                         Item(
                             text = stringResource(Res.string.source_build_title),
-                            onClick = { desktopScope.launch { owner.inspectSourceArchive() } },
+                            onClick = commands.tools.getValue(Res.string.source_build_title),
                         )
                         Item(
                             text = stringResource(Res.string.sandbox_title),
-                            onClick = { desktopScope.launch { owner.sandboxTrial() } },
+                            onClick = commands.tools.getValue(Res.string.sandbox_title),
                         )
                         Item(
                             text = stringResource(Res.string.win_inventory),
-                            onClick = { desktopScope.launch { owner.chooseWindowsApps() } },
+                            onClick = commands.tools.getValue(Res.string.win_inventory),
                         )
                         Item(
                             text = stringResource(Res.string.zentra_runtime_title),
-                            onClick = { desktopScope.launch { owner.showRuntimeInventory() } },
+                            onClick = commands.tools.getValue(Res.string.zentra_runtime_title),
                         )
                         Item(
                             text = stringResource(Res.string.zentra_publishers_title),
-                            onClick = { desktopScope.launch { owner.managePublisherRecords() } },
+                            onClick = commands.tools.getValue(Res.string.zentra_publishers_title),
                         )
                     }
                     Item(
@@ -474,11 +515,16 @@ fun main(args: Array<String>) {
                     )
                 }
             }
-            CompositionLocalProvider(LocalGlassMode provides glassMode) {
+            CompositionLocalProvider(
+                LocalGlassMode provides glassMode,
+                LocalGlassWallpaper provides wallpaper,
+                zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands provides commands.takeIf { DesktopOs.isWindows },
+            ) {
                 App(
                     deepLinkUri = deepLinkUri,
                     onDeepLinkConsumed = { deepLinkUri = null },
                     onResolvedDarkTheme = { resolvedDark = it },
+                    onChromeTint = { chromeTint = it },
                 )
             }
         }

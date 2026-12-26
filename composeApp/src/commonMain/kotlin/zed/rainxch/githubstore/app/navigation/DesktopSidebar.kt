@@ -27,6 +27,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -111,6 +113,7 @@ fun DesktopSidebar(
                     currentScreen::class == GithubStoreGraph.ChartsScreen::class ||
                     currentScreen::class == GithubStoreGraph.SearchScreen()::class
             )
+    val floating = !isManga && LocalGlassMode.current != GlassMode.OFF
     val isHomeFeed =
         currentScreen != null && currentScreen::class == GithubStoreGraph.ExploreScreen::class
 
@@ -124,8 +127,19 @@ fun DesktopSidebar(
                         else -> ClassicRailWidth
                     },
                 ).fillMaxHeight()
-                .background(colors.surface)
+                .then(
+                    if (floating) {
+                        val outline = RoundedCornerShape(14.dp)
+                        Modifier.padding(vertical = 10.dp, horizontal = if (rail) 2.dp else 7.dp)
+                            .clip(outline)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(colors.surface.copy(alpha = 0.92f), colors.primaryContainer.copy(alpha = 0.28f)),
+                            ))
+                            .border(1.dp, colors.outlineVariant.copy(alpha = 0.48f), outline)
+                    } else Modifier.background(colors.surface),
+                )
                 .drawBehind {
+                    if (floating) return@drawBehind
                     val w = (if (isManga) 3.dp else 1.dp).toPx()
                     drawRect(
                         color = if (isManga) colors.outline else colors.outlineVariant,

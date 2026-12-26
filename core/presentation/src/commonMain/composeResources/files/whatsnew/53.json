@@ -1,0 +1,14 @@
+{
+  "versionCode": 53,
+  "versionName": "2.2.4",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Fix a startup error that could leave project details loading indefinitely."
+      ]
+    }
+  ]
+}

@@ -42,6 +42,28 @@ import zed.rainxch.githubstore.core.presentation.res.section_connectivity
 import zed.rainxch.githubstore.core.presentation.res.section_look_and_feel
 import zed.rainxch.githubstore.core.presentation.res.section_privacy_and_data
 import zed.rainxch.githubstore.core.presentation.res.tweaks_title
+import zed.rainxch.githubstore.core.presentation.res.star_manage
+import zed.rainxch.githubstore.core.presentation.res.star_discover
+import zed.rainxch.githubstore.core.presentation.res.star_system
+import zed.rainxch.githubstore.core.presentation.res.zentra_setup_list
+import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
+import zed.rainxch.githubstore.core.presentation.res.hotkey_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_alt_title
+import zed.rainxch.githubstore.core.presentation.res.pc_review
+import zed.rainxch.githubstore.core.presentation.res.pc_sync_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_collection_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_portable_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_backup_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_queue_title
+import zed.rainxch.githubstore.core.presentation.res.win_lookup
+import zed.rainxch.githubstore.core.presentation.res.source_build_title
+import zed.rainxch.githubstore.core.presentation.res.sandbox_title
+import zed.rainxch.githubstore.core.presentation.res.win_inventory
+import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_publishers_title
+import zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands
 import zed.rainxch.githubstore.core.presentation.res.navigate_back
 import zed.rainxch.tweaks.presentation.TweaksAction
 import zed.rainxch.tweaks.presentation.TweaksState
@@ -132,13 +154,60 @@ fun TweaksDesktopContent(
                     modifier = Modifier.padding(start = 6.dp, bottom = 14.dp),
                 )
             }
-            DesktopSection.entries.forEach { entry ->
-                NavRow(
-                    label = entry.label(),
-                    kicker = tweaksKicker(entry.slot),
-                    active = state.desktopSection == entry,
-                    onClick = { onAction(TweaksAction.OnDesktopSectionSelected(entry)) },
-                )
+            val commands = LocalDesktopCommands.current
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                DesktopSection.entries.forEach { entry ->
+                    NavRow(
+                        label = entry.label(),
+                        kicker = tweaksKicker(entry.slot),
+                        active = state.desktopSection == entry,
+                        onClick = { onAction(TweaksAction.OnDesktopSectionSelected(entry)) },
+                    )
+                }
+                if (commands != null) {
+                    val groups = listOf(
+                        Res.string.star_discover to listOf(
+                            Res.string.zentra_search_title,
+                            Res.string.zentra_alt_title,
+                            Res.string.zentra_collection_title,
+                            Res.string.pc_sync_title,
+                            Res.string.hotkey_title,
+                        ),
+                        Res.string.star_manage to listOf(
+                            Res.string.zentra_setup_list,
+                            Res.string.zentra_queue_title,
+                            Res.string.pc_review,
+                            Res.string.zentra_updates_title,
+                            Res.string.zentra_backup_title,
+                            Res.string.zentra_portable_title,
+                            Res.string.zentra_zip_title,
+                            Res.string.win_lookup,
+                        ),
+                        Res.string.star_system to listOf(
+                            Res.string.win_inventory,
+                            Res.string.zentra_runtime_title,
+                            Res.string.source_build_title,
+                            Res.string.sandbox_title,
+                            Res.string.zentra_publishers_title,
+                        ),
+                    )
+                    for ((heading, entries) in groups) {
+                        KomiText(
+                            text = stringResource(heading),
+                            role = KomiTextRole.Caption,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 11.dp, top = 16.dp, bottom = 8.dp),
+                        )
+                        for (key in entries) {
+                            NavRow(
+                                label = stringResource(key).trimEnd('…'),
+                                kicker = null,
+                                active = false,
+                                onClick = commands.tools.getValue(key),
+                            )
+                        }
+                    }
+                }
             }
         }
 

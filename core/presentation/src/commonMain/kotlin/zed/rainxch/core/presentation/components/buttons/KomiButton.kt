@@ -37,6 +37,9 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -258,8 +261,19 @@ private fun ClassicButton(
     val shapes = ButtonDefaults.shapesFor(metrics.height)
     val active = enabled && !loading
     val contentPadding = PaddingValues(horizontal = metrics.hPadding)
+    val interaction = remember { MutableInteractionSource() }
+    val motion = if (active && LocalGlassMode.current == GlassMode.FULL) {
+        val pressed by interaction.collectIsPressedAsState()
+        val hovered by interaction.collectIsHoveredAsState()
+        val zoom by animateFloatAsState(
+            if (pressed) 0.955f else if (hovered) 1.025f else 1f,
+            androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 550f),
+            label = "buttonZoom",
+        )
+        Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom }
+    } else Modifier
     val buttonModifier =
-        modifier
+        modifier.then(motion)
             .heightIn(min = metrics.height)
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
 
@@ -319,6 +333,7 @@ private fun ClassicButton(
                 onClick = onClick,
                 shapes = shapes,
                 modifier = buttonModifier,
+                interactionSource = interaction,
                 enabled = active,
                 contentPadding = contentPadding,
                 colors = overrideColors ?: ButtonDefaults.buttonColors(),
@@ -331,6 +346,7 @@ private fun ClassicButton(
                 onClick = onClick,
                 shapes = shapes,
                 modifier = buttonModifier,
+                interactionSource = interaction,
                 enabled = active,
                 contentPadding = contentPadding,
                 colors = overrideColors ?: ButtonDefaults.filledTonalButtonColors(),
@@ -343,6 +359,7 @@ private fun ClassicButton(
                 onClick = onClick,
                 shapes = shapes,
                 modifier = buttonModifier,
+                interactionSource = interaction,
                 enabled = active,
                 contentPadding = contentPadding,
                 colors = overrideColors ?: ButtonDefaults.outlinedButtonColors(),
@@ -355,6 +372,7 @@ private fun ClassicButton(
                 onClick = onClick,
                 shapes = shapes,
                 modifier = buttonModifier,
+                interactionSource = interaction,
                 enabled = active,
                 contentPadding = contentPadding,
                 colors = overrideColors ?: ButtonDefaults.textButtonColors(),
@@ -367,6 +385,7 @@ private fun ClassicButton(
                 onClick = onClick,
                 shapes = shapes,
                 modifier = buttonModifier,
+                interactionSource = interaction,
                 enabled = active,
                 contentPadding = contentPadding,
                 colors =

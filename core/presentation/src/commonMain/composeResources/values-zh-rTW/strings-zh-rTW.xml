@@ -2172,4 +2172,14 @@
     <string name="pc_glass_full">完整</string>
     <string name="pc_glass_light">輕量 · 低功耗</string>
     <string name="pc_glass_off">關閉</string>
+    <string name="star_wallpaper">背景圖片</string>
+    <string name="star_opacity">透明度</string>
+    <string name="star_blur">模糊度</string>
+    <string name="star_choose">選擇圖片</string>
+    <string name="star_reset">恢復預設</string>
+    <string name="star_invalid">請選擇不超過 20 MB、2400 萬像素的本機 PNG 或 JPEG。</string>
+    <string name="star_tools">桌面工具</string>
+    <string name="star_manage">安裝與更新</string>
+    <string name="star_discover">探索與整理</string>
+    <string name="star_system">系統與診斷</string>
 </resources>

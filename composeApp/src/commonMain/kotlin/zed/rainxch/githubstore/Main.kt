@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ fun App(
     deepLinkUri: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
     onResolvedDarkTheme: (Boolean) -> Unit = {},
+    onChromeTint: (Int) -> Unit = {},
     onContentPainted: () -> Unit = {},
 ) {
     val mainViewModel: MainViewModel = koinViewModel()
@@ -134,6 +136,8 @@ fun App(
         }
 
     PersonalityTheme(personality, languageTag = mainState.appLanguageTag) {
+        val tint = personality.colors.primary.toArgb()
+        LaunchedEffect(tint) { onChromeTint(tint) }
         AppNavigation(
             navController = navController,
             isScrollbarEnabled = mainState.isScrollbarEnabled,

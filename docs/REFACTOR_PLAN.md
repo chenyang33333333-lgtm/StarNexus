@@ -1,5 +1,19 @@
 # StarNexus（星枢）重构计划
 
+## 2026-12-27 功能第八十八批 | 2.2.5（54）→ 2.2.6（55） | Windows 桌面与弹窗
+
+合并标题及菜单，常规窗口与侧栏 14 像素逻辑圆角，最大化贴边，监听窗口状态切换单框和还原双框。移除顶部硬描边，悬停显示按钮底色。调整左列直达 18 项工具，保留顶部快捷入口。外观与显示共用玻璃档位及 PNG/JPEG 背景设置。更新经典卡片、按钮、输入、提示、表单、进度和队列窗口。自绘渐变与主题色，不具备系统级背景折射。退出后备份应用数据目录 wallpaper.properties、glass-mode.txt 及原图，在相同路径恢复，换机可重新选图。
+
+Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，沿用 gradle/libs.versions.toml、锁文件、打包及数据恢复流程。关闭旧实例后执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4，868 项通过。三语 XML、55.json、18 项映射、git diff --check 通过。.\gradlew.bat :composeApp:run --offline --max-workers=4 已启动。电脑操作辅助进程因目录无效未能截图，公告请求超时。下一步实测最大化还原、缩放、键盘、各类模态窗、背景性能及深色主题；未验收全部窗口，未打包。
+
+## 2026-12-27 功能第八十七批 | 2.2.4（53）→ 2.2.5（54） | Windows 窗口外观
+
+标题栏请求系统背景材质，菜单、标准 JOptionPane 子窗口和按钮按明暗主题与玻璃档位绘制。Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，沿用 gradle/libs.versions.toml、锁文件、打包和数据备份流程。关闭旧版后执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4，868 项通过，无失败或跳过。运行 .\gradlew.bat :composeApp:run --offline --max-workers=4 主窗口响应，公告请求超时。下一步实测菜单、弹窗、深色模式与高 DPI，继续完善系统控件与内容区。未验证最终视觉效果，未实现真实背景折射。
+
+## 2026-12-27 修复第八十六批 | 2.2.3（52）→ 2.2.4（53） | 详情页加载
+
+DetailsViewModel 在 init 订阅前初始化运行环境状态，避免 combine 收到空流。Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，依赖清单 gradle/libs.versions.toml，仅版本更新，锁文件、备份及打包流程不变。运行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4，868 项通过。旧窗口退出遇旧类缺失，结束残留进程后执行 .\gradlew.bat :composeApp:run --args=githubstore://repo/rustdesk/rustdesk --offline --max-workers=4，日志确认 GitHub 回退和缓存加载成功，未重现空指针。未核验页面全部控件，下一步排查后端超时并测试冷缓存。重编前先退出旧实例。
+
 ## 2026-12-26 功能第八十五批 | 2.2.2（51）→ 2.2.3（52） | StarNexus（星枢）更名
 
 统一应用显示名、窗口与首页、Android 启动器、Windows 包名和开始菜单组、Windows 便携构建路径及 README。繁体为星樞。保留应用 ID、签名、数据目录、历史文件格式、上游归属和非 Windows 桌面包名。备份恢复仍使用原路径。两轮桌面构建通过，17 份名称资源 XML、52.json 和差异检查通过，无构建失败。下一步核验 Windows 新安装与旧版升级、Android 启动器和 CI 产物。本次未打包或发布。

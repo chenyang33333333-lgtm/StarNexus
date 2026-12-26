@@ -286,14 +286,16 @@ private fun ClassicSurface(
     val motion =
         if (glass && clickable && mode == GlassMode.FULL) {
             val pressed by interaction.collectIsPressedAsState()
+            val hovered by interaction.collectIsHoveredAsState()
             val scale by animateFloatAsState(
-                if (pressed) 0.982f else 1f,
+                if (pressed) 0.982f else if (hovered) 1.006f else 1f,
                 spring(dampingRatio = 0.64f, stiffness = 480f),
                 label = "glassScale",
             )
             Modifier.graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                translationY = -(scale - 1f).coerceAtLeast(0f) * 240f
             }
         } else {
             Modifier

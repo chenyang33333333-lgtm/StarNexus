@@ -1,0 +1,14 @@
+{
+  "versionCode": 54,
+  "versionName": "2.2.5",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Refresh Windows title bars, menus and dialogs with light and dark glass styling."
+      ]
+    }
+  ]
+}

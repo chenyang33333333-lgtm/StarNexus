@@ -236,6 +236,10 @@ class DetailsViewModel(
 
     private val rateLimited = AtomicBoolean(false)
 
+    private val runtimeStatus = MutableStateFlow(RuntimeStatus())
+    private var runtimeKey: RuntimeKey? = null
+    private var runtimeRequirements: List<RuntimeRequirement> = emptyList()
+
     init {
         observeOrchestratorForDisplay()
         observeAutoTranslateSetting()
@@ -287,10 +291,6 @@ class DetailsViewModel(
                 }
         }
     }
-
-    private val runtimeStatus = MutableStateFlow(RuntimeStatus())
-    private var runtimeKey: RuntimeKey? = null
-    private var runtimeRequirements: List<RuntimeRequirement> = emptyList()
 
     private fun observeProjectAnalysis() {
         viewModelScope.launch {

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,9 @@ fun KomiDialog(
 
         is ClassicPersonality -> {
             AlertDialog(
+                containerColor = LocalPersonality.current.colors.surfaceContainerHigh.copy(
+                    alpha = if (LocalGlassMode.current == GlassMode.OFF) 1f else 0.95f,
+                ),
                 onDismissRequest = onDismissRequest,
                 confirmButton = confirmButton,
                 modifier = modifier,

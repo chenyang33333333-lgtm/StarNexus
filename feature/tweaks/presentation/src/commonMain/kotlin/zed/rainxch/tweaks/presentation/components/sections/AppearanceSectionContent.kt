@@ -1,6 +1,14 @@
 package zed.rainxch.tweaks.presentation.components.sections
 
 import androidx.compose.runtime.Composable
+import zed.rainxch.githubstore.core.presentation.res.pc_glass
+import zed.rainxch.githubstore.core.presentation.res.pc_glass_full
+import zed.rainxch.githubstore.core.presentation.res.pc_glass_light
+import zed.rainxch.githubstore.core.presentation.res.pc_glass_off
+import zed.rainxch.githubstore.core.presentation.res.star_wallpaper
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import zed.rainxch.core.domain.isDesktop
@@ -67,6 +75,28 @@ fun appearanceSectionContent(
     val displayModes = rememberDisplayModeOptions()
     val amoledVisible = showsAmoledToggle(state.selectedPersonality, state.isDarkTheme)
     SettingsGroup(modifier = modifier) {
+        LocalDesktopCommands.current?.let { commands ->
+            SettingsRow(
+                title = stringResource(Res.string.pc_glass),
+                trailing = {
+                    KomiSegmented(
+                        selected = LocalGlassMode.current,
+                        onSelect = commands.selectGlass,
+                        size = KomiIconButtonSize.Sm,
+                        items = persistentListOf(
+                            KomiSegmentedItem(value = GlassMode.FULL, title = stringResource(Res.string.pc_glass_full)),
+                            KomiSegmentedItem(value = GlassMode.LIGHT, title = stringResource(Res.string.pc_glass_light)),
+                            KomiSegmentedItem(value = GlassMode.OFF, title = stringResource(Res.string.pc_glass_off)),
+                        ),
+                    )
+                },
+            )
+            SettingsRow(
+                title = stringResource(Res.string.star_wallpaper),
+                onClick = commands.tools[Res.string.star_wallpaper],
+                trailing = { SettingsValuePill(value = "…", onClick = commands.tools.getValue(Res.string.star_wallpaper)) },
+            )
+        }
         when (state.selectedPersonality) {
             AppPersonality.MANGA -> {
                 SettingsRow(

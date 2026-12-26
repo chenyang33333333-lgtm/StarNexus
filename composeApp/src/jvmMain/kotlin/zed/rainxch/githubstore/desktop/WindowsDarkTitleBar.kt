@@ -66,6 +66,8 @@ fun applyMacosWindowAppearance(
 fun applyWindowsImmersiveDarkMode(
     window: Window,
     isDark: Boolean,
+    glass: Boolean = false,
+    caption: java.awt.Color? = null,
 ) {
     if (!isWindows) return
     val dwm = DwmApi.INSTANCE ?: return
@@ -85,7 +87,17 @@ fun applyWindowsImmersiveDarkMode(
         }
     }
 
-    val colorRef = IntByReference(if (isDark) DARK_TITLE_BAR_COLORREF else DWMWA_COLOR_DEFAULT)
+    // Windows 11 主窗口材质，旧系统沿用默认标题栏。
+    runCatching { dwm.DwmSetWindowAttribute(hwnd, 38, IntByReference(if (glass) 2 else 0), 4) }
+    // 保留原生子窗口的系统圆角。
+    runCatching { dwm.DwmSetWindowAttribute(hwnd, 33, IntByReference(2), 4) }
+    val colorRef = IntByReference(
+        when {
+            caption != null -> caption.red or (caption.green shl 8) or (caption.blue shl 16)
+            isDark && !glass -> DARK_TITLE_BAR_COLORREF
+            else -> DWMWA_COLOR_DEFAULT
+        },
+    )
     runCatching { dwm.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, colorRef, 4) }
-    runCatching { dwm.DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, colorRef, 4) }
+    runCatching { dwm.DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, if (glass) IntByReference(-2) else colorRef, 4) }
 }

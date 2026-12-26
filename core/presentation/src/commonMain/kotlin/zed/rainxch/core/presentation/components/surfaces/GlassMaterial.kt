@@ -29,6 +29,17 @@ enum class GlassMode(val cardAlpha: Float, val tabAlpha: Float) {
     OFF(1f, 1f),
 }
 
+data class GlassWallpaper(val image: androidx.compose.ui.graphics.ImageBitmap, val opacity: Int, val blur: Int)
+
+val LocalGlassWallpaper = androidx.compose.runtime.staticCompositionLocalOf<GlassWallpaper?> { null }
+
+class DesktopCommands(
+    val tools: Map<org.jetbrains.compose.resources.StringResource, () -> Unit>,
+    val selectGlass: (GlassMode) -> Unit,
+)
+
+val LocalDesktopCommands = androidx.compose.runtime.staticCompositionLocalOf<DesktopCommands?> { null }
+
 val LocalGlassMode = androidx.compose.runtime.staticCompositionLocalOf { GlassMode.FULL }
 
 @Composable

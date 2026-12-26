@@ -34,6 +34,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+import zed.rainxch.core.presentation.components.surfaces.glassEdge
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -224,7 +227,11 @@ private fun FieldContainer(
     Box(
         modifier =
             Modifier
-                .background(color = container, shape = shape)
+                .then(
+                    if (enabled && LocalGlassMode.current != GlassMode.OFF) {
+                        Modifier.background(container.copy(alpha = 0.64f), shape).border(glassEdge(colors), shape)
+                    } else Modifier.background(container, shape),
+                )
                 // A zero-width border still draws a hairline, so the ring is only there while it shows.
                 .then(
                     if (ring > 0.dp) {
