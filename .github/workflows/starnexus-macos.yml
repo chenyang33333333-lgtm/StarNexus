@@ -1,0 +1,50 @@
+name: StarNexus macOS 双架构验证
+on:
+  workflow_dispatch:
+  push:
+    branches: [verify-macos]
+    paths:
+      - '.github/workflows/starnexus-macos.yml'
+      - 'tools/TestMacPackage.sh'
+      - 'composeApp/**'
+      - 'core/**'
+      - 'feature/**'
+      - 'gradle/**'
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: 核对架构并构建 DMG
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          ./gradlew --no-daemon --max-workers=3 :core:domain:jvmTest --tests '*DesktopOsTest' :composeApp:packageDmg
+      - name: 校验镜像和启动窗口
+        run: bash tools/TestMacPackage.sh "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: StarNexus-macOS-${{ matrix.arch }}
+          path: build/mac-verified/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

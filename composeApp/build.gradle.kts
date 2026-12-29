@@ -122,7 +122,7 @@ compose.desktop {
             val currentOs =
                 org.gradle.internal.os.OperatingSystem
                     .current()
-            packageName = if (currentOs.isWindows) "StarNexus" else "Komi-Store"
+            packageName = if (currentOs.isWindows || currentOs.isMacOsX) "StarNexus" else "Komi-Store"
             targetFormats(
                 *when {
                     currentOs.isWindows -> arrayOf(TargetFormat.Exe, TargetFormat.Msi)
@@ -138,7 +138,7 @@ compose.desktop {
                 perUserInstall = true
             }
             macOS {
-                iconFile.set(project.file("src/jvmMain/resources/logo/app_icon.icns"))
+                iconFile.set(project.file("src/jvmMain/resources/logo/starnexus.icns"))
                 bundleID = "zed.rainxch.githubstore"
 
                 infoPlist {

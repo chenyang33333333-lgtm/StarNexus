@@ -108,6 +108,10 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    if (DesktopOs.isMac) {
+        System.setProperty("apple.awt.application.name", "StarNexus")
+        System.setProperty("apple.laf.useScreenMenuBar", "true")
+    }
     installMacosSystemAppearance()
     CrashReporter.install()
 
@@ -325,6 +329,26 @@ fun main(args: Array<String>) {
             }
         }
 
+        val currentQuit by androidx.compose.runtime.rememberUpdatedState(requestQuit)
+        if (DesktopOs.isMac && Desktop.isDesktopSupported()) {
+            DisposableEffect(Unit) {
+                val desktop = Desktop.getDesktop()
+                val preferences = desktop.isSupported(Desktop.Action.APP_PREFERENCES)
+                val quit = desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)
+                if (preferences) desktop.setPreferencesHandler {
+                    showMainWindow()
+                    deepLinkUri = "githubstore://tweaks"
+                }
+                if (quit) desktop.setQuitHandler { _, response ->
+                    response.cancelQuit()
+                    currentQuit()
+                }
+                onDispose {
+                    if (preferences) desktop.setPreferencesHandler(null)
+                    if (quit) desktop.setQuitHandler(null)
+                }
+            }
+        }
         if (Desktop.isDesktopSupported()) {
             Desktop.getDesktop().let { desktop ->
                 if (desktop.isSupported(Desktop.Action.APP_OPEN_URI)) {
@@ -364,8 +388,10 @@ fun main(args: Array<String>) {
         ) {
             val owner = window
             LaunchedEffect(owner) {
-                kotlinx.coroutines.delay(5000)
-                StarUpdates.checkRelease(automatic = true)
+                if (DesktopOs.isWindows) {
+                    kotlinx.coroutines.delay(5000)
+                    StarUpdates.checkRelease(automatic = true)
+                }
             }
             val setupQueue = remember(owner) { SetupQueueDialog() }
             DisposableEffect(owner) {
@@ -374,7 +400,7 @@ fun main(args: Array<String>) {
                     owner.minimumSize = WindowStateStore.minimumSize
                     zed.rainxch.core.presentation.utils.WindowResize(owner).also { it.install() }
                 } else null
-                WindowsPackageReview.confirm = { owner.reviewInstaller(it) }
+                if (DesktopOs.isWindows) WindowsPackageReview.confirm = { owner.reviewInstaller(it) }
                 onDispose {
                     resize?.uninstall()
                     mainWindow = null
@@ -426,7 +452,7 @@ fun main(args: Array<String>) {
                         }
                     }
                 }),
-                agents = remember { detectAgentTools() },
+                agents = remember { if (DesktopOs.isWindows) detectAgentTools() else emptyList() },
                 downloads = folders?.let { storage ->
                     fun change(action: suspend () -> Unit) {
                         desktopScope.launch {
@@ -527,10 +553,12 @@ fun main(args: Array<String>) {
                     }
                 } else {
                     Menu(text = stringResource(Res.string.menubar_file_menu)) {
-                        Item(
-                            text = stringResource(Res.string.zentra_setup_list),
-                            onClick = commands.tools.getValue(Res.string.zentra_setup_list),
-                        )
+                        if (!DesktopOs.isMac) {
+                            Item(
+                                text = stringResource(Res.string.zentra_setup_list),
+                                onClick = commands.tools.getValue(Res.string.zentra_setup_list),
+                            )
+                        }
                         Item(
                             text = stringResource(Res.string.tweaks_title),
                             onClick = { deepLinkUri = "githubstore://tweaks" },

@@ -6,7 +6,9 @@ object DesktopOs {
 
     private val normalized: String = rawName.lowercase()
 
-    val isWindows: Boolean = normalized.contains("win")
+    internal fun windowsName(name: String): Boolean = name.startsWith("Windows", ignoreCase = true)
+
+    val isWindows: Boolean = windowsName(rawName)
     val isMac: Boolean = normalized.contains("mac") || normalized.contains("darwin")
     val isLinux: Boolean = normalized.contains("linux")
 }

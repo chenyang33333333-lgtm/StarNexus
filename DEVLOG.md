@@ -1,5 +1,12 @@
 # 开发日志
 
+## 2026-12-30 第一百三十二批 | macOS 双架构适配 | 2.5.1（80）不变
+
+- verify-macos 分支使用 StarNexus 名称及从现有 ICO 无损封装的五档 ICNS。保留包标识和数据路径。修复 Darwin 误判，接入 Mac 设置与退出菜单，隐藏装机清单，跳过 Windows 自动更新和 EXE 探测。
+- 本机 Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Kotlin 2.4.20、Compose 1.12.2，依赖与锁文件不变。沿用第 129 批隔离运行 jvmTest 和 :composeApp:desktopLaunchClasspath，980 项通过无跳过。Git Bash 语法和 SnakeYAML 解析通过。
+- macOS 15 的 arm64 和 x86_64 图形桌面，使用 Temurin 21 和系统 Xcode 工具，设置 JAVA_HOME 后运行 ./gradlew :composeApp:run 或 ./gradlew :composeApp:packageDmg，再在独立测试机执行 bash tools/TestMacPackage.sh "$(uname -m)"。输出 build/mac-verified。退出程序后备份 ~/Library/Application Support/Komi-Store，恢复前先保留当前副本，再还原原路径。未提供开发者签名和公证，不发布正式版。
+- 待核对 Actions 两条任务的构建与窗口结果。
+
 ## 2026-12-30 第一百三十一批 | Windows 重新打包与源码同步 | 2.5.1（80）不变
 
 - 汇总第 125 至 130 批，含并排升级、下载恢复、网络和登录、旧资料迁移、菜单弹窗及 Agent 自检。沿用第 129 批 Windows 11 x64、Temurin 21.0.13.1+2、Gradle 9.8.1、Kotlin 2.4.20、Compose 1.12.2 环境，依赖与锁文件不变。第 130 批 979 项 JVM 测试通过。

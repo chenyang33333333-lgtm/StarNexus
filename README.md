@@ -8,6 +8,12 @@
 
 下载后双击 `StarNexus.exe`。应用自带 Java 运行时，首次启动需要解包。公开版 2.5.1 未签名。
 
+## macOS 测试版
+
+[双架构构建记录](https://github.com/chenyang33333333-lgtm/StarNexus/actions/workflows/starnexus-macos.yml)中，只有通过镜像挂载和窗口启动检查的任务才提供测试附件。Apple Silicon 选择 arm64，Intel 选择 x86_64。解压附件后在所在目录运行 `shasum -a 256 -c *.dmg.sha256` 核对镜像。测试包未做 Developer ID 签名或公证，系统可能阻止打开。下方上游 Komi Store 的下载与 Homebrew 说明不适用于 StarNexus。
+
+在对应架构的 Mac 上用 JDK 21 运行 `./gradlew :composeApp:packageDmg`。若要复测镜像，在独立且已登录图形桌面的测试机上运行 `bash tools/TestMacPackage.sh "$(uname -m)"`。测试脚本只挂载镜像，不复制到应用程序目录。保留历史数据路径，首次体验建议使用独立测试账户，避免同时打开旧版和新版。
+
 ## Windows 数据迁移（当前源码版）
 
 首次运行前，请完全退出旧版（包括托盘），并备份旧配置。新版复制并逐文件核对配置，保留旧目录。新目录已经存在时优先使用新目录，两个版本之后的更改不会自动同步。
