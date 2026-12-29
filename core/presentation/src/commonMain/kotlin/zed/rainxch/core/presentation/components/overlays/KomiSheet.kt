@@ -479,7 +479,19 @@ private fun ClassicCenterDialog(
     modifier: Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LocalPersonality.current.colors
+    val personality = LocalPersonality.current
+    val colors = personality.colors
+    val mode = LocalGlassMode.current
+    val amoled = colors.background == androidx.compose.ui.graphics.Color.Black
+    val sheen = mode == GlassMode.FULL && !amoled
+    val animate = sheen && personality.motion.level == MotionLevel.FULL
+    var shown by remember { mutableStateOf(!animate) }
+    LaunchedEffect(Unit) { shown = true }
+    val reveal by animateFloatAsState(
+        targetValue = if (shown || !animate) 1f else 0f,
+        animationSpec = personality.motion.defaultSpatial(),
+        label = "classicDialogReveal",
+    )
 
     BasicAlertDialog(
         onDismissRequest = onDismiss,
@@ -491,19 +503,23 @@ private fun ClassicCenterDialog(
             ),
     ) {
         Surface(
-            modifier = Modifier.widthIn(max = maxWidth).heightIn(max = screenHeight * 0.9f),
-            shape = RoundedCornerShape(LocalPersonality.current.shape.corner),
-            color = colors.surfaceContainerHigh.copy(alpha = when {
-                colors.background == androidx.compose.ui.graphics.Color.Black -> 1f
-                LocalGlassMode.current == GlassMode.FULL -> 0.94f
-                LocalGlassMode.current == GlassMode.LIGHT -> 0.98f
-                else -> 1f
-            }),
-            border = if (LocalGlassMode.current == GlassMode.OFF) null else glassEdge(colors),
+            modifier = Modifier.widthIn(max = maxWidth).heightIn(max = screenHeight * 0.9f)
+                .then(if (animate) Modifier.graphicsLayer {
+                    scaleX = 0.975f + reveal * 0.025f
+                    scaleY = scaleX
+                    translationY = (1f - reveal) * 6.dp.toPx()
+                } else Modifier),
+            shape = RoundedCornerShape(personality.shape.corner),
+            color = colors.surfaceContainerHigh.copy(alpha = mode.overlayAlpha(colors.isDark, amoled)),
+            border = if (mode == GlassMode.OFF) null else glassEdge(colors),
             contentColor = colors.onSurface,
             tonalElevation = 6.dp,
         ) {
-            Column(modifier = Modifier.fillMaxWidth().then(if (LocalGlassMode.current == GlassMode.FULL && colors.background != androidx.compose.ui.graphics.Color.Black) Modifier.glassSheen(colors) else Modifier).padding(24.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .then(if (sheen) Modifier.glassSheen(colors) else Modifier)
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+            ) {
                 if (title != null) {
                     KomiText(
                         text = title,
@@ -519,7 +535,9 @@ private fun ClassicCenterDialog(
                     content = content,
                 )
                 if (footer != null) {
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
+                    androidx.compose.material3.HorizontalDivider(color = colors.outline.copy(alpha = 0.22f))
+                    Spacer(Modifier.height(12.dp))
                     footer()
                 }
             }

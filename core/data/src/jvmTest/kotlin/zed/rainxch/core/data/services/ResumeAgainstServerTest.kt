@@ -258,6 +258,8 @@ class ResumeAgainstServerTest {
 
         FAIL_FIRST_REQUEST,
 
+        DROP_FIRST_BODY,
+
         GONE,
     }
 
@@ -292,6 +294,15 @@ class ResumeAgainstServerTest {
             val range = exchange.requestHeaders.getFirst("Range")
             requestLog.add(range)
             if (requestLog.size == 1) arrival.countDown()
+
+            if (mode == Mode.DROP_FIRST_BODY && requestLog.size == 1) {
+                exchange.responseHeaders.add("Connection", "close")
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.write(body, 0, 1024)
+                exchange.responseBody.flush()
+                exchange.close()
+                return
+            }
 
             if (mode == Mode.FAIL_FIRST_REQUEST && requestLog.size == 1) {
                 exchange.sendResponseHeaders(500, -1)
@@ -369,6 +380,82 @@ class ResumeAgainstServerTest {
             PartialIdentity(assetId = 42L, digest = identity.digest, size = identity.size)
                 .serialize(),
         )
+    }
+
+    @Test
+    fun disconnectedBodyResumesFromDurableOffset() = runBlocking {
+        withServer(Mode.DROP_FIRST_BODY) { server ->
+            withTempDownloadsDir { dir ->
+                withTimeout(15000) {
+                    newDownloader(dir).download(server.url, scopedName, true, identity).toList()
+                }
+                assertContentEquals(body, File(dir, scopedName).readBytes())
+                assertEquals(listOf(null, "bytes=1024-"), server.ranges)
+            }
+        }
+    }
+
+    @Test
+    fun unsignedDownloadCannotReplaceDifferentFile() = runBlocking {
+        withServer(Mode.HONOUR_RANGE) { server ->
+            withTempDownloadsDir { dir ->
+                val downloader = DesktopDownloader(
+                    DesktopFileLocationsProvider(zed.rainxch.core.domain.model.system.Platform.WINDOWS, File(dir, "data"), dir),
+                    FakeTokenStore(), DesktopDigestVerifier(),
+                )
+                assertTrue(downloader.prepareDestination(scopedName, "Project"))
+                val target = File(dir, "StarNexus Downloads/Project/$scopedName")
+                target.writeText("keep")
+                assertFailsWith<java.io.IOException> {
+                    downloader.download(server.url, scopedName, true, identity.copy(digest = null)).toList()
+                }
+                assertEquals("keep", target.readText())
+                assertEquals(1, server.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun verifiedCompletePartialRecoversOfflineAndConflictIsPreserved() = runBlocking {
+        withServer(Mode.HONOUR_RANGE) { server ->
+            withTempDownloadsDir { dir ->
+                fun downloader() = DesktopDownloader(
+                    DesktopFileLocationsProvider(zed.rainxch.core.domain.model.system.Platform.WINDOWS, File(dir, "data"), dir),
+                    FakeTokenStore(), DesktopDigestVerifier(),
+                )
+                assertTrue(downloader().prepareDestination(scopedName, "Project"))
+                val project = File(dir, "StarNexus Downloads/Project")
+                writeResumablePartial(project)
+                val part = File(project, PartialNaming.part(scopedName))
+                part.writeBytes(body)
+                val fresh = downloader()
+                fresh.download(server.url, scopedName, true, identity).toList()
+                val target = File(project, scopedName)
+                assertContentEquals(body, target.readBytes())
+                assertTrue(!part.exists())
+                target.writeText("other")
+                assertFailsWith<java.io.IOException> {
+                    fresh.download(server.url, scopedName, true, identity).toList()
+                }
+                assertEquals("other", target.readText())
+                assertTrue(server.ranges.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun wrongSizeAndInsufficientSpaceNeverPublishOrRetry() = runBlocking {
+        withServer(Mode.HONOUR_RANGE) { server ->
+            withTempDownloadsDir { dir ->
+                for (size in listOf(Long.MAX_VALUE, identity.size + 1)) {
+                    assertFailsWith<java.io.IOException> {
+                        newDownloader(dir).download(server.url, scopedName, true, identity.copy(size = size)).toList()
+                    }
+                    assertTrue(!File(dir, scopedName).exists())
+                }
+                assertEquals(1, server.ranges.size)
+            }
+        }
     }
 
     @Test

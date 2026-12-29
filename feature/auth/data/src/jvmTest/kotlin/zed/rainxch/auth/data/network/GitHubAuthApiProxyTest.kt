@@ -78,7 +78,52 @@ class GitHubAuthApiProxyTest {
             }
         }
 
-    private class FakeProxy : AutoCloseable {
+    @Test
+    fun immediateProxySwitchIsNotLost() = runBlocking {
+        FakeProxy().use { first ->
+            FakeProxy().use { second ->
+                val config = MutableStateFlow<ProxyConfig>(first.config)
+                val scope = CoroutineScope(coroutineContext + SupervisorJob())
+                try {
+                    val api = GitHubAuthApi(config, scope)
+                    val original = api.http
+                    config.value = second.config
+                    withTimeout(5000) { while (api.http === original) delay(10) }
+                    api.startDeviceFlowViaBackend(BACKEND)
+                    assertTrue(first.requestLines.isEmpty())
+                    assertEquals(1, second.requestLines.size)
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun pollingKeepsOnlyKnownStates() {
+        for (status in listOf(200, 400)) {
+            for (code in listOf("access_denied", "authorization_pending", "slow_down", "expired_token")) {
+                val body = """{"error":"$code","error_description":"sensitive sample"}"""
+                assertEquals(code, devicePollError(status, body).message)
+            }
+        }
+        assertEquals("expired_token", devicePollError(400, """{"error":"incorrect_device_code"}""").message)
+        assertEquals("slow_down", devicePollError(429, "").message)
+        assertIs<IOException>(devicePollError(503, ""))
+        assertEquals("GitHub device authorization HTTP 400", devicePollError(400, """{"error":"sensitive sample"}""").message)
+    }
+
+    @Test
+    fun serverFailureIsNotReplayedOrEchoed() = runBlocking {
+        FakeProxy(fail = true).use { proxy ->
+            val api = GitHubAuthApi(MutableStateFlow(proxy.config), appScope)
+            val failure = kotlin.test.assertFailsWith<BackendHttpException> { api.startDeviceFlowViaBackend(BACKEND) }
+            assertEquals("Backend device/start HTTP 503", failure.message)
+            assertEquals(1, proxy.requestLines.size)
+        }
+    }
+
+    private class FakeProxy(private val fail: Boolean = false) : AutoCloseable {
         private val server = ServerSocket(0, 0, InetAddress.getLoopbackAddress())
 
         val config = ProxyConfig.Http(host = "127.0.0.1", port = server.localPort)
@@ -118,7 +163,8 @@ class GitHubAuthApiProxyTest {
                 if (requestLine.startsWith("CONNECT ")) {
                     "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                 } else {
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" +
+                    val status = if (fail) "503 Service Unavailable" else "200 OK"
+                    "HTTP/1.1 $status\r\nContent-Type: application/json\r\n" +
                         "Content-Length: ${DEVICE_START.length}\r\nConnection: close\r\n\r\n$DEVICE_START"
                 }
             socket.getOutputStream().apply {

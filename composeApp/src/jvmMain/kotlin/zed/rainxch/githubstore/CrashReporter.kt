@@ -81,7 +81,7 @@ object CrashReporter {
 
             DesktopOs.isWindows -> {
                 val localAppData = System.getenv("LOCALAPPDATA")?.let(::File) ?: home
-                File(localAppData, "Komi-Store/logs")
+                File(localAppData, "StarNexus/logs")
             }
 
             else -> {

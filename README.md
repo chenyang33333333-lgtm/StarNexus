@@ -1,10 +1,31 @@
+<img src="core/presentation/src/commonMain/composeResources/drawable/starnexus.png" width="96" alt="StarNexus 图标" />
+
 # StarNexus（星枢）
 
-Windows 优先的七端应用管理工具，正在基于 Komi Store 重构。原项目名为 Zentra（臻途）。接手请先读 [交接与复现](HANDOFF.md)、[开发约定](AGENTS.md)、[范围与验收](docs/REFACTOR_PLAN.md) 和 [开发日志](DEVLOG.md)。
+在 Windows 上发现开源软件、管理下载和检查更新。支持从 GitHub、Codeberg 等来源查找项目，也可以通过本地 CLI 或 MCP 接入 Agent。
 
-以下保留上游介绍、下载链接和贡献说明。链接中的发行包属于 Komi Store，StarNexus 尚未发布。
+[下载 Windows x64 单文件版](https://github.com/chenyang33333333-lgtm/StarNexus/releases/latest/download/StarNexus.exe) · [版本记录](https://github.com/chenyang33333333-lgtm/StarNexus/releases) · [反馈问题](https://github.com/chenyang33333333-lgtm/StarNexus/issues) · [CLI 与 MCP](docs/AGENT.md)
 
----
+下载后双击 `StarNexus.exe`。应用自带 Java 运行时，首次启动需要解包。公开版 2.5.1 未签名。
+
+## Windows 数据迁移（当前源码版）
+
+首次运行前，请完全退出旧版（包括托盘），并备份旧配置。新版复制并逐文件核对配置，保留旧目录。新目录已经存在时优先使用新目录，两个版本之后的更改不会自动同步。
+
+| 用途 | 新目录 | 旧目录 |
+| --- | --- | --- |
+| 设置、收藏、数据库 | `%APPDATA%\StarNexus\Profile` | `%APPDATA%\Komi-Store` |
+| 下载位置记录、翻译缓存 | `%LOCALAPPDATA%\StarNexus\Storage` | `%LOCALAPPDATA%\GithubStore` |
+| 新运行日志 | `%LOCALAPPDATA%\StarNexus\logs` | `%LOCALAPPDATA%\Komi-Store\logs` |
+
+已下载文件和旧日志留在原处。备份时排除临时凭证文件 `agent-session`。如果旧文件被锁定，请退出占用程序后重启星枢。恢复旧版时使用保留的旧目录。
+
+## 开发与来源
+
+StarNexus 基于 [Komi Store](https://github.com/komi-store/komi-store) 开发，原项目名为 Zentra。请保留[许可信息](LICENSE)。开发说明见[交接文档](HANDOFF.md)、[开发约定](AGENTS.md)、[计划](docs/REFACTOR_PLAN.md)和[开发日志](DEVLOG.md)。
+
+<details>
+<summary>上游 Komi Store 原始介绍、贡献者及下载说明（仅适用于上游项目）</summary>
 
 <div align="center">
   <br/>
@@ -220,3 +241,5 @@ By using Komi Store, you understand and agree that you install and run any downl
 your own risk.
 This project does not review, validate, or guarantee that any installer is safe, free of malware, or
 fit for any particular purpose.
+
+</details>

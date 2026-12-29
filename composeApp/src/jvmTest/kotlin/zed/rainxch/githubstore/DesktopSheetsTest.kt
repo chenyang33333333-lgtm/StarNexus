@@ -272,15 +272,17 @@ class DesktopSheetsTest {
             releaseTag = "v1", filePath = null, installPolicy = InstallPolicy.DeferUntilUserAction,
             stage = DownloadStage.Paused, progressPercent = 32, requireReviewedAsset = true,
         )
-        for (empty in listOf(true, false)) {
+        for (row in listOf(null, task, task.copy(stage = DownloadStage.Failed, errorMessage = "Checksum mismatch"))) {
+            val empty = row == null
             var height = 0
             val clicked = mutableListOf<Pair<String, Boolean>>()
             val scene = ImageComposeScene(width = 480, height = 420) {
                 Column(Modifier.fillMaxWidth()) {
                     Column(Modifier.onSizeChanged { height = it.height }) {
                         QueueRows(
-                            if (empty) emptyList() else listOf(task), rememberLazyListState(),
-                            mapOf(task.stage to "Paused"), mapOf(task.stage to "Resume"), "Empty", "Remove",
+                            listOfNotNull(row), rememberLazyListState(),
+                            mapOf(task.stage to "Paused", DownloadStage.Failed to "Failed"),
+                            mapOf(task.stage to "Resume", DownloadStage.Failed to "Retry"), "Empty", "Remove",
                         ) { item, remove -> clicked.add(item.id to remove) }
                     }
                 }

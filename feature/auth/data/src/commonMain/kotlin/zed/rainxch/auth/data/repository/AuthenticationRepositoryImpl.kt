@@ -58,7 +58,7 @@ class AuthenticationRepositoryImpl(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    throw AuthException.Unreachable(e)
+                    throw if (e is TimeoutException) AuthException.Unreachable(e) else e.toAuthException()
                 }
                 return@withContext DeviceFlowStart(dto.toDomain(), AuthPath.Direct)
             }

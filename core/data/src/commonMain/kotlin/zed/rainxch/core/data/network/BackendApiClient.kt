@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -55,17 +56,22 @@ class BackendApiClient(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
 
+    private val initialProxy = proxyConfigFlow.value
+
     @Volatile
-    private var httpClient: HttpClient = buildClient(proxyConfigFlow.value)
+    private var httpClient: HttpClient = buildClient(initialProxy)
 
     init {
         proxyConfigFlow
-            .drop(1)
+            // 先对比创建客户端时的配置，避免漏掉协程订阅前的代理变化。
+            .onStart { emit(initialProxy) }
             .distinctUntilChanged()
+            .drop(1)
             .onEach { config ->
                 mutex.withLock {
-                    httpClient.close()
+                    val previous = httpClient
                     httpClient = buildClient(config)
+                    previous.close()
                 }
             }.launchIn(scope)
     }

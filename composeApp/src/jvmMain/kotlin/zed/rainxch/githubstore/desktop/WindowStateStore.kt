@@ -47,10 +47,7 @@ object WindowStateStore {
                     File(home, "Library/Application Support/Komi-Store")
                 }
 
-                DesktopOs.isWindows -> {
-                    val appData = System.getenv("APPDATA")?.let(::File) ?: File(home, "AppData/Roaming")
-                    File(appData, "Komi-Store")
-                }
+                DesktopOs.isWindows -> zed.rainxch.core.data.local.DesktopAppDataPaths.appDataDir()
 
                 else -> {
                     val xdg =

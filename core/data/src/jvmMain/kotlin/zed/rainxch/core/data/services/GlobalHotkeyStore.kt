@@ -29,7 +29,7 @@ class GlobalHotkeyStore internal constructor(
         val properties = Properties()
         properties.setProperty(KEY_ENABLED, preference.enabled.toString())
         properties.setProperty(KEY_COMBO, preference.combo.serialize())
-        file.outputStream().use { properties.store(it, "Zentra global search hotkey") }
+        file.outputStream().use { properties.store(it, "StarNexus global search hotkey") }
     }
 
     private companion object {

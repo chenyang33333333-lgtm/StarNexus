@@ -1,6 +1,7 @@
 package zed.rainxch.githubstore
 
 import androidx.compose.material3.Text
+import zed.rainxch.core.presentation.components.surfaces.AgentConfig
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import org.jetbrains.compose.resources.getString
@@ -23,10 +24,12 @@ internal class AgentSession(private val directory: () -> File) {
     private var server: ServerSocket? = null
     private var job: Job? = null
 
-    fun config(): String {
-        val args = File("composeApp/build/desktop-launch/cli.args").absoluteFile
-        if (!args.isFile) return "StarNexus · :composeApp:desktopLaunchClasspath"
-        val executable = File(System.getProperty("java.home"), "bin/java.exe").absolutePath
+    fun config(
+        args: File = File("composeApp/build/desktop-launch/cli.args").absoluteFile,
+        java: File = File(System.getProperty("java.home"), "bin/java.exe"),
+    ): AgentConfig? {
+        if (!args.isFile || !java.isFile || args.length() == 0L) return null
+        val executable = java.absolutePath
         val toml = "[mcp_servers.starnexus]\ncommand = ${JsonPrimitive(executable)}\nargs = [${JsonPrimitive("@" + args.absolutePath)}, \"mcp\"]"
         val json = buildJsonObject {
             putJsonObject("mcpServers") {
@@ -36,7 +39,7 @@ internal class AgentSession(private val directory: () -> File) {
                 }
             }
         }.toString()
-        return "Codex · TOML\n$toml\n\nMCP · JSON\n$json"
+        return AgentConfig(toml, json)
     }
 
     fun available() = runCatching {
@@ -44,13 +47,17 @@ internal class AgentSession(private val directory: () -> File) {
         ProcessHandle.of(pid).orElse(null)?.isAlive == true
     }.getOrDefault(false)
 
-    fun call(op: String, value: String): JsonObject {
+    suspend fun probe(): Boolean = withContext(Dispatchers.IO) {
+        runCatching { call("ping", "", 1800) == reply("ok") }.getOrDefault(false)
+    }
+
+    fun call(op: String, value: String, timeout: Int = 100000): JsonObject {
         if (!available()) return reply("desktop_required")
         val (_, port, token) = session.readLines()
         return java.nio.channels.SocketChannel.open().use { channel ->
             val socket = channel.socket()
             socket.connect(InetSocketAddress(local, port.toInt()), 1500)
-            socket.soTimeout = 100000
+            socket.soTimeout = timeout
             socket.getOutputStream().bufferedWriter(Charsets.UTF_8).apply {
                 write("$token\n$op\n$value\n")
                 flush()
@@ -95,6 +102,10 @@ internal class AgentSession(private val directory: () -> File) {
                         if (line(36) != token) return@runCatching
                         val op = line(16)
                         val value = line(200)
+                        if (op == "ping" && value.isEmpty()) {
+                            peer.getOutputStream().write((reply("ok").toString() + "\n").toByteArray())
+                            return@runCatching
+                        }
                         if (!StarCli.valid(op, value)) return@runCatching
                         val result = try {
                             process(peer, input) { handler(op, value) }

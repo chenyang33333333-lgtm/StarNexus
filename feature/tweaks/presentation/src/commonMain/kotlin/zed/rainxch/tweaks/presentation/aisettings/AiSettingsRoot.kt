@@ -133,21 +133,60 @@ private fun AiSettingsScreen(
         if (tools != null) {
             var expanded by remember { mutableStateOf(false) }
             KomiButton(
-                label = stringResource(Res.string.sn_ai_agents) + " · " + tools.size + " ▾",
+                label = stringResource(Res.string.sn_ai_agents) + " · " + tools.size + if (expanded) " ▴" else " ▾",
                 onClick = { expanded = !expanded },
                 variant = KomiButtonVariant.Tonal,
             )
             if (expanded) {
                 KomiText(text = stringResource(Res.string.sn_ai_probe), role = KomiTextRole.Body)
                 desktop.toggleBridge?.let { toggle ->
-                    var details by remember { mutableStateOf("") }
+                    var details by remember(desktop.bridgeEnabled) { mutableStateOf("") }
+                    var configOpen by remember { mutableStateOf(false) }
+                    var probe by remember(desktop.bridgeEnabled) {
+                        mutableStateOf(if (desktop.bridgeEnabled) Res.string.sn_link_status else Res.string.sn_link_closed)
+                    }
+                    KomiText(text = stringResource(probe), role = KomiTextRole.Label)
                     KomiText(text = stringResource(Res.string.sn_bridge_note), role = KomiTextRole.Body)
                     KomiButton(
                         label = stringResource(if (desktop.bridgeEnabled) Res.string.sn_bridge_off else Res.string.sn_bridge_on),
                         onClick = toggle,
                         variant = KomiButtonVariant.Tonal,
                     )
-                    KomiButton(label = stringResource(Res.string.sn_bridge_config), onClick = { details = desktop.bridgeConfig() })
+                    if (desktop.bridgeEnabled) {
+                        KomiButton(
+                            label = stringResource(Res.string.sn_link_check),
+                            enabled = probe != Res.string.sn_link_busy,
+                            onClick = {
+                                probe = Res.string.sn_link_busy
+                                scope.launch {
+                                    probe = if (desktop.probeBridge()) Res.string.sn_link_ok else Res.string.sn_link_fail
+                                }
+                            },
+                        )
+                    }
+                    KomiButton(label = stringResource(Res.string.sn_bridge_config), onClick = { configOpen = !configOpen })
+                    if (configOpen) {
+                        val config = remember { desktop.bridgeConfig() }
+                        if (config == null) {
+                            KomiText(text = stringResource(Res.string.sn_link_missing), role = KomiTextRole.Body)
+                        } else {
+                            var feedback by remember { mutableStateOf("") }
+                            val copied = stringResource(Res.string.sn_link_copied)
+                            val failed = stringResource(Res.string.sn_link_error)
+                            val copy = stringResource(Res.string.sn_link_copy)
+                            for ((format, snippet) in listOf("Codex · TOML" to config.toml, "MCP · JSON" to config.json)) {
+                                KomiButton(
+                                    label = "$copy $format",
+                                    variant = KomiButtonVariant.Tonal,
+                                    onClick = { feedback = if (desktop.copyConfig(snippet)) "$format · $copied" else failed },
+                                )
+                                androidx.compose.foundation.text.selection.SelectionContainer {
+                                    KomiText(text = snippet, role = KomiTextRole.Caption)
+                                }
+                            }
+                            if (feedback.isNotEmpty()) KomiText(text = feedback, role = KomiTextRole.Label)
+                        }
+                    }
                     KomiButton(label = stringResource(Res.string.sn_bridge_history), onClick = { details = desktop.bridgeHistory() })
                     if (details.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer {
                         KomiText(text = details, role = KomiTextRole.Caption)

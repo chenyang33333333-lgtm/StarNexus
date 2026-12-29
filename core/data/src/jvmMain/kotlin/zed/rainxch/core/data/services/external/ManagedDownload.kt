@@ -77,7 +77,7 @@ object ManagedDownload {
         require(supported(plan.row))
         require(backup.parentFile == plan.destination && UpdateBackup.verify(backup, plan.snapshot).intact)
         val asset = requireNotNull(plan.row.check.asset)
-        val base = "Zentra-update-" + UUID.randomUUID()
+        val base = "StarNexus-update-" + UUID.randomUUID()
         val name = pendingName(plan.row)
         val pending = fetch(name)
         require(pending.name == name && Files.isRegularFile(pending.toPath(), LinkOption.NOFOLLOW_LINKS))

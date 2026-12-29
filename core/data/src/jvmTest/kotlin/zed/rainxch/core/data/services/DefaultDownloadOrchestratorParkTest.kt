@@ -78,6 +78,34 @@ class DefaultDownloadOrchestratorParkTest {
     )
 
     @Test
+    fun changedDuringInstallWaitIsBlockedAndSlotReleased() = runBlocking {
+        val repo = RecordingInstalledAppsRepository()
+        repo.tracked = trackedRow().copy(
+            pendingInstallFilePath = parkedPath,
+            pendingInstallAssetDigest = "sha256:" + "a".repeat(64),
+        )
+        var claimed = false
+        var released = false
+        val serializer = object : SystemInstallSerializer by SettledSystemInstallSerializer {
+            override suspend fun awaitFreeAndMarkPending(packageName: String, timeoutMs: Long) {
+                claimed = true
+            }
+            override fun markCompleted(packageName: String) {
+                released = true
+            }
+        }
+        val verifier = object : DigestVerifier by FakeDigestVerifier {
+            override suspend fun verify(filePath: String, expectedDigest: String): String? =
+                if (claimed) "changed" else null
+        }
+        val queue = orchestrator(repo, this, installer = SettlingInstaller(InstallOutcome.COMPLETED),
+            serializer = serializer, verifier = verifier)
+        assertEquals(null, queue.installPending("net.cozic.joplin"))
+        assertTrue(claimed && released)
+        assertTrue(repo.pendingInstallFilePathWrites.isEmpty())
+    }
+
+    @Test
     fun restoredPendingInstallMustMatchThePersistedDigest() = runBlocking {
         val repository = RecordingInstalledAppsRepository()
         repository.tracked = trackedRow().copy(

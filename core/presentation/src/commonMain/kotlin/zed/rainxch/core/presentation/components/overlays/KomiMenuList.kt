@@ -1,8 +1,6 @@
 package zed.rainxch.core.presentation.components.overlays
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
 import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
 import zed.rainxch.core.presentation.components.surfaces.GlassMode
 import zed.rainxch.core.presentation.components.surfaces.glassEdge
@@ -86,14 +84,16 @@ internal fun ClassicMenuList(
         modifier = modifier.then(if (inPopup) Modifier.width(IntrinsicSize.Max) else Modifier.fillMaxWidth()),
         verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing),
     ) {
+        val colors = LocalPersonality.current.colors
+        val mode = LocalGlassMode.current
+        val glass = inPopup && mode != GlassMode.OFF
+        val alpha = mode.overlayAlpha(colors.isDark, colors.background == androidx.compose.ui.graphics.Color.Black)
         groups.forEachIndexed { groupIndex, items ->
             DropdownMenuGroup(
                 shapes = MenuDefaults.groupShape(groupIndex, groups.size),
-                modifier = Modifier.fillMaxWidth().then(
-                    if (inPopup && LocalGlassMode.current != GlassMode.OFF && groups.size == 1) {
-                        Modifier.border(glassEdge(LocalPersonality.current.colors), RoundedCornerShape(18.dp))
-                    } else Modifier,
-                ),
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = if (glass) colors.surfaceContainerHigh.copy(alpha = alpha) else MenuDefaults.containerColor,
+                border = if (glass) glassEdge(colors) else null,
                 shadowElevation = if (inPopup) MenuDefaults.ShadowElevation else 0.dp,
             ) {
                 items.forEachIndexed { index, item ->

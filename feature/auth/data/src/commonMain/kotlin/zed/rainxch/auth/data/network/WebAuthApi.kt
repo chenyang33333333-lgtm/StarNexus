@@ -42,13 +42,9 @@ class WebAuthApi(
             }
         val text = res.bodyAsText()
         if (!res.status.isSuccess()) {
-            val errorBody =
-                runCatching {
-                    json.decodeFromString(ErrorResponse.serializer(), text).error
-                }.getOrNull() ?: text.take(200)
             throw BackendHttpException(
                 statusCode = res.status.value,
-                message = "auth/register HTTP ${res.status.value}: $errorBody",
+                message = "auth/register HTTP ${res.status.value}",
             )
         }
         return json.decodeFromString(RegisterResponse.serializer(), text).authUrl
@@ -62,13 +58,9 @@ class WebAuthApi(
             }
         val text = res.bodyAsText()
         if (!res.status.isSuccess()) {
-            val errorBody =
-                runCatching {
-                    json.decodeFromString(ErrorResponse.serializer(), text).error
-                }.getOrNull() ?: text.take(200)
             throw BackendHttpException(
                 statusCode = res.status.value,
-                message = "oauth/handoff HTTP ${res.status.value}: $errorBody",
+                message = "oauth/handoff HTTP ${res.status.value}",
             )
         }
         return json.decodeFromString(HandoffResponse.serializer(), text).accessToken
@@ -92,9 +84,4 @@ private data class RegisterResponse(
 @Serializable
 private data class HandoffResponse(
     @SerialName("access_token") val accessToken: String,
-)
-
-@Serializable
-private data class ErrorResponse(
-    @SerialName("error") val error: String,
 )

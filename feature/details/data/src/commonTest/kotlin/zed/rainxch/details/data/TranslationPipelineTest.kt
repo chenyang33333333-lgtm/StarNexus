@@ -43,6 +43,39 @@ class TranslationPipelineTest {
     }
 
     @Test
+    fun stalledPrimaryLeavesTimeForBackup() = runBlocking {
+        val pipeline = TranslationPipeline({ null }, budgetMillis = 600)
+        val calls = mutableListOf<TranslationProvider>()
+        val answer = pipeline.run("Editor", "zh-TW", "auto", chain) {
+            calls.add(it)
+            if (it == primary) kotlinx.coroutines.awaitCancellation()
+            translated
+        }
+        assertEquals(chain, calls)
+        assertEquals(translated, answer)
+        assertEquals("failed", pipeline.status(primary))
+    }
+
+    @Test
+    fun invalidCachedPageIsReplacedAndLanguageIsIsolated() = runBlocking {
+        val dir = Files.createTempDirectory("sn-recover").toFile()
+        try {
+            val pipeline = TranslationPipeline(dir::getPath)
+            suspend fun lookup(tag: String, value: String) = pipeline.run("Editor", tag, "auto", listOf(primary)) {
+                TranslationResult(value, "en")
+            }.translatedText
+            assertEquals("编辑器", lookup("zh-CN", "编辑器"))
+            dir.listFiles()!!.single().writeText("en\n\uFEFF <html>gateway</html>")
+            assertEquals("修复", lookup("zh-CN", "修复"))
+            assertEquals("編輯器", lookup("zh-TW", "編輯器"))
+            assertEquals("修复", lookup("zh-CN", "未命中"))
+        } finally {
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
+    }
+
+    @Test
     fun rejectsChallengeAndReportsBackupStatus() = runBlocking {
         val pipeline = TranslationPipeline({ null })
         assertEquals("unknown", pipeline.status(primary))

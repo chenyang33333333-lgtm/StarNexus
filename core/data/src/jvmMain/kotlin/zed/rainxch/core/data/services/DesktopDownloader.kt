@@ -175,7 +175,7 @@ class DesktopDownloader(
             val partFile = File(dir, PartialNaming.part(safeName))
             val metaFile = File(dir, PartialNaming.meta(safeName))
 
-            Logger.d { "Starting download: $url (id=$downloadId, partial=${partFile.name})" }
+            Logger.d { "Starting download: $safeName (id=$downloadId)" }
 
             val lock = nameLocks.computeIfAbsent(safeName) { Mutex() }
             lock.withLock {
@@ -214,6 +214,9 @@ class DesktopDownloader(
                             throw e
                         } catch (e: Exception) {
                             coroutineContext.ensureActive()
+                            if (e is DestinationFailure || e is java.nio.file.FileSystemException ||
+                                e is java.io.FileNotFoundException
+                            ) throw e
                             if (!PartialRetry.hasAttemptsLeft(attemptsMade + 1)) {
                                 Logger.e(e) {
                                     "Download failed after ${PartialRetry.MAX_ATTEMPTS} attempts"
@@ -258,6 +261,20 @@ class DesktopDownloader(
             require(metaFile.length() <= MAX_IDENTITY_FILE_BYTES)
         }
         val stored = readIdentity(metaFile)
+        val size = identity?.size?.takeIf { it > 0 }
+        val digest = identity?.digest
+        // 断电可能发生在最后一块写完、改名前。只有完整核对身份和摘要才可直接提交。
+        if (folders != null && size != null && !digest.isNullOrBlank() &&
+            stored == PartialIdentity(identity.assetId, digest, size) &&
+            partFile.isFile && partFile.length() == size && !destination.exists() &&
+            digestVerifier.verify(partFile.absolutePath, digest) == null
+        ) {
+            coroutineContext.ensureActive()
+            moveAtomic(partFile, destination)
+            metaFile.delete()
+            emit(DownloadProgress(size, size, 100))
+            return
+        }
         val reusable =
             (
                 !managed || (
@@ -305,6 +322,10 @@ class DesktopDownloader(
             return
         }
 
+        if (folders != null && destination.exists() && !digest.isNullOrBlank()) {
+            throw DestinationFailure("目标已有不同内容的同名文件，请移走原文件或更换下载目录")
+        }
+        if (size != null) checkSpace(destination, size - resumeFrom)
         if (resumeFrom == 0L && identity != null && identity.digest != null) {
             segmentedAttempt(
                 client = client,
@@ -354,6 +375,12 @@ class DesktopDownloader(
                     throw PartialRestart()
                 }
 
+                if (size != null && total != null && size != total) {
+                    throw DestinationFailure("下载大小与发布记录不符，请刷新版本后重试")
+                }
+                val base = if (decision == RangeDecision.APPEND) resumeFrom else 0L
+                val limit = size ?: total
+                if (limit != null) checkSpace(destination, limit - base)
                 writeIdentity(
                     metaFile,
                     identity?.let {
@@ -367,7 +394,6 @@ class DesktopDownloader(
 
                 val append = decision == RangeDecision.APPEND
                 if (!append) partFile.delete()
-                val base = if (append) resumeFrom else 0L
 
                 response.body.byteStream().use { input ->
                     BufferedOutputStream(FileOutputStream(partFile, append), DEFAULT_BUFFER_SIZE).use { output ->
@@ -376,6 +402,9 @@ class DesktopDownloader(
                         var downloaded = base
                         var bytesRead: Int
                         while (input.read(buffer).also { bytesRead = it } != -1) {
+                            if (limit != null && bytesRead > limit - downloaded) {
+                                throw DestinationFailure("下载内容超出预期大小，已停止写入")
+                            }
                             output.write(buffer, 0, bytesRead)
                             downloaded += bytesRead
                             val percent =
@@ -394,12 +423,13 @@ class DesktopDownloader(
                         "Download produced empty file: ${partFile.absolutePath}",
                     )
                 }
-                if (total != null && total > 0L && finalLength != total) {
+                if (limit != null && limit > 0L && finalLength != limit) {
                     throw kotlinx.io.IOException(
-                        "Incomplete download: got $finalLength of $total bytes",
+                        "Incomplete download: got $finalLength of $limit bytes",
                     )
                 }
 
+                coroutineContext.ensureActive()
                 moveAtomic(partFile, destination)
                 metaFile.delete()
 
@@ -554,10 +584,30 @@ class DesktopDownloader(
             null
         }
 
+    private class DestinationFailure(message: String) : java.io.IOException(message)
+
+    private fun checkSpace(destination: File, remaining: Long) {
+        if (remaining > 0 && destination.parentFile.usableSpace < remaining) {
+            throw DestinationFailure("下载磁盘空间不足或不可用，请检查磁盘后重试")
+        }
+    }
+
     private fun moveAtomic(
         source: File,
         target: File,
     ) {
+        if (folders != null) {
+            // 自选目录中即便在下载期间出现同名文件也不能覆盖。
+            try {
+                Files.move(source.toPath(), target.toPath())
+            } catch (_: java.nio.file.FileAlreadyExistsException) {
+                if (!Files.isRegularFile(target.toPath(), LinkOption.NOFOLLOW_LINKS) ||
+                    Files.mismatch(source.toPath(), target.toPath()) != -1L
+                ) throw DestinationFailure("目标文件已存在，请移走原文件或更换下载目录")
+                Files.delete(source.toPath())
+            }
+            return
+        }
         try {
             Files.move(
                 source.toPath(),

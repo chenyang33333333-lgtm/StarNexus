@@ -90,6 +90,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_runtime_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_setup_list
 import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
+import zed.rainxch.githubstore.core.presentation.res.sn_self_update
 import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
 import zed.rainxch.githubstore.desktop.TrayAppearance
 import zed.rainxch.githubstore.desktop.TraySupport
@@ -124,6 +125,7 @@ fun main(args: Array<String>) {
     Security.setProperty("networkaddress.cache.ttl", "30")
     Security.setProperty("networkaddress.cache.negative.ttl", "5")
 
+    zed.rainxch.core.data.local.DesktopAppDataPaths.initializeWindowsProfile()
     initKoin()
 
     // title/MenuBar compose outside App() and never recompose, so apply the stored language first.
@@ -361,6 +363,10 @@ fun main(args: Array<String>) {
             },
         ) {
             val owner = window
+            LaunchedEffect(owner) {
+                kotlinx.coroutines.delay(5000)
+                StarUpdates.checkRelease(automatic = true)
+            }
             val setupQueue = remember(owner) { SetupQueueDialog() }
             DisposableEffect(owner) {
                 mainWindow = owner
@@ -386,7 +392,15 @@ fun main(args: Array<String>) {
             val commands = zed.rainxch.core.presentation.components.surfaces.DesktopCommands(
                 bridgeEnabled = connected,
                 bridgeHistory = AgentBridge::history,
-                bridgeConfig = AgentBridge::config,
+                bridgeConfig = { AgentBridge.config() },
+                probeBridge = AgentBridge::probe,
+                copyConfig = { text ->
+                    runCatching {
+                        java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(
+                            java.awt.datatransfer.StringSelection(text), null,
+                        )
+                    }.isSuccess
+                },
                 toggleBridge = if (!DesktopOs.isWindows) null else ({
                     if (connected) {
                         AgentBridge.stop()
@@ -463,6 +477,7 @@ fun main(args: Array<String>) {
                     Res.string.zentra_collection_title to { desktopScope.launch { owner.favoriteCollections() } },
                     Res.string.zentra_zip_title to { desktopScope.launch { owner.extractPortableZip() } },
                     Res.string.zentra_portable_title to { desktopScope.launch { owner.managePortableApps() } },
+                    Res.string.sn_self_update to { desktopScope.launch { StarUpdates.checkRelease() } },
                     Res.string.zentra_updates_title to { desktopScope.launch { owner.checkManagedUpdates() } },
                     Res.string.zentra_backup_title to { desktopScope.launch { owner.manageBackups() } },
                     Res.string.zentra_queue_title to { desktopScope.launch { setupQueue.show() } },

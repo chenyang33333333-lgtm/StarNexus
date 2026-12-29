@@ -122,7 +122,7 @@ class UpdateBackupTest {
         folder.resolve("设置.ini").writeText("value=2")
         assertFailsWith<IllegalArgumentException> { UpdateBackup.recoverSettings(folder, root, snapshot, settings) }
         assertFailsWith<IllegalArgumentException> { UpdateBackup.recoverSettings(folder, root, snapshot, emptyList()) }
-        assertFalse(root.list()!!.any { it.startsWith("Zentra-restored-") })
+        assertFalse(root.list()!!.any { it.startsWith("StarNexus-restored-") })
     }
 
     @Test

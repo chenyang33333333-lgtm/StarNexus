@@ -1,7 +1,6 @@
 package zed.rainxch.auth.data.network
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.timeout
@@ -20,12 +19,12 @@ import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.json.Json
 import zed.rainxch.auth.domain.repository.RejectedKind
 import zed.rainxch.core.data.dto.GithubDeviceStartDto
@@ -34,29 +33,44 @@ import zed.rainxch.core.data.dto.GithubDeviceTokenSuccessDto
 import zed.rainxch.core.data.network.createPlatformHttpClient
 import zed.rainxch.core.domain.model.settings.ProxyConfig
 
-private const val HEADER_REQUEST_ID = "X-Request-ID"
-private const val REQUEST_TIMEOUT_MS = 60_000L
+private const val REQUEST_TIMEOUT_MS = 12_000L
+private val authJson = Json { ignoreUnknownKeys = true }
+
+// 只向上层传递已知的授权状态，不拼接服务端返回的描述、设备码或响应正文。
+internal fun devicePollError(status: Int, body: String): Exception {
+    if (status == 429) return IllegalStateException("slow_down")
+    if (status in 500..599 || status == 408) return java.io.IOException("GitHub HTTP $status")
+    val code = runCatching {
+        authJson.decodeFromString(GithubDeviceTokenErrorDto.serializer(), body).error
+    }.getOrNull()
+    return when (code) {
+        "authorization_pending", "slow_down", "access_denied" -> IllegalStateException(code)
+        "expired_token", "expired_device_code", "token_expired", "bad_verification_code",
+        "incorrect_device_code" -> IllegalStateException("expired_token")
+        else -> IllegalStateException("GitHub device authorization HTTP $status")
+    }
+}
 
 class GitHubAuthApi(
     proxyConfigFlow: StateFlow<ProxyConfig>,
     appScope: CoroutineScope,
 ) {
-    private val json =
-        Json {
-            ignoreUnknownKeys = true
-            isLenient = true
-        }
+    private val json = authJson
+
+    private val initialProxy = proxyConfigFlow.value
 
     @Volatile
-    private var currentHttp: HttpClient = buildHttp(proxyConfigFlow.value)
+    private var currentHttp: HttpClient = buildHttp(initialProxy)
 
     @Volatile
-    private var currentValidationHttp: HttpClient = buildValidationHttp(proxyConfigFlow.value)
+    private var currentValidationHttp: HttpClient = buildValidationHttp(initialProxy)
 
     init {
         proxyConfigFlow
-            .drop(1)
+            // 先对比创建客户端时的配置，避免漏掉协程订阅前的代理变化。
+            .onStart { emit(initialProxy) }
             .distinctUntilChanged()
+            .drop(1)
             .onEach { config ->
                 val previousHttp = currentHttp
                 val previousValidationHttp = currentValidationHttp
@@ -73,18 +87,13 @@ class GitHubAuthApi(
 
     private fun buildHttp(proxyConfig: ProxyConfig): HttpClient =
         createPlatformHttpClient(proxyConfig).config {
+            followRedirects = false
             install(ContentNegotiation) { json(json) }
 
             install(HttpTimeout) {
                 requestTimeoutMillis = REQUEST_TIMEOUT_MS
                 connectTimeoutMillis = 30_000
                 socketTimeoutMillis = 30_000
-            }
-
-            install(HttpRequestRetry) {
-                retryOnServerErrors(maxRetries = 2)
-                retryOnException(maxRetries = 2, retryOnTimeout = true)
-                exponentialDelay()
             }
         }
 
@@ -100,7 +109,7 @@ class GitHubAuthApi(
         }
 
     suspend fun startDeviceFlowDirect(clientId: String): GithubDeviceStartDto =
-        withRetry(maxAttempts = 3, initialDelay = 1000) {
+        run {
             val res =
                 http.post("https://github.com/login/device/code") {
                     accept(ContentType.Application.Json)
@@ -118,28 +127,15 @@ class GitHubAuthApi(
             val status = res.status
             val text = res.bodyAsText()
 
-            if (status !in HttpStatusCode.OK..HttpStatusCode.MultipleChoices) {
-                error(
-                    buildString {
-                        append("GitHub device/code HTTP ")
-                        append(status.value)
-                        append(" ")
-                        append(status.description)
+            if (!status.isSuccessLike()) throw BackendHttpException(status.value, "GitHub device/code HTTP ${status.value}")
+            decodeStart(text)
+        }
 
-                    },
-                )
-            }
-
-            try {
-                json.decodeFromString(GithubDeviceStartDto.serializer(), text)
-            } catch (_: Throwable) {
-                try {
-                    val err = json.decodeFromString(GithubDeviceTokenErrorDto.serializer(), text)
-                    error("${err.error}: ${err.errorDescription ?: ""}".trim())
-                } catch (_: Throwable) {
-                    error("GitHub 授权响应格式异常")
-                }
-            }
+    private fun decodeStart(text: String): GithubDeviceStartDto =
+        try {
+            json.decodeFromString(GithubDeviceStartDto.serializer(), text)
+        } catch (_: kotlinx.serialization.SerializationException) {
+            error("GitHub 授权响应格式异常")
         }
 
     suspend fun pollDeviceTokenDirect(
@@ -171,34 +167,7 @@ class GitHubAuthApi(
             val status = res.status
             val text = res.bodyAsText()
 
-            if (status.value == 429) return Result.failure(IllegalStateException("slow_down"))
-            if (status.value in 500..599) return Result.failure(java.io.IOException("GitHub HTTP ${status.value}"))
-            if (status !in HttpStatusCode.OK..HttpStatusCode.MultipleChoices) {
-                return Result.failure(
-                    IllegalStateException(
-                        "GitHub access_token HTTP ${status.value} ${status.description}",
-                    ),
-                )
-            }
-
-            try {
-                val ok = json.decodeFromString(GithubDeviceTokenSuccessDto.serializer(), text)
-
-                Result.success(ok)
-            } catch (_: Throwable) {
-                val err = json.decodeFromString(GithubDeviceTokenErrorDto.serializer(), text)
-                val message =
-                    buildString {
-                        append(err.error)
-                        val desc = err.errorDescription
-                        if (!desc.isNullOrBlank()) {
-                            append(": ")
-                            append(desc)
-                        }
-                    }
-
-                Result.failure(IllegalStateException(message))
-            }
+            parsePoll(status, text)
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {
@@ -217,39 +186,20 @@ class GitHubAuthApi(
                 }
             }
         val status = res.status
-        val requestId = res.headers[HEADER_REQUEST_ID]
-        val text = res.bodyAsText()
-        if (!status.isSuccessLike()) {
-            throw BackendHttpException(
-                statusCode = status.value,
-                message =
-                    "Backend device/start HTTP ${status.value} " +
-                        "${requestId.asRequestIdTag()}. Body: ${text.take(300)}",
-            )
-        }
-        return try {
-            json.decodeFromString(GithubDeviceStartDto.serializer(), text)
-        } catch (_: Throwable) {
+        if (!status.isSuccessLike()) throw BackendHttpException(status.value, "Backend device/start HTTP ${status.value}")
+        return decodeStart(res.bodyAsText())
+    }
+
+    private fun parsePoll(status: HttpStatusCode, text: String): Result<GithubDeviceTokenSuccessDto> {
+        if (status.isSuccessLike()) {
             try {
-                val err = json.decodeFromString(GithubDeviceTokenErrorDto.serializer(), text)
-                error(
-                    buildString {
-                        append(err.error)
-                        err.errorDescription?.let {
-                            append(": ")
-                            append(it)
-                        }
-                        append(' ')
-                        append(requestId.asRequestIdTag())
-                    }.trim(),
-                )
-            } catch (_: Throwable) {
-                error(
-                    "Unexpected response from backend device/start " +
-                        "${requestId.asRequestIdTag()}: ${text.take(300)}",
-                )
+                val token = json.decodeFromString(GithubDeviceTokenSuccessDto.serializer(), text)
+                if (token.accessToken.isNotBlank()) return Result.success(token)
+            } catch (_: kotlinx.serialization.SerializationException) {
+                // 授权尚未完成时也可能返回 HTTP 200。
             }
         }
+        return Result.failure(devicePollError(status.value, text))
     }
 
     suspend fun pollDeviceTokenViaBackend(
@@ -274,37 +224,10 @@ class GitHubAuthApi(
                     )
                 }
             val status = res.status
-            val requestId = res.headers[HEADER_REQUEST_ID]
-            val text = res.bodyAsText()
-
-            if (!status.isSuccessLike()) {
-                return Result.failure(
-                    BackendHttpException(
-                        statusCode = status.value,
-                        message =
-                            "Backend device/poll HTTP ${status.value} " +
-                                "${status.description} ${requestId.asRequestIdTag()}",
-                    ),
-                )
+            if (status.value in 500..599) {
+                return Result.failure(BackendHttpException(status.value, "Backend device/poll HTTP ${status.value}"))
             }
-
-            try {
-                Result.success(json.decodeFromString(GithubDeviceTokenSuccessDto.serializer(), text))
-            } catch (_: Throwable) {
-                val err = json.decodeFromString(GithubDeviceTokenErrorDto.serializer(), text)
-                val message =
-                    buildString {
-                        append(err.error)
-                        val desc = err.errorDescription
-                        if (!desc.isNullOrBlank()) {
-                            append(": ")
-                            append(desc)
-                        }
-                        append(' ')
-                        append(requestId.asRequestIdTag())
-                    }.trim()
-                Result.failure(IllegalStateException(message))
-            }
+            parsePoll(status, res.bodyAsText())
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {
@@ -345,32 +268,9 @@ class GitHubAuthApi(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PatValidation.Unreachable(e.message ?: "network error")
+            PatValidation.Unreachable("network error")
         }
 
-    private fun HttpStatusCode.isSuccessLike(): Boolean = this in HttpStatusCode.OK..HttpStatusCode.MultipleChoices
+    private fun HttpStatusCode.isSuccessLike(): Boolean = value in 200..299
 
-    private fun String?.asRequestIdTag(): String = if (this.isNullOrBlank()) "(X-Request-ID=<none>)" else "(X-Request-ID=$this)"
-
-    private suspend fun <T> withRetry(
-        maxAttempts: Int = 3,
-        initialDelay: Long = 1000,
-        maxDelay: Long = 5000,
-        factor: Double = 2.0,
-        block: suspend () -> T,
-    ): T {
-        var currentDelay = initialDelay
-        repeat(maxAttempts - 1) { attempt ->
-            try {
-                return block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (attempt == maxAttempts - 2) throw e
-            }
-            delay(currentDelay)
-            currentDelay = (currentDelay * factor).toLong().coerceAtMost(maxDelay)
-        }
-        return block()
-    }
 }

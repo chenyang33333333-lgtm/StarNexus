@@ -468,7 +468,13 @@ internal object DesktopGlass {
                         val hot = button?.model?.let { it.isPressed || it.isRollover } == true
                         val control = button?.getClientProperty("star.control") == true
                         if (control && !hot && !c.hasFocus()) return
-                        val fill = if (hot) selected else if (button != null || c is JScrollPane || c is javax.swing.JTextField) field else base
+                        val fill = when {
+                            button?.model?.isPressed == true -> mix(selected, ink, 12)
+                            hot -> selected
+                            control && c.hasFocus() -> mix(base, tint, 10)
+                            button != null || c is JScrollPane || c is javax.swing.JTextField -> field
+                            else -> base
+                        }
                         val arc = if (mode == GlassMode.OFF) 0 else radius
                         val top = mix(fill, if (dark) tint else Color.WHITE, if (dark) 4 else 85)
                         canvas.paint = if (mode == GlassMode.FULL && !hot) {
@@ -485,7 +491,7 @@ internal object DesktopGlass {
                         }
                         if (c is javax.swing.JMenuBar) {
                             if (mode == GlassMode.FULL) {
-                                canvas.color = Color(255, 255, 255, if (dark) 22 else 120)
+                                canvas.color = Color(255, 255, 255, if (dark) 16 else 100)
                                 canvas.drawLine(x, y, x + width - 1, y)
                             }
                             return

@@ -1009,8 +1009,17 @@ class DefaultDownloadOrchestrator(
         installer.ensurePermissionsOrThrow(ext)
         systemInstallSerializer.awaitFreeAndMarkPending(packageName, timeoutMs = 0L)
         val replaced = entryId != null && _downloads.value[packageName]?.id != entryId
-        if (replaced) systemInstallSerializer.markCompleted(packageName)
-        return !replaced
+        if (replaced) {
+            systemInstallSerializer.markCompleted(packageName)
+            return false
+        }
+        // 等待其他安装任务期间，待安装文件可能已被替换。不要把本机摘要当成发布方摘要。
+        if (expected != null && digestVerifier.verify(filePath, expected) != null) {
+            systemInstallSerializer.markCompleted(packageName)
+            if (entryId != null) markFailed(packageName, "Checksum mismatch", onlyId = entryId)
+            return false
+        }
+        return true
     }
 
     private suspend fun finishStandaloneInstall(

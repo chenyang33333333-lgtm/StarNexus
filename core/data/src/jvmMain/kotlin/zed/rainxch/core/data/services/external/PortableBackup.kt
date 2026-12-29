@@ -117,7 +117,7 @@ object PortableBackup {
         val root = plan.backup?.resolve("data") ?: entry.data
         val dest = parent.toRealPath()
         require(!dest.startsWith(entry.data) && !dest.startsWith(plan.backup ?: root))
-        val prefix = if (plan.backup == null) "Zentra-Backup-" else "Zentra-Restore-"
+        val prefix = if (plan.backup == null) "StarNexus-Backup-" else "StarNexus-Restore-"
         val stage = Files.createTempDirectory(dest, ".zentra-data-")
         try {
             val output = if (plan.backup == null) Files.createDirectory(stage.resolve("data")) else stage

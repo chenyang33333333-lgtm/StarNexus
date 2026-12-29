@@ -10,7 +10,19 @@ import zed.rainxch.core.domain.model.appearance.AccentId
 import zed.rainxch.core.presentation.personality.classic.classicColorScheme
 import zed.rainxch.core.presentation.personality.classic.classicSeedScheme
 
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+
 class ClassicDarkPaletteTest {
+    @Test
+    fun glassOverlaysStayOpaqueOnAmoledAndWhenDisabled() {
+        for (mode in GlassMode.entries) assertEquals(1f, mode.overlayAlpha(true, true))
+        for (dark in listOf(false, true)) {
+            assertEquals(1f, GlassMode.OFF.overlayAlpha(dark, false))
+            assertTrue(GlassMode.FULL.overlayAlpha(dark, false) < GlassMode.LIGHT.overlayAlpha(dark, false))
+        }
+        assertTrue(GlassMode.FULL.overlayAlpha(true, false) > GlassMode.FULL.overlayAlpha(false, false))
+    }
+
     @Test
     fun accentsKeepNeutralSurfacesAndReadableLabels() {
         for (accent in AccentId.entries) {

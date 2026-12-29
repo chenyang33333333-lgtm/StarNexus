@@ -56,9 +56,9 @@ fun createGitHubHttpClient(
             }
 
             install(HttpTimeout) {
-                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                requestTimeoutMillis = 60_000
                 connectTimeoutMillis = 30_000
-                socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                socketTimeoutMillis = 30_000
             }
 
             installGitHubRetry()
@@ -93,10 +93,14 @@ fun createGitHubHttpClient(
             }
         }.also { it.installMirrorRewrite() }
 
+internal fun retryableGitHubRequest(method: HttpMethod): Boolean =
+    method == HttpMethod.Get || method == HttpMethod.Head
+
 private fun HttpClientConfig<*>.installGitHubRetry() {
     install(HttpRequestRetry) {
-        maxRetries = 3
-        retryIf { _, response ->
+        maxRetries = 2
+        retryIf { request, response ->
+            if (!retryableGitHubRequest(request.method)) return@retryIf false
             val code = response.status.value
             if (code == 403) {
                 val remaining = response.headers["X-RateLimit-Remaining"]?.toIntOrNull()
@@ -104,7 +108,8 @@ private fun HttpClientConfig<*>.installGitHubRetry() {
             }
             code in 500..<600
         }
-        retryOnExceptionIf { _, cause ->
+        retryOnExceptionIf { request, cause ->
+            if (!retryableGitHubRequest(request.method) || cause is CancellationException) return@retryOnExceptionIf false
             cause is HttpRequestTimeoutException ||
                 cause is UnresolvedAddressException ||
                 cause is IOException

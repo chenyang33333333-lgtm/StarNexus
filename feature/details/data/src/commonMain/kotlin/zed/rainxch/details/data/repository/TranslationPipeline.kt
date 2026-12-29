@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal class TranslationPipeline(
     private val directory: () -> String?,
+    private val budgetMillis: Long = 20_000L,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val locks = Array(64) { Mutex() }
@@ -73,21 +74,23 @@ internal class TranslationPipeline(
                 }
             }
             var last: Exception? = null
-            for (service in services) {
+            val active = services.distinct().filter { retry || status(it) != "paused" }
+            val perService = (budgetMillis / active.size.coerceAtLeast(1)).coerceAtLeast(1L)
+            for (service in active) {
                 val status = failures[service]
                 if (!retry && status != null && status.first >= 3 && now() - status.second < 30_000) continue
                 try {
-                    val result = try {
-                        kotlinx.coroutines.withTimeoutOrNull(12_000) { request(service) }
-                            ?: throw java.net.SocketTimeoutException()
-                    } catch (e: java.io.IOException) {
-                        delay(500)
-                        kotlinx.coroutines.withTimeoutOrNull(12_000) { request(service) }
-                            ?: throw java.net.SocketTimeoutException()
-                    }
-                    check(result.translatedText.isNotBlank())
-                    check(!result.translatedText.trimStart().startsWith("<!doctype html", ignoreCase = true))
-                    check(!result.translatedText.trimStart().startsWith("<html", ignoreCase = true))
+                    // 同一服务的连接重试共用时间预算，给每个已授权的备用服务保留时间。
+                    val result = kotlinx.coroutines.withTimeoutOrNull(perService) {
+                        try {
+                            kotlinx.coroutines.withTimeoutOrNull(12_000L) { request(service) }
+                                ?: throw java.net.SocketTimeoutException()
+                        } catch (e: java.io.IOException) {
+                            delay(500)
+                            request(service)
+                        }
+                    } ?: throw java.net.SocketTimeoutException()
+                    check(valid(result.translatedText))
                     successful.add(service)
                     failures.remove(service)
                     cachedFile(cacheKey(service.name))?.let { save(it, result) }
@@ -110,13 +113,18 @@ internal class TranslationPipeline(
         }
     }
 
+    private fun valid(text: String): Boolean {
+        val value = text.trimStart { it.isWhitespace() || it == '\uFEFF' }
+        return value.isNotEmpty() && !value.startsWith("<!doctype html", true) && !value.startsWith("<html", true)
+    }
+
     private fun read(file: File?): TranslationResult? {
         if (file == null) return null
         return runCatching {
             if (file.length() !in 1..1_000_000) return null
             val value = file.readText()
             val translated = value.substringAfter('\n', "")
-            if (translated.isBlank()) return null
+            if (!valid(translated)) return null
             TranslationResult(translated, value.substringBefore('\n').ifBlank { null })
         }.getOrNull()
     }
@@ -129,7 +137,7 @@ internal class TranslationPipeline(
                 val temp = File.createTempFile("translation", ".tmp", dir)
                 try {
                     temp.writeText(result.detectedSourceLanguage.orEmpty() + "\n" + result.translatedText)
-                    temp.renameTo(file)
+                    java.nio.file.Files.move(temp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 } finally {
                     temp.delete()
                 }

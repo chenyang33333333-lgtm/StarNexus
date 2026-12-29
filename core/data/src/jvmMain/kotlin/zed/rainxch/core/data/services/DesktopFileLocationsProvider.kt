@@ -8,10 +8,11 @@ import java.nio.file.attribute.PosixFilePermission
 
 class DesktopFileLocationsProvider(
     private val platform: Platform,
-    private val windowsData: File = File(
-        System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home") + "\\AppData\\Local",
-        "GithubStore",
-    ),
+    private val windowsData: File = if (platform == Platform.WINDOWS) {
+        zed.rainxch.core.data.local.DesktopAppDataPaths.windowsStorage
+    } else {
+        File(System.getProperty("user.home"))
+    },
     private val windowsDownloads: File = File(System.getenv("USERPROFILE") ?: System.getProperty("user.home"), "Downloads"),
 ) : FileLocationsProvider {
     override fun appDownloadsDir(): String {

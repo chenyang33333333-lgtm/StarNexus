@@ -24,6 +24,48 @@ internal static class StarNexusPortable {
         }
     }
 
+    private static bool Reusable(string folder, string[] manifest) {
+        try { Verify(folder, manifest); return true; }
+        catch (InvalidDataException) { return false; }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+    }
+
+    // jpackage 的可见窗口属于子进程。仅检查本次缓存内的同名程序。
+    private static bool WindowReady(string executable) {
+        var candidates = Process.GetProcessesByName("StarNexus");
+        try {
+            foreach (var candidate in candidates) {
+                try {
+                    if (candidate.MainWindowHandle != IntPtr.Zero && candidate.MainWindowTitle == "StarNexus" &&
+                        String.Equals(candidate.MainModule.FileName, executable, StringComparison.OrdinalIgnoreCase) &&
+                        candidate.Responding) return true;
+                } catch (InvalidOperationException) { }
+                  catch (System.ComponentModel.Win32Exception) { }
+            }
+            return false;
+        } finally {
+            foreach (var candidate in candidates) candidate.Dispose();
+        }
+    }
+
+    private static volatile string status = "正在检查运行环境…";
+    private static volatile bool finished;
+    private static void Splash() {
+        Application.EnableVisualStyles();
+        using (var form = new Form { Text = "StarNexus · 启动", Width = 360, Height = 114,
+                StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
+                ControlBox = false, Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) })
+        using (var timer = new Timer { Interval = 120 }) {
+            var label = new Label { Left = 20, Top = 15, Width = 310, Text = status };
+            form.Controls.Add(label);
+            form.Controls.Add(new ProgressBar { Left = 20, Width = 310, Top = 43, Height = 6, Style = ProgressBarStyle.Marquee });
+            timer.Tick += delegate { label.Text = status; if (finished) form.Close(); };
+            timer.Start();
+            Application.Run(form);
+        }
+    }
+
     [STAThread]
     private static int Main() {
         try {
@@ -42,19 +84,29 @@ internal static class StarNexusPortable {
                 }
             }
             Directory.CreateDirectory(root);
+            var ui = new System.Threading.Thread(Splash) { IsBackground = true };
+            ui.SetApartmentState(System.Threading.ApartmentState.STA);
+            ui.Start();
             using (var gate = new System.Threading.Mutex(false, @"Local\StarNexus.Portable.Extract")) {
                 try { gate.WaitOne(); } catch (System.Threading.AbandonedMutexException) { }
                 try {
-                    if (!Directory.Exists(folder)) {
+                    bool exists = Directory.Exists(folder);
+                    if (!exists || !Reusable(folder, manifest)) {
+                        status = exists ? "正在修复运行文件…" : "首次启动，正在解包…";
                         string stage = Path.Combine(root, Guid.NewGuid().ToString("N"));
                         using (var payload = assembly.GetManifestResourceStream("app.zip"))
                         using (var archive = new ZipArchive(payload, ZipArchiveMode.Read)) {
                             archive.ExtractToDirectory(stage);
                         }
+                        status = "正在校验新文件…";
                         Verify(stage, manifest);
-                        Directory.Move(stage, folder);
-                    } else {
-                        Verify(folder, manifest);
+                        string backup = folder + ".damaged-" + Guid.NewGuid().ToString("N");
+                        if (exists) Directory.Move(folder, backup);
+                        try { Directory.Move(stage, folder); }
+                        catch {
+                            if (exists && !Directory.Exists(folder)) Directory.Move(backup, folder);
+                            throw;
+                        }
                     }
                 } finally { gate.ReleaseMutex(); }
             }
@@ -62,11 +114,18 @@ internal static class StarNexusPortable {
             start.UseShellExecute = false;
             start.WorkingDirectory = folder;
             start.EnvironmentVariables["STARNEXUS_PORTABLE"] = "1";
+
+            status = "正在打开 StarNexus…";
             using (var process = Process.Start(start)) {
+                for (int i = 0; i < 240 && !process.WaitForExit(250); i++) {
+                    if (WindowReady(start.FileName)) break;
+                }
+                finished = true;
                 process.WaitForExit();
                 return process.ExitCode;
             }
         } catch (Exception error) {
+            finished = true;
             MessageBox.Show(error.Message, "StarNexus", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }

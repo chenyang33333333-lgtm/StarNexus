@@ -26,7 +26,14 @@ import zed.rainxch.core.presentation.personality.model.PersonalityColors
 enum class GlassMode(val cardAlpha: Float, val tabAlpha: Float) {
     FULL(0.62f, 0.86f),
     LIGHT(0.88f, 0.96f),
-    OFF(1f, 1f),
+    OFF(1f, 1f);
+
+    internal fun overlayAlpha(dark: Boolean, amoled: Boolean): Float = when {
+        amoled || this == OFF -> 1f
+        this == LIGHT -> 0.98f
+        dark -> 0.96f
+        else -> 0.92f
+    }
 }
 
 data class GlassWallpaper(val image: androidx.compose.ui.graphics.ImageBitmap, val opacity: Int, val blur: Int)
@@ -51,6 +58,8 @@ class DownloadFolderControls(
 
 class AgentLauncher(val name: String, val path: String, val check: suspend () -> Boolean)
 
+data class AgentConfig(val toml: String, val json: String)
+
 class DesktopCommands(
     val detailPane: DetailPaneMode,
     val selectDetailPane: (DetailPaneMode) -> Unit,
@@ -61,7 +70,9 @@ class DesktopCommands(
     val bridgeEnabled: Boolean = false,
     val toggleBridge: (() -> Unit)? = null,
     val bridgeHistory: () -> String = { "" },
-    val bridgeConfig: () -> String = { "" },
+    val bridgeConfig: () -> AgentConfig? = { null },
+    val probeBridge: suspend () -> Boolean = { false },
+    val copyConfig: (String) -> Boolean = { false },
 )
 
 val LocalDesktopCommands = androidx.compose.runtime.staticCompositionLocalOf<DesktopCommands?> { null }

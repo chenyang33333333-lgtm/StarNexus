@@ -59,6 +59,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_collection_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_portable_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
+import zed.rainxch.githubstore.core.presentation.res.sn_self_update
 import zed.rainxch.githubstore.core.presentation.res.zentra_backup_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_queue_title
 import zed.rainxch.githubstore.core.presentation.res.win_lookup
@@ -236,6 +237,7 @@ fun TweaksDesktopContent(
                             Res.string.pc_review,
                         ),
                         Res.string.nav_update to listOf(
+                            Res.string.sn_self_update,
                             Res.string.zentra_updates_title,
                             Res.string.zentra_backup_title,
                         ),

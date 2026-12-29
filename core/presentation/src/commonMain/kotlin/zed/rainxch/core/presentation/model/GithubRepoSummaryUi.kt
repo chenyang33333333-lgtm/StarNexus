@@ -28,3 +28,13 @@ data class GithubRepoSummaryUi(
     val ratingAverage: Double? = null,
     val ratingCount: Int = 0,
 )
+
+// 直接分享项目页，避免把私有参数或凭据带入分享内容。
+fun repositoryShareUrl(htmlUrl: String): String {
+    val page = htmlUrl.trim().substringBefore('?').substringBefore('#')
+    require(page.startsWith("https://") && page.none { it.isWhitespace() || it.isISOControl() || it == '\\' })
+    val location = page.removePrefix("https://")
+    val host = location.substringBefore('/')
+    require(host.isNotBlank() && '@' !in host && location.substringAfter('/', "").isNotBlank())
+    return page
+}

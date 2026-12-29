@@ -27,6 +27,11 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_history_blocked
 import zed.rainxch.core.domain.system.DownloadStage
 import zed.rainxch.core.domain.system.OrchestratedDownload
 import zed.rainxch.githubstore.core.presentation.res.Res
+import zed.rainxch.githubstore.core.presentation.res.sn_queue_storage
+import zed.rainxch.githubstore.core.presentation.res.sn_queue_conflict
+import zed.rainxch.githubstore.core.presentation.res.sn_queue_integrity
+import zed.rainxch.githubstore.core.presentation.res.sn_queue_retry
+import zed.rainxch.githubstore.core.presentation.res.sn_queue_approval
 import zed.rainxch.githubstore.core.presentation.res.pause
 import zed.rainxch.githubstore.core.presentation.res.resume
 import zed.rainxch.githubstore.core.presentation.res.retry
@@ -220,6 +225,19 @@ internal fun QueueRows(
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelMedium,
                         )
+                        if (item.stage == DownloadStage.Failed) {
+                            // 只显示本地化处理建议，避免直接暴露异常中的地址、凭据或本机路径。
+                            val reason = item.errorMessage.orEmpty()
+                            val hint = when {
+                                reason.contains("同名文件") || reason.startsWith("目标文件已存在") -> Res.string.sn_queue_conflict
+                                reason.contains("磁盘") || reason.contains("目录") || reason.contains("不可写") -> Res.string.sn_queue_storage
+                                reason.startsWith("Checksum mismatch") || reason.startsWith("下载大小") ||
+                                    reason.startsWith("下载内容超出") || reason == "Reviewed release unavailable" -> Res.string.sn_queue_integrity
+                                reason == "Windows package not approved" -> Res.string.sn_queue_approval
+                                else -> Res.string.sn_queue_retry
+                            }
+                            ToolNote(org.jetbrains.compose.resources.stringResource(hint))
+                        }
                         if (active && percent != null) {
                             LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                         } else if (item.stage == DownloadStage.Downloading || item.stage == DownloadStage.Installing) {

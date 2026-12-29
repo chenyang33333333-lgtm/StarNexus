@@ -90,6 +90,8 @@ class AuthenticationViewModel(
             )
 
     private fun resetLogin() {
+        webAuthWatchdogJob?.cancel()
+        patSubmissionJob?.cancel()
         startJob?.cancel()
         browserJob?.cancel()
         countdownJob?.cancel()
@@ -224,6 +226,7 @@ class AuthenticationViewModel(
                 .launch {
                     _state.update { it.copy(isPatSubmitting = true, patError = null) }
                     val result = authenticationRepository.signInWithPat(input)
+                    ensureActive()
                     result
                         .onSuccess {
                             _state.update {
@@ -245,8 +248,6 @@ class AuthenticationViewModel(
                                 )
                             }
                         }
-                }.also { job ->
-                    job.invokeOnCompletion { patSubmissionJob = null }
                 }
     }
 
@@ -269,9 +270,9 @@ class AuthenticationViewModel(
     }
 
     private fun startWebAuth() {
-        if (_state.value.isWebAuthInFlight) return
-        webAuthWatchdogJob?.cancel()
-        viewModelScope.launch {
+        if (_state.value.isWebAuthInFlight || _state.value.loginState == AuthLoginState.Pending) return
+        resetLogin()
+        startJob = viewModelScope.launch {
             _state.update {
                 it.copy(
                     isWebAuthInFlight = true,
@@ -279,10 +280,12 @@ class AuthenticationViewModel(
                 )
             }
             val result = authenticationRepository.registerWebAuth()
+            ensureActive()
             result
                 .onSuccess { registration ->
                     savedStateHandle[KEY_WEB_AUTH_STATE] = registration.state
-                    browserHelper.openUrl(registration.authUrl) { error ->
+                    browserHelper.openUrl(registration.authUrl) {
+                        if (!isActive || savedStateHandle.get<String>(KEY_WEB_AUTH_STATE) != registration.state) return@openUrl
                         logger.warn("无法打开授权页")
                         webAuthWatchdogJob?.cancel()
                         savedStateHandle.remove<String>(KEY_WEB_AUTH_STATE)
@@ -294,7 +297,7 @@ class AuthenticationViewModel(
                         }
                     }
                     _state.update { it.copy(isWebAuthInFlight = false) }
-                    startWebAuthWatchdog()
+                    if (savedStateHandle.get<String>(KEY_WEB_AUTH_STATE) == registration.state) startWebAuthWatchdog()
                 }.onFailure { error ->
                     val rootClass = error::class.simpleName ?: "Throwable"
 
@@ -325,13 +328,12 @@ class AuthenticationViewModel(
             logger.warn(
                 "Web-auth handoff state mismatch. state 不匹配",
             )
-            _state.update { it.copy(loginState = AuthLoginState.Error(AuthError.Unknown)) }
             return
         }
         webAuthWatchdogJob?.cancel()
         savedStateHandle.remove<String>(KEY_WEB_AUTH_STATE)
 
-        viewModelScope.launch {
+        startJob = viewModelScope.launch {
             _state.update {
                 it.copy(
                     isWebAuthInFlight = true,
@@ -339,6 +341,7 @@ class AuthenticationViewModel(
                 )
             }
             val result = authenticationRepository.exchangeWebAuthHandoff(handoffId)
+            ensureActive()
             result
                 .onSuccess {
                     _state.update {
@@ -743,6 +746,7 @@ class AuthenticationViewModel(
     }
 
     private fun openGitHub(start: GithubDeviceStartUi) {
+        if ((_state.value.loginState as? AuthLoginState.DevicePrompt)?.start != start) return
         browserJob?.cancel()
         browserJob = viewModelScope.launch(if (isDesktop()) Dispatchers.IO else Dispatchers.Main.immediate) {
             try {
@@ -752,6 +756,7 @@ class AuthenticationViewModel(
                     start.verificationUriComplete ?: buildPrefilledUrl(start.verificationUri, start.userCode)
                 }
                 val hint = getString(Res.string.auth_error_browser) + " · https://github.com/login/device"
+                ensureActive()
                 browserHelper.openUrl(url) {
                     if (isActive) _state.update { it.copy(info = hint) }
                 }

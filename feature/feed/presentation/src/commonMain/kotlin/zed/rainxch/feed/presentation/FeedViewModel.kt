@@ -143,7 +143,7 @@ class FeedViewModel(
             is FeedAction.OnShareClick -> {
                 viewModelScope.launch {
                     runCatching {
-                        shareManager.shareText("https://github-store.org/app?repo=${action.repo.fullName}")
+                        shareManager.shareText(zed.rainxch.core.presentation.model.repositoryShareUrl(action.repo.htmlUrl))
                     }.onFailure { t ->
                         logger.error("Failed to share link: ${t.message}")
                         _events.send(FeedEvent.OnMessage(getString(Res.string.failed_to_share_link)))

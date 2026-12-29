@@ -6,21 +6,28 @@ import java.io.File
 object DesktopAppDataPaths {
     private const val APP_DIR_NAME = "Komi-Store"
 
+    private val home = File(System.getProperty("user.home"))
+    private val local = System.getenv("LOCALAPPDATA")?.let(::File) ?: File(home, "AppData/Local")
+    private val roaming = System.getenv("APPDATA")?.let(::File) ?: File(home, "AppData/Roaming")
+    private var migrateOnAccess = false
+    private val windowsProfile by lazy { WindowsDataMigration.resolve(roaming, local = false, migrateOnAccess) }
+    internal val windowsStorage by lazy { WindowsDataMigration.resolve(local, local = true, migrateOnAccess) }
+
+    fun initializeWindowsProfile() {
+        if (!DesktopOs.isWindows) return
+        migrateOnAccess = true
+        appDataDir()
+        windowsStorage
+    }
+
     fun appDataDir(): File {
-        val home = File(System.getProperty("user.home"))
         val dir =
             when {
                 DesktopOs.isMac -> {
                     File(home, "Library/Application Support/$APP_DIR_NAME")
                 }
 
-                DesktopOs.isWindows -> {
-                    val appData =
-                        System.getenv("APPDATA")?.let(::File)
-                            ?: System.getenv("LOCALAPPDATA")?.let(::File)
-                            ?: File(home, "AppData/Roaming")
-                    File(appData, APP_DIR_NAME)
-                }
+                DesktopOs.isWindows -> windowsProfile
 
                 else -> {
                     val dataHome =

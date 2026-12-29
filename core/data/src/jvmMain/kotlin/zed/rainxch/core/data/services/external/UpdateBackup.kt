@@ -141,7 +141,7 @@ object UpdateBackup {
         }
         val context = currentCoroutineContext()
         val buffer = ByteArray(64 * 1024)
-        val prefix = if (backup) "Zentra-backup-" else "Zentra-restored-"
+        val prefix = if (backup) "StarNexus-backup-" else "StarNexus-restored-"
         val staging = Files.createTempDirectory(parent.toPath(), ".zentra-stage-").toFile()
         val created = mutableListOf<File>()
         try {

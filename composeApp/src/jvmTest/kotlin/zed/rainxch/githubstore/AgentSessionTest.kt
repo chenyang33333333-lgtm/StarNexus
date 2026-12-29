@@ -84,6 +84,33 @@ class AgentSessionTest {
     }
 
     @Test
+    fun clientConfigRequiresLaunchFilesAndEscapesPaths() {
+        val dir = Files.createTempDirectory("星枢 MCP ").toFile()
+        val args = dir.resolve("cli.args")
+        val java = dir.resolve("java.exe")
+        val session = AgentSession { dir }
+        try {
+            assertNull(session.config(args, java))
+            java.createNewFile()
+            args.createNewFile()
+            assertNull(session.config(args, java))
+            args.writeText("仅作占位")
+            val config = assertNotNull(session.config(args, java))
+            val client = Json.parseToJsonElement(config.json).jsonObject.getValue("mcpServers")
+                .jsonObject.getValue("starnexus").jsonObject
+            assertEquals(java.absolutePath, client.getValue("command").jsonPrimitive.content)
+            assertEquals(listOf("@" + args.absolutePath, "mcp"), client.getValue("args").jsonArray.map { it.jsonPrimitive.content })
+            assertTrue(config.toml.startsWith("[mcp_servers.starnexus]"))
+            assertTrue(config.toml.contains(JsonPrimitive("@" + args.absolutePath).toString()))
+            assertFalse(config.toString().contains("仅作占位"))
+        } finally {
+            args.delete()
+            java.delete()
+            dir.delete()
+        }
+    }
+
+    @Test
     fun toolsAreRestricted() {
         assertEquals(StarCli.commands.keys, StarCli.schemas().map { it.jsonObject.getValue("name").jsonPrimitive.content }.toSet())
         assertTrue(StarCli.valid("download", "owner/repo"))
@@ -104,11 +131,15 @@ class AgentSessionTest {
             repeat(2) {
                 session.start(this) { op, _ -> if (op == "download") reply("denied") else reply("ok") }
                 assertTrue(session.available())
+                val before = session.history()
+                assertTrue(session.probe())
+                assertEquals(before, session.history())
                 assertEquals(reply("ok"), session.call("queue", ""))
                 assertEquals(reply("denied"), session.call("download", "owner/private"))
                 assertFalse(session.history().contains("private"))
                 assertTrue(session.history().contains("denied"))
                 session.stop()
+                assertFalse(session.probe())
                 assertEquals(reply("desktop_required"), session.call("queue", ""))
             }
         } finally {
