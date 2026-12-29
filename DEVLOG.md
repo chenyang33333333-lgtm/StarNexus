@@ -4,7 +4,7 @@
 
 - 汇总第 125 至 130 批，含并排升级、下载恢复、网络和登录、旧资料迁移、菜单弹窗及 Agent 自检。沿用第 129 批 Windows 11 x64、Temurin 21.0.13.1+2、Gradle 9.8.1、Kotlin 2.4.20、Compose 1.12.2 环境，依赖与锁文件不变。第 130 批 979 项 JVM 测试通过。
 - 仓库根目录运行 `.\tools\BuildWindows.ps1`，输出 D:/Projects/StarNexus/build/windows/StarNexus-2.5.1-20261230-042427。两种启动器图标及目录版 545 文件清单核对通过。单文件 single/StarNexus.exe 共 199818752 字节，SHA256 00C17E3A5254A0A6AF2A86201225CAB11C8FFC7D96D6C7D9B1F1EB30B59B30F6。目录版和清单摘要见 SHA256SUMS.txt。未签名。
-- 首次验证因源码实例占用 47632 停止。退出旧程序后运行 `.\tools\TestWindowsPackage.ps1 -PackageRoot $out -TestRepair`，$out 为上方输出目录。单文件运行时缓存位于 %LOCALAPPDATA%\StarNexus\Runtime。资料备份还原见第 128 批。本次源码提交时尚待独立启动、缓存复用及修复复测，通过后才上传单文件。
+- 首次验证因源码实例占用 47632 停止。退出旧程序后运行 `.\tools\TestWindowsPackage.ps1 -PackageRoot $out -TestRepair`，$out 为上方输出目录。单文件运行时缓存位于 %LOCALAPPDATA%\StarNexus\Runtime。资料备份还原见第 128 批。正常退出源码实例后，隔离离线复测通过。目录版 4.15 秒，仅含 EXE 的目录首次启动 13.65 秒，缓存复用 2.91 秒，损坏后修复 6.06 秒且保留隔离副本。外网解析失败符合隔离预期。发布标签 2.5.1，保留旧 v2.5.1，同版本需手动下载。
 
 ## 2026-12-30 第一百三十批 | AI 与 Agent 接入自检 | 2.5.1（80）不变
 
