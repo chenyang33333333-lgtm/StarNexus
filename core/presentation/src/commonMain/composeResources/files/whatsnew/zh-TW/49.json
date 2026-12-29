@@ -1,0 +1,14 @@
+{
+  "versionCode": 49,
+  "versionName": "2.2.0",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "透過本機檔案移轉收藏、合集、裝機清單和外觀偏好。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

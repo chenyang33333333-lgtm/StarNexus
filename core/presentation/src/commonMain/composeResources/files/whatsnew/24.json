@@ -1,0 +1,14 @@
+{
+  "versionCode": 24,
+  "versionName": "1.9.5",
+  "releaseDate": "2026-12-23",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "Check Windows Sandbox availability without changing settings."
+      ],
+      "type": "NEW"
+    }
+  ]
+}

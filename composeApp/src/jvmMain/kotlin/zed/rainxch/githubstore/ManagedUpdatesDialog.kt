@@ -113,17 +113,14 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_wg_upgrade
 import zed.rainxch.githubstore.core.presentation.res.zentra_wg_versions
 import java.awt.Window
 import java.io.File
-import javax.swing.JDialog
 import javax.swing.JFileChooser
 import javax.swing.JList
-import javax.swing.JOptionPane
-import javax.swing.JProgressBar
 import javax.swing.JScrollPane
 import javax.swing.JTextArea
 import javax.swing.JTextField
 import javax.swing.SwingUtilities
 
-internal suspend fun Window.checkManagedUpdates() {
+internal suspend fun Window.checkManagedUpdates(target: String? = null) {
     val title = getString(Res.string.zentra_updates_title)
     try {
         if (!reviewPendingUpdates()) return
@@ -131,30 +128,24 @@ internal suspend fun Window.checkManagedUpdates() {
         val sources =
             bindings.values
                 .mapNotNull { WindowsSource.parse(it) }
+                .filter { target == null || it.key.equals(target, ignoreCase = true) }
                 .distinctBy { it.identity }
                 .sortedBy { it.identity }
         if (sources.isEmpty()) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_updates_empty))
+            ToolSheets.notice(getString(Res.string.zentra_updates_empty))
             return
         }
         val picker = JList(sources.map { it.key }.toTypedArray())
+        if (target != null) picker.selectedIndex = 0
         val notice = getString(Res.string.zentra_updates_consent)
         val prompt = arrayOf(notice, JScrollPane(picker))
-        if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        if (DesktopForms.confirm(prompt, title) != DesktopForms.OK) return
         val selected = picker.selectedIndices.map { sources[it] }
         if (selected.size !in 1..20) {
-            JOptionPane.showMessageDialog(this, notice)
+            DesktopForms.note(notice)
             return
         }
-        val progress = JProgressBar(0, selected.size).apply { isStringPainted = true }
-        val busy =
-            JDialog(this, getString(Res.string.zentra_pre_busy)).apply {
-                defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
-                add(progress)
-                setSize(380, 90)
-                setLocationRelativeTo(this@checkManagedUpdates)
-                isVisible = true
-            }
+        val busy = DesktopProgress(getString(Res.string.zentra_pre_busy), selected.size, cancellable = true).apply { isVisible = true }
         val results =
             try {
                 val setup = withContext(Dispatchers.IO) { SetupList.current() }
@@ -165,7 +156,7 @@ internal suspend fun Window.checkManagedUpdates() {
                     }
                 val rows = mutableListOf<WindowsUpdates.Result>()
                 for (source in selected) {
-                    if (!busy.isDisplayable) return
+                    if (!busy.isVisible) return
                     rows +=
                         withContext(Dispatchers.IO) {
                             WindowsUpdates.checkWithCatalog(
@@ -176,9 +167,9 @@ internal suspend fun Window.checkManagedUpdates() {
                                 setup,
                             ) { inspectSource(it) {} }
                         }
-                    progress.value++
+                    busy.value++
                 }
-                if (!busy.isDisplayable) return
+                if (!busy.isVisible) return
                 rows
             } finally {
                 busy.dispose()
@@ -187,7 +178,7 @@ internal suspend fun Window.checkManagedUpdates() {
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_updates_error), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.zentra_updates_error), title)
     }
 }
 
@@ -250,22 +241,13 @@ private suspend fun Window.showUpdateResults(
             }
         val list = JList(labels.toTypedArray())
         val action =
-            JOptionPane.showOptionDialog(
-                this,
-                JScrollPane(list),
-                title,
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                actions.toTypedArray(),
-                actions.first(),
-            )
+            DesktopForms.options(JScrollPane(list), title, actions.toTypedArray())
         if (action <= 0) return
         val chosen = list.selectedIndices.map { rows[it] }
         if (action == lockAction || action == lockAction + 1) {
             val lock = action == lockAction
             if (chosen.isEmpty() || chosen.any { it.local == null || it.locked(records) == lock || (lock && !it.canSkip && it.comparison != BoundVersion.CURRENT) }) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_pre_unavailable))
+                ToolSheets.notice(getString(Res.string.zentra_pre_unavailable))
             } else {
                 records = withContext(Dispatchers.IO) { WindowsUpdates.change(chosen, lock, records, lock = true) }
             }
@@ -275,7 +257,7 @@ private suspend fun Window.showUpdateResults(
             val row = chosen.singleOrNull()
             val info = row?.check?.evidence
             if (row == null || info == null) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_pre_unavailable))
+                ToolSheets.notice(getString(Res.string.zentra_pre_unavailable))
             } else {
                 showReleaseEvidence(row.source, info)
             }
@@ -284,7 +266,7 @@ private suspend fun Window.showUpdateResults(
         if (action == gitLabAction) {
             val row = chosen.singleOrNull()
             if (row == null || row.source.provider != "gitlab") {
-                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_gitlab_select))
+                ToolSheets.notice(getString(Res.string.zentra_gitlab_select))
                 continue
             }
             val check = row.check
@@ -301,23 +283,23 @@ private suspend fun Window.showUpdateResults(
                     isEditable = false
                     caretPosition = 0
                 }
-            JOptionPane.showMessageDialog(this, JScrollPane(details), actions[action], JOptionPane.PLAIN_MESSAGE)
+            DesktopForms.note(JScrollPane(details), actions[action])
             continue
         }
         if (action in 3..4 && chosen.any { it.source.provider == "scoop" }) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_scoop_readonly))
+            ToolSheets.notice(getString(Res.string.zentra_scoop_readonly))
             continue
         }
         if (action in 3..4 && chosen.any { it.source.provider == "gitlab" }) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_gitlab_readonly))
+            ToolSheets.notice(getString(Res.string.zentra_gitlab_readonly))
             continue
         }
         if (action in 3..4 && chosen.any { it.skipped(records) }) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_pre_unavailable))
+            ToolSheets.notice(getString(Res.string.zentra_pre_unavailable))
             continue
         }
         if (action == 4 && chosen.any { it.source.provider == "winget" }) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_wg_versions))
+            ToolSheets.notice(getString(Res.string.zentra_wg_versions))
             continue
         }
         if (action == 4 && chosen.size > 1) {
@@ -327,9 +309,9 @@ private suspend fun Window.showUpdateResults(
         if (action == 3 || action == 4) {
             val row = chosen.singleOrNull()
             if (row == null || !row.canSkip || row.skipped(records)) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_prepare_one))
+                ToolSheets.notice(getString(Res.string.zentra_prepare_one))
             } else if (action == 4 && !ManagedDownload.supported(row)) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_fetch_unsupported))
+                ToolSheets.notice(getString(Res.string.zentra_fetch_unsupported))
             } else {
                 val status = prepareUpdateBackup(row, action == 4)
                 if (status !in
@@ -342,7 +324,7 @@ private suspend fun Window.showUpdateResults(
         }
         val skip = action == 1
         if (chosen.isEmpty() || chosen.any { !it.canSkip || it.locked(records) || it.skipped(records) == skip }) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_updates_choose))
+            ToolSheets.notice(getString(Res.string.zentra_updates_choose))
             continue
         }
         records = withContext(Dispatchers.IO) { WindowsUpdates.change(chosen, skip, records) }
@@ -358,22 +340,19 @@ internal suspend fun Window.prepareUpdateBackup(
     picker.dialogTitle = getString(Res.string.zentra_backup_select)
     if (picker.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return UpdateBatch.State.SKIPPED
     val folder = chooseBackupFolder(getString(Res.string.zentra_backup_destination)) ?: return UpdateBatch.State.SKIPPED
-    val meter = JProgressBar(0, 100).apply { isIndeterminate = true }
-    val busy =
-        JDialog(this, getString(Res.string.zentra_backup_busy)).apply {
-            defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
-            add(meter)
-            setSize(380, 90)
-            setLocationRelativeTo(this@prepareUpdateBackup)
-        }
+    val busy = DesktopProgress(getString(Res.string.zentra_backup_busy), 100).apply { isIndeterminate = true }
     var downloaded = false
     try {
         busy.isVisible = true
         val plan = UpdatePreparation.preview(row, folder, picker.selectedFiles.toList())
         val resume =
             if (download) {
-                val directory = withContext(Dispatchers.IO) { GlobalContext.get().get<FileLocationsProvider>().userDownloadsDir() }
-                ManagedDownload.resumeBytes(row, File(directory))
+                val directory = withContext(Dispatchers.IO) {
+                    val files = GlobalContext.get().get<FileLocationsProvider>()
+                    (files as? zed.rainxch.core.data.services.DesktopFileLocationsProvider)?.downloadFolders
+                        ?.directory(ManagedDownload.pendingName(row)) ?: File(files.userDownloadsDir())
+                }
+                ManagedDownload.resumeBytes(row, directory)
             } else {
                 0L
             }
@@ -398,7 +377,7 @@ internal suspend fun Window.prepareUpdateBackup(
                 getString(if (download) Res.string.zentra_fetch_confirm else Res.string.zentra_prepare_review),
                 if (download) getString(Res.string.zentra_install_reference) else "",
             )
-        if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+        if (DesktopForms.confirm(prompt, title) != DesktopForms.OK) {
             return UpdateBatch.State.SKIPPED
         }
         busy.isVisible = true
@@ -408,16 +387,7 @@ internal suspend fun Window.prepareUpdateBackup(
             busy.isVisible = false
             val next = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_wg_upgrade))
             val choice =
-                JOptionPane.showOptionDialog(
-                    this,
-                    arrayOf(getString(Res.string.zentra_backup_done), path),
-                    title,
-                    JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.INFORMATION_MESSAGE,
-                    null,
-                    next,
-                    next.first(),
-                )
+                DesktopForms.options(arrayOf(getString(Res.string.zentra_backup_done), path), title, next)
             if (choice != 1) return UpdateBatch.State.BACKED_UP
             busy.title = next.last()
             busy.isVisible = true
@@ -439,16 +409,7 @@ internal suspend fun Window.prepareUpdateBackup(
                             )
                         val buttons = arrayOf(next.first(), getString(Res.string.zentra_wg_apply))
                         val answer =
-                            JOptionPane.showOptionDialog(
-                                this,
-                                question,
-                                next.last(),
-                                JOptionPane.DEFAULT_OPTION,
-                                JOptionPane.WARNING_MESSAGE,
-                                null,
-                                buttons,
-                                buttons.first(),
-                            )
+                            DesktopForms.options(question, next.last(), buttons)
                         busy.isVisible = answer == 1
                         answer == 1
                     }
@@ -459,7 +420,7 @@ internal suspend fun Window.prepareUpdateBackup(
                 } finally {
                     busy.isVisible = false
                 }
-            JOptionPane.showMessageDialog(this, arrayOf(installMessage(outcome), path))
+            DesktopForms.note(arrayOf(installMessage(outcome), path))
             return UpdateBatch.State.VERIFY
         }
         if (download) {
@@ -468,9 +429,9 @@ internal suspend fun Window.prepareUpdateBackup(
                 try {
                     ManagedDownload.download(plan, saved, GlobalContext.get().get<Downloader>(), { inspectSource(it) {} }) { percent ->
                         SwingUtilities.invokeLater {
-                            meter.isIndeterminate = percent == null
-                            meter.isStringPainted = percent != null
-                            meter.value = percent ?: 0
+                            busy.isIndeterminate = percent == null
+
+                            busy.value = percent ?: 0
                         }
                     }
                 } catch (e: CancellationException) {
@@ -478,7 +439,7 @@ internal suspend fun Window.prepareUpdateBackup(
                 } catch (_: Exception) {
                     busy.isVisible = false
                     val failure = arrayOf(getString(Res.string.zentra_fetch_failed), path)
-                    JOptionPane.showMessageDialog(this, failure, title, JOptionPane.ERROR_MESSAGE)
+                    DesktopForms.note(failure, title)
                     return UpdateBatch.State.RETRY
                 }
             downloaded = true
@@ -487,32 +448,23 @@ internal suspend fun Window.prepareUpdateBackup(
             val done = arrayOf(getString(Res.string.zentra_backup_done), path, getString(Res.string.zentra_fetch_done), location)
             val choices = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_install_review))
             val choice =
-                JOptionPane.showOptionDialog(
-                    this,
-                    done,
-                    title,
-                    JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.INFORMATION_MESSAGE,
-                    null,
-                    choices,
-                    choices.first(),
-                )
+                DesktopForms.options(done, title, choices)
             if (choice == 1) {
-                meter.isStringPainted = false
-                meter.isIndeterminate = true
+
+                busy.isIndeterminate = true
                 return reviewManagedUpdate(plan, saved, file, row, busy)
             }
             return UpdateBatch.State.DOWNLOADED
         }
         busy.isVisible = false
-        JOptionPane.showMessageDialog(this, arrayOf(getString(Res.string.zentra_backup_done), path), title, JOptionPane.INFORMATION_MESSAGE)
+        DesktopForms.note(arrayOf(getString(Res.string.zentra_backup_done), path), title)
         return UpdateBatch.State.BACKED_UP
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         busy.isVisible = false
         val error = if (downloaded) Res.string.zentra_install_failed else Res.string.zentra_prepare_retry
-        JOptionPane.showMessageDialog(this, getString(error), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(error), title)
         return if (downloaded) UpdateBatch.State.VERIFY else UpdateBatch.State.RETRY
     } finally {
         busy.dispose()
@@ -524,7 +476,7 @@ private suspend fun Window.reviewManagedUpdate(
     saved: File,
     file: File,
     row: WindowsUpdates.Result,
-    busy: JDialog,
+    busy: DesktopProgress,
 ): UpdateBatch.State {
     val title = getString(Res.string.zentra_install_review)
     busy.title = title
@@ -563,16 +515,7 @@ private suspend fun Window.reviewManagedUpdate(
                                 getString(Res.string.zentra_pending_record),
                             )
                         val accepted =
-                            JOptionPane.showOptionDialog(
-                                this@reviewManagedUpdate,
-                                prompt,
-                                title,
-                                JOptionPane.DEFAULT_OPTION,
-                                JOptionPane.WARNING_MESSAGE,
-                                null,
-                                options,
-                                options.first(),
-                            ) == 1
+                            DesktopForms.options(prompt, title, options) == 1
                         if (accepted) {
                             approved = report
                             busy.title = getString(Res.string.zentra_result_waiting)
@@ -612,19 +555,10 @@ private suspend fun Window.reviewManagedUpdate(
     if (recovery && plan.snapshot.files.any { it.isSettings }) {
         val options = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_recovery_recover))
         val choice =
-            JOptionPane.showOptionDialog(
-                this,
-                content,
-                title,
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.WARNING_MESSAGE,
-                null,
-                options,
-                options.first(),
-            )
+            DesktopForms.options(content, title, options)
         if (choice == 1) recoverUpdateSettings(saved, plan, busy)
     } else {
-        JOptionPane.showMessageDialog(this, content, title, JOptionPane.PLAIN_MESSAGE)
+        DesktopForms.note(content, title)
     }
     if (outcomeSeen == ManagedInstall.Outcome.FAILED) {
         approved?.let { offerMsiRecovery(plan, saved, busy, row.local, it) }
@@ -635,7 +569,7 @@ private suspend fun Window.reviewManagedUpdate(
 private suspend fun Window.offerMsiRecovery(
     plan: UpdatePreparation,
     saved: File,
-    busy: JDialog,
+    busy: DesktopProgress,
     local: WindowsInventory?,
     approved: BackupSigner.Report,
 ) {
@@ -654,8 +588,8 @@ private suspend fun Window.offerMsiRecovery(
                 JTextField(saved.absolutePath, 52).apply { isEditable = false },
             )
         val answer =
-            JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE)
-        if (answer != JOptionPane.OK_OPTION) return
+            DesktopForms.confirm(prompt, title)
+        if (answer != DesktopForms.OK) return
         busy.isVisible = true
         val result = UpdateRecovery.attempt(plan.snapshot, local, saved, approved)
         busy.isVisible = false
@@ -672,19 +606,19 @@ private suspend fun Window.offerMsiRecovery(
                 UpdateRecovery.Result.UNVERIFIED -> Res.string.zentra_recover_unverified
                 UpdateRecovery.Result.UNAVAILABLE -> Res.string.zentra_recover_unavailable
             }
-        JOptionPane.showMessageDialog(this, getString(message), title, JOptionPane.INFORMATION_MESSAGE)
+        DesktopForms.note(getString(message), title)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         busy.isVisible = false
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_recover_unavailable), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.zentra_recover_unavailable), title)
     }
 }
 
 private suspend fun Window.recoverUpdateSettings(
     saved: File,
     plan: UpdatePreparation,
-    busy: JDialog,
+    busy: DesktopProgress,
 ) {
     val title = getString(Res.string.zentra_recovery_recover)
     try {
@@ -698,16 +632,16 @@ private suspend fun Window.recoverUpdateSettings(
         val details = JTextArea(preview, 10, 64).apply { isEditable = false }
         val destination = JTextField(folder.absolutePath, 52).apply { isEditable = false }
         val prompt = arrayOf(getString(Res.string.zentra_recovery_notice), JScrollPane(details), destination)
-        if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        if (DesktopForms.confirm(prompt, title) != DesktopForms.OK) return
         busy.isVisible = true
         val copied = UpdateBackup.recoverSettings(saved, folder, plan.snapshot, entries)
         busy.isVisible = false
         val path = JTextField(copied.absolutePath, 52).apply { isEditable = false }
-        JOptionPane.showMessageDialog(this, arrayOf(getString(Res.string.zentra_backup_done), path), title, JOptionPane.INFORMATION_MESSAGE)
+        DesktopForms.note(arrayOf(getString(Res.string.zentra_backup_done), path), title)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         busy.isVisible = false
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_backup_failed), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.zentra_backup_failed), title)
     }
 }

@@ -1,0 +1,14 @@
+{
+  "versionCode": 46,
+  "versionName": "2.1.7",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "新增建置流程演練及 JAR 範例驗證。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

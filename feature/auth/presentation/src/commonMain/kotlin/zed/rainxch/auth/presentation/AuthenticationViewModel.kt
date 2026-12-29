@@ -4,7 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -34,17 +35,20 @@ import zed.rainxch.core.domain.helpers.ClipboardHelper
 import zed.rainxch.core.domain.logging.KomiStoreLogger
 import zed.rainxch.githubstore.core.presentation.res.*
 import java.net.URLEncoder
+import zed.rainxch.core.domain.isDesktop
 import kotlin.time.Duration.Companion.milliseconds
 
 class AuthenticationViewModel(
     private val authenticationRepository: AuthenticationRepository,
     private val browserHelper: BrowserHelper,
     private val clipboardHelper: ClipboardHelper,
-    private val scope: CoroutineScope,
+
     private val logger: KomiStoreLogger,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private var hasLoadedInitialData = false
+    private var startJob: Job? = null
+    private var browserJob: Job? = null
     private var countdownJob: Job? = null
     private var pollingJob: Job? = null
     private var patSubmissionJob: Job? = null
@@ -52,6 +56,7 @@ class AuthenticationViewModel(
     private var pollingIntervalMs: Long = DEFAULT_POLL_INTERVAL_SEC * 1000L
     private var authPath: AuthPath = AuthPath.Backend
 
+    private var networkFailures = 0
     private var lastPollStartedAtMs: Long = 0L
 
     private val _state: MutableStateFlow<AuthenticationState> =
@@ -64,23 +69,17 @@ class AuthenticationViewModel(
         _state
             .onStart {
                 if (!hasLoadedInitialData) {
-                    scope.launch {
+                    restoreFromSavedState()
+                    viewModelScope.launch {
                         authenticationRepository.accessTokenFlow.collect { token ->
-                            _state.update {
-                                it.copy(
-                                    loginState =
-                                        if (token.isNullOrEmpty()) {
-                                            AuthLoginState.LoggedOut
-                                        } else {
-                                            _events.trySend(AuthenticationEvents.OnNavigateToMain)
-                                            AuthLoginState.LoggedIn
-                                        },
-                                )
+                            if (token.isNullOrBlank()) {
+                                if (_state.value.loginState == AuthLoginState.LoggedIn) resetLogin()
+                            } else if (!_state.value.isPatSubmitting && _state.value.loginState == AuthLoginState.LoggedOut) {
+                                finishLogin()
                             }
                         }
                     }
 
-                    restoreFromSavedState()
                     observeAuthDeepLinks()
                     hasLoadedInitialData = true
                 }
@@ -90,8 +89,27 @@ class AuthenticationViewModel(
                 initialValue = AuthenticationState(),
             )
 
+    private fun resetLogin() {
+        startJob?.cancel()
+        browserJob?.cancel()
+        countdownJob?.cancel()
+        pollingJob?.cancel()
+        networkFailures = 0
+        lastPollStartedAtMs = 0
+        clearSavedState()
+        _state.update { AuthenticationState() }
+    }
+
+    private fun finishLogin() {
+        if (_state.value.loginState == AuthLoginState.LoggedIn) return
+        resetLogin()
+        _state.update { it.copy(loginState = AuthLoginState.LoggedIn) }
+        _events.trySend(AuthenticationEvents.OnNavigateToMain)
+    }
+
     fun onAction(action: AuthenticationAction) {
         when (action) {
+            AuthenticationAction.CancelLogin -> resetLogin()
             is AuthenticationAction.StartLogin -> {
                 startLogin()
             }
@@ -121,6 +139,7 @@ class AuthenticationViewModel(
             }
 
             AuthenticationAction.SkipLogin -> {
+                resetLogin()
                 _events.trySend(AuthenticationEvents.OnNavigateToMain)
             }
 
@@ -170,7 +189,7 @@ class AuthenticationViewModel(
             }
 
             AuthenticationAction.StartWebAuth -> {
-                startWebAuth()
+                if (isDesktop()) startLogin(openBrowser = true) else startWebAuth()
             }
 
             is AuthenticationAction.ConsumeAuthHandoff -> {
@@ -218,7 +237,7 @@ class AuthenticationViewModel(
                             }
                             _events.trySend(AuthenticationEvents.OnNavigateToMain)
                         }.onFailure { t ->
-                            logger.debug("PAT sign-in failed: ${t.message}")
+                            logger.debug("PAT sign-in failed: ${t::class.simpleName}")
                             _state.update {
                                 it.copy(
                                     isPatSubmitting = false,
@@ -264,7 +283,7 @@ class AuthenticationViewModel(
                 .onSuccess { registration ->
                     savedStateHandle[KEY_WEB_AUTH_STATE] = registration.state
                     browserHelper.openUrl(registration.authUrl) { error ->
-                        logger.warn("Failed to open auth URL: $error")
+                        logger.warn("无法打开授权页")
                         webAuthWatchdogJob?.cancel()
                         savedStateHandle.remove<String>(KEY_WEB_AUTH_STATE)
                         _state.update {
@@ -278,10 +297,9 @@ class AuthenticationViewModel(
                     startWebAuthWatchdog()
                 }.onFailure { error ->
                     val rootClass = error::class.simpleName ?: "Throwable"
-                    val rootMsg = error.message ?: "<no message>"
+
                     logger.error(
-                        "registerWebAuth failed. class=$rootClass msg=$rootMsg",
-                        error,
+                        "registerWebAuth failed. class=$rootClass",
                     )
                     _state.update {
                         it.copy(
@@ -305,7 +323,7 @@ class AuthenticationViewModel(
         }
         if (expected != state) {
             logger.warn(
-                "Web-auth handoff state mismatch. expected=${expected.take(8)} got=${state.take(8)}",
+                "Web-auth handoff state mismatch. state 不匹配",
             )
             _state.update { it.copy(loginState = AuthLoginState.Error(AuthError.Unknown)) }
             return
@@ -332,10 +350,9 @@ class AuthenticationViewModel(
                     _events.trySend(AuthenticationEvents.OnNavigateToMain)
                 }.onFailure { error ->
                     val rootClass = error::class.simpleName ?: "Throwable"
-                    val rootMsg = error.message ?: "<no message>"
+
                     logger.error(
-                        "exchangeWebAuthHandoff failed. class=$rootClass msg=$rootMsg",
-                        error,
+                        "exchangeWebAuthHandoff failed. class=$rootClass",
                     )
                     _state.update {
                         it.copy(
@@ -359,13 +376,13 @@ class AuthenticationViewModel(
         if (expected != state) {
             logger.warn(
                 "Web-auth error state mismatch (ignored). " +
-                    "expected=${expected.take(8)} got=${state.take(8)}",
+                    "state 不匹配",
             )
             return
         }
         webAuthWatchdogJob?.cancel()
         savedStateHandle.remove<String>(KEY_WEB_AUTH_STATE)
-        logger.warn("Web-auth flow returned error: $reason")
+        logger.warn("网页授权返回错误")
         _state.update {
             it.copy(
                 isWebAuthInFlight = false,
@@ -399,7 +416,7 @@ class AuthenticationViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.debug("Failed to open PAT settings page: ${e.message}")
+                logger.debug("Failed to open PAT settings page: ${e::class.simpleName}")
             }
         }
     }
@@ -424,6 +441,7 @@ class AuthenticationViewModel(
         countdownJob?.cancel()
         countdownJob =
             viewModelScope.launch {
+                val started = kotlin.time.TimeSource.Monotonic.markNow()
                 var remaining = remainingSeconds
                 while (remaining > 0) {
                     _state.update { currentState ->
@@ -431,18 +449,20 @@ class AuthenticationViewModel(
                         if (loginState is AuthLoginState.DevicePrompt) {
                             currentState.copy(
                                 loginState = devicePrompt(loginState.start, remaining),
+                                pollIntervalSec = (currentState.pollIntervalSec - 1).coerceAtLeast(0),
                             )
                         } else {
                             return@launch
                         }
                     }
                     delay(1000L.milliseconds)
-                    remaining--
+                    remaining = remainingSeconds - started.elapsedNow().inWholeSeconds.toInt()
                 }
 
                 pollingJob?.cancel()
                 clearSavedState()
-                _state.update { it.copy(loginState = AuthLoginState.Error(AuthError.CodeExpired)) }
+                browserJob?.cancel()
+                _state.update { it.copy(loginState = AuthLoginState.Error(AuthError.CodeExpired), isPolling = false) }
             }
     }
 
@@ -454,8 +474,7 @@ class AuthenticationViewModel(
         if (pollingJob?.isActive == true) return
 
         logger.debug("Resume poll: background loop was dead, restarting")
-        startPolling(loginState.start.deviceCode)
-        pollOnce(loginState.start.deviceCode)
+        startPolling(loginState.start.deviceCode, resetInterval = false)
     }
 
     private fun forcePollNow() {
@@ -464,26 +483,33 @@ class AuthenticationViewModel(
         val deviceCode = loginState.start.deviceCode
 
         val sinceLast = System.currentTimeMillis() - lastPollStartedAtMs
-        if (sinceLast < MIN_MANUAL_POLL_SPACING_MS) {
-            logger.debug("Manual poll suppressed — only ${sinceLast}ms since last poll")
+        if (_state.value.isPolling || sinceLast < pollingIntervalMs) {
+            if (!_state.value.isPolling) {
+                val waitSeconds = ((pollingIntervalMs - sinceLast + 999) / 1000).coerceAtLeast(1).toInt()
+                _state.update { it.copy(pollIntervalSec = waitSeconds) }
+            }
             return
         }
 
         logger.debug("Manual poll requested (pollingJobActive=${pollingJob?.isActive})")
 
-        startPolling(deviceCode, resetInterval = false)
-        pollOnce(deviceCode)
+        startPolling(deviceCode, resetInterval = false, immediate = true)
     }
 
-    private fun startLogin() {
-        viewModelScope.launch {
+    private fun startLogin(openBrowser: Boolean = false) {
+        if (_state.value.loginState is AuthLoginState.Pending || _state.value.loginState is AuthLoginState.DevicePrompt) return
+        resetLogin()
+        _state.update { it.copy(loginState = AuthLoginState.Pending) }
+        startJob = viewModelScope.launch {
             try {
                 val flowStart =
                     withContext(Dispatchers.IO) {
                         authenticationRepository.startDeviceFlow()
                     }
 
+                ensureActive()
                 val start = flowStart.start
+                require(start.deviceCode.isNotBlank() && start.userCode.isNotBlank() && start.expiresInSec > 0)
                 authPath = flowStart.path
                 logger.debug("Device flow started via path=$authPath")
 
@@ -500,6 +526,10 @@ class AuthenticationViewModel(
                     saveToSavedState(start.deviceCode, startUi, authPath)
                     startCountdown(start.expiresInSec)
                     startPolling(start.deviceCode)
+                    if (openBrowser) {
+                        openGitHub(startUi)
+                        return@withContext
+                    }
 
                     try {
                         clipboardHelper.copy(
@@ -510,22 +540,17 @@ class AuthenticationViewModel(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        logger.debug("Failed to copy to clipboard: ${e.message}")
+                        logger.debug("Failed to copy to clipboard: ${e::class.simpleName}")
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
+                ensureActive()
                 countdownJob?.cancel()
                 pollingJob?.cancel()
                 clearSavedState()
-                val rootCause = generateSequence<Throwable>(t) { it.cause }.lastOrNull() ?: t
-                val rootClass = rootCause::class.simpleName ?: "Throwable"
-                val rootMsg = rootCause.message ?: "<no message>"
-                logger.error(
-                    "startDeviceFlow failed. topClass=${t::class.simpleName} topMsg=${t.message} | rootClass=$rootClass rootMsg=$rootMsg",
-                    t,
-                )
+                logger.warn("Device authorization failed: ${t::class.simpleName}")
                 withContext(Dispatchers.Main.immediate) {
                     _state.update { it.copy(loginState = AuthLoginState.Error(t.toAuthError())) }
                 }
@@ -536,6 +561,7 @@ class AuthenticationViewModel(
     private fun startPolling(
         deviceCode: String,
         resetInterval: Boolean = true,
+        immediate: Boolean = false,
     ) {
         pollingJob?.cancel()
         if (resetInterval) {
@@ -544,10 +570,12 @@ class AuthenticationViewModel(
                 (loginState as? AuthLoginState.DevicePrompt)?.start?.intervalSec
                     ?: DEFAULT_POLL_INTERVAL_SEC
 
-            pollingIntervalMs = (intervalSec * 1000).toLong() + 1000L
+            pollingIntervalMs = intervalSec.coerceAtLeast(1) * 1000L + 1000L
+            lastPollStartedAtMs = System.currentTimeMillis()
         }
         pollingJob =
             viewModelScope.launch {
+                if (immediate) doPoll(deviceCode)
                 while (isActive) {
                     delay(pollingIntervalMs.milliseconds)
                     doPoll(deviceCode)
@@ -555,23 +583,18 @@ class AuthenticationViewModel(
             }
     }
 
-    private fun pollOnce(deviceCode: String) {
-        lastPollStartedAtMs = System.currentTimeMillis()
-        viewModelScope.launch {
-            doPoll(deviceCode)
-        }
-    }
 
     private suspend fun doPoll(deviceCode: String) {
         lastPollStartedAtMs = System.currentTimeMillis()
-        _state.update { it.copy(isPolling = true) }
+        _state.update { it.copy(isPolling = true, pollIntervalSec = 0) }
         try {
-            logger.debug("Polling device token (code=${deviceCode.take(8)}..., interval=${pollingIntervalMs}ms, path=$authPath)")
-            val outcome =
+            logger.debug("Polling device token (interval=${pollingIntervalMs}ms, path=$authPath)")
+            val outcome = withTimeoutOrNull(15_000L) {
                 withContext(Dispatchers.IO) {
                     authenticationRepository.pollDeviceTokenOnce(deviceCode, authPath)
                 }
-
+            } ?: throw java.util.concurrent.TimeoutException()
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
             if (outcome.path != authPath) {
                 val isLegalEscalation =
                     authPath == AuthPath.Backend && outcome.path == AuthPath.Direct
@@ -588,33 +611,20 @@ class AuthenticationViewModel(
 
             when (val result = outcome.result) {
                 is DevicePollResult.Success -> {
-                    logger.debug("Poll success — token received, navigating")
-                    pollingJob?.cancel()
-                    countdownJob?.cancel()
-                    clearSavedState()
-                    _state.update {
-                        it.copy(loginState = AuthLoginState.LoggedIn, isPolling = false)
-                    }
-                    _events.trySend(AuthenticationEvents.OnNavigateToMain)
+                    finishLogin()
                 }
 
                 is DevicePollResult.Pending -> {
+                    networkFailures = 0
                     logger.debug("Poll result: still pending")
-                    _state.update { it.copy(isPolling = false, pollIntervalSec = 0) }
+                    val networkHint = getString(Res.string.auth_error_unreachable)
+                    _state.update { it.copy(isPolling = false, pollIntervalSec = 0, info = it.info?.takeUnless { msg -> msg == networkHint }) }
                 }
 
                 is DevicePollResult.SlowDown -> {
-                    val bumped = (pollingIntervalMs + 5000L).coerceAtMost(MAX_POLL_INTERVAL_MS)
-                    val clamped =
-                        bumped == MAX_POLL_INTERVAL_MS && pollingIntervalMs >= MAX_POLL_INTERVAL_MS
-                    pollingIntervalMs = bumped
-                    logger.debug(
-                        if (clamped) {
-                            "Poll result: slow_down — interval already at cap ${MAX_POLL_INTERVAL_MS}ms"
-                        } else {
-                            "Poll result: slow_down — increased interval to ${pollingIntervalMs}ms"
-                        },
-                    )
+                    networkFailures = 0
+                    pollingIntervalMs += 5000L
+                    savedStateHandle[KEY_INTERVAL_SEC] = (pollingIntervalMs / 1000L - 1).toInt()
                     _state.update {
                         it.copy(
                             isPolling = false,
@@ -624,7 +634,12 @@ class AuthenticationViewModel(
                 }
 
                 is DevicePollResult.Failed -> {
-                    logger.debug("Poll failed terminally: ${result.error.message}")
+                    if (result.error is zed.rainxch.auth.domain.repository.AuthException.Unreachable) {
+                        onPollNetworkFailure()
+                        return
+                    }
+                    browserJob?.cancel()
+                    logger.debug("授权未完成：${result.error::class.simpleName}")
                     pollingJob?.cancel()
                     countdownJob?.cancel()
                     clearSavedState()
@@ -639,8 +654,21 @@ class AuthenticationViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
             _state.update { it.copy(isPolling = false) }
-            logger.debug("Unexpected poll error: ${t.message}")
+            logger.debug("授权查询失败：${t::class.simpleName}")
+            onPollNetworkFailure()
+        }
+    }
+
+    private suspend fun onPollNetworkFailure() {
+        networkFailures++
+        if (networkFailures >= 3) {
+            resetLogin()
+            _state.update { it.copy(loginState = AuthLoginState.Error(AuthError.Unreachable)) }
+        } else {
+            val message = getString(Res.string.auth_error_unreachable)
+            _state.update { it.copy(info = message, isPolling = false) }
         }
     }
 
@@ -681,7 +709,7 @@ class AuthenticationViewModel(
         val elapsedSec = ((System.currentTimeMillis() - startTimeMillis) / 1000).toInt()
         val remainingSec = expiresInSec - elapsedSec
 
-        if (remainingSec <= 0) {
+        if (remainingSec <= 0 || elapsedSec < 0 || deviceCode.isBlank() || userCode.isBlank()) {
             clearSavedState()
             return
         }
@@ -705,7 +733,7 @@ class AuthenticationViewModel(
 
         startCountdown(remainingSec)
         startPolling(deviceCode)
-        pollOnce(deviceCode)
+
     }
 
     override fun onCleared() {
@@ -715,16 +743,22 @@ class AuthenticationViewModel(
     }
 
     private fun openGitHub(start: GithubDeviceStartUi) {
-        viewModelScope.launch(Dispatchers.Main.immediate) {
+        browserJob?.cancel()
+        browserJob = viewModelScope.launch(if (isDesktop()) Dispatchers.IO else Dispatchers.Main.immediate) {
             try {
-                val url =
-                    start.verificationUriComplete
-                        ?: buildPrefilledUrl(start.verificationUri, start.userCode)
-                browserHelper.openUrl(url)
+                val url = if (isDesktop()) {
+                    buildPrefilledUrl("https://github.com/login/device", start.userCode)
+                } else {
+                    start.verificationUriComplete ?: buildPrefilledUrl(start.verificationUri, start.userCode)
+                }
+                val hint = getString(Res.string.auth_error_browser) + " · https://github.com/login/device"
+                browserHelper.openUrl(url) {
+                    if (isActive) _state.update { it.copy(info = hint) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.debug("Failed to open browser: ${e.message}")
+                if (isActive) _state.update { it.copy(info = "https://github.com/login/device") }
             }
         }
     }
@@ -757,7 +791,7 @@ class AuthenticationViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.debug("Failed to copy to clipboard: ${e.message}")
+                logger.debug("Failed to copy to clipboard: ${e::class.simpleName}")
                 _state.update {
                     val currentRemaining =
                         (it.loginState as? AuthLoginState.DevicePrompt)?.remainingSeconds ?: 0
@@ -793,9 +827,9 @@ class AuthenticationViewModel(
         private const val WEB_AUTH_TIMEOUT_MS = 660_000L
         private const val DEFAULT_POLL_INTERVAL_SEC = 5
 
-        private const val MIN_MANUAL_POLL_SPACING_MS = 2_000L
 
-        private const val MAX_POLL_INTERVAL_MS = 15_000L
+
+
 
         private const val PAT_SETTINGS_URL = "https://github.com/settings/tokens/new"
 

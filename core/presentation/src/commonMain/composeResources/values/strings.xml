@@ -366,11 +366,11 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_system">System</string>
 
-    <string name="added_to_favourites">Repository added to favourites</string>
-    <string name="removed_from_favourites">Repository removed from favourites</string>
-    <string name="add_to_favourites">Add to favourites</string>
-    <string name="remove_from_favourites">Remove from favourites</string>
-    <string name="favourites">Favourites</string>
+    <string name="added_to_favourites">Saved to local favourites</string>
+    <string name="removed_from_favourites">Removed from local favourites</string>
+    <string name="add_to_favourites">Save locally</string>
+    <string name="remove_from_favourites">Remove from local favourites</string>
+    <string name="favourites">Local favourites</string>
     <string name="recently_viewed">Recently Viewed</string>
     <string name="recently_viewed_remove_cd">Remove from history</string>
     <string name="profile_recently_viewed_description">Repositories you have visited</string>
@@ -381,7 +381,7 @@
     <string name="added_days_ago">added %1$d day(s) ago</string>
     <string name="added_on_date">added on %1$s</string>
 
-    <string name="starred_repositories">Starred Repositories</string>
+    <string name="starred_repositories">GitHub Stars</string>
     <string name="repository_starred">Repository is starred</string>
     <string name="repository_not_starred">Repository is not starred</string>
     <string name="star_from_github">You can star a repository from GitHub</string>
@@ -511,8 +511,8 @@
     <string name="profile_sign_in_description">Unlock the full experience. Manage your apps, sync your preferences, and browse faster.</string>
     <string name="profile_repos">Repos</string>
     <string name="profile_login">Login</string>
-    <string name="profile_stars_description">Your Starred Repositories from GitHub</string>
-    <string name="profile_favourites_description">Your Favourite Repositories saved locally</string>
+    <string name="profile_stars_description">Synced from your GitHub account</string>
+    <string name="profile_favourites_description">Saved on this device without changing GitHub Stars</string>
 
     <!-- Session expired dialog -->
     <string name="session_expired_title">Session Expired</string>
@@ -700,16 +700,16 @@
     <string name="starred_picker_cd_latest">latest %1$s</string>
 
     <string name="import_stars_title">Import starred repos by username</string>
-    <string name="import_stars_subtitle">Enter any GitHub username to browse their public starred repositories and add them to your favourites. No sign-in required.</string>
+    <string name="import_stars_subtitle">Enter a GitHub username to copy public stars to local favourites. No sign-in is needed and GitHub Stars stay unchanged.</string>
     <string name="import_stars_hint">GitHub username</string>
     <string name="import_stars_button">View starred repos</string>
     <string name="import_stars_header_count">@%1$s · %2$d starred repos</string>
     <string name="import_stars_search_hint">Search owner / repo / description</string>
-    <string name="import_stars_add_all">Add %1$d to favourites</string>
+    <string name="import_stars_add_all">Save %1$d locally</string>
     <string name="import_stars_empty">@%1$s has no starred repositories.</string>
     <string name="import_stars_no_match">Nothing matches.</string>
-    <string name="import_stars_add">Add to favourites</string>
-    <string name="import_stars_added">Already in favourites</string>
+    <string name="import_stars_add">Save locally</string>
+    <string name="import_stars_added">Saved locally</string>
     <string name="import_stars_try_another">Try another</string>
     <string name="import_stars_entry">Import starred repos by username</string>
 
@@ -856,6 +856,12 @@
     <string name="win_publisher_changed">The signing certificate differs from the recorded publisher. Installation blocked.</string>
     <string name="win_publisher_unknown">No recorded publisher to compare with. The certificate cannot be judged.</string>
     <string name="tray_open">Open StarNexus</string>
+    <string name="close_window_title">Close window</string>
+    <string name="close_window_hint">Minimize to keep running in the background. You can reopen the app from the system tray.</string>
+    <string name="close_remember">Don’t ask again</string>
+    <string name="tray_minimize">Minimize to tray</string>
+    <string name="close_exit">Exit</string>
+    <string name="close_reset">Ask again when closing</string>
     <string name="close_tasks_title">Tasks still running</string>
     <string name="close_tasks_message">%1$d download or install tasks are still running. Moving to the tray keeps them running; cancelling them and quitting stops them.</string>
     <string name="close_tasks_background">Run in tray</string>
@@ -1113,11 +1119,11 @@
     <string name="ai_analysis_action">AI interpretation</string>
     <string name="ai_analysis_action_hint">Project facts are sent to your own model only after you confirm.</string>
     <string name="ai_analysis_dialog_title">AI interpretation</string>
-    <string name="ai_analysis_config_intro">Enter the base URL of an OpenAI-compatible endpoint (usually ending in /v1) and a model name. The key is stored encrypted on this device and only sent to that address.</string>
+    <string name="ai_analysis_config_intro">Select a provider and enter your key to fetch models. This does not run inference.</string>
     <string name="ai_analysis_endpoint_label">Base URL</string>
     <string name="ai_analysis_model_label">Model</string>
     <string name="ai_analysis_key_label">API key</string>
-    <string name="ai_analysis_key_helper">Leave blank to retain the key for this endpoint. Changing the endpoint clears the old key.</string>
+    <string name="ai_analysis_key_helper">Keys are stored separately per endpoint. Leave blank to keep the saved key.</string>
     <string name="ai_analysis_clear_key">Clear key</string>
     <string name="ai_analysis_config_error_endpoint">Invalid base URL: use https://, or a localhost address</string>
     <string name="ai_analysis_error_model">Enter a model name</string>
@@ -1141,7 +1147,7 @@
     <string name="ai_analysis_error_unreachable">Could not reach the endpoint. Check the address and the network.</string>
     <string name="ai_analysis_error_empty">The model returned no content. Try again.</string>
     <string name="ai_analysis_error_malformed">The model reply was not in a recognised format</string>
-    <string name="ai_settings_entry_subtitle">Configure the OpenAI-compatible endpoint and model used for AI interpretation</string>
+    <string name="ai_settings_entry_subtitle">Providers, models and local agents</string>
     <string name="ai_settings_save">Save</string>
     <string name="ai_settings_saved">AI interpretation settings saved.</string>
     <string name="ai_settings_key_cleared">The stored AI key was cleared.</string>
@@ -1478,10 +1484,10 @@
     <string name="feedback_diagnostics_include">Include diagnostics</string>
 
     <!-- Feedback - Send actions -->
-    <string name="feedback_send_via_email">Send Email</string>
-    <string name="feedback_send_via_github">Open as GitHub Issue</string>
-    <string name="feedback_send_success_email">Thanks — opening your mail client.</string>
-    <string name="feedback_send_success_github">Thanks — opening your browser.</string>
+    <string name="feedback_send_via_email">Draft email</string>
+    <string name="feedback_send_via_github">Draft public GitHub issue</string>
+    <string name="feedback_send_success_email">Add a recipient and review the draft before sending.</string>
+    <string name="feedback_send_success_github">Review the StarNexus draft on GitHub before submitting.</string>
     <string name="feedback_send_failed">Couldn't open the feedback channel</string>
 
     <!-- Tweaks feature - Custom forges -->
@@ -1635,7 +1641,7 @@
     <string name="tweaks_entry_subtitle_tap">Tap to manage</string>
     <string name="tweaks_search_placeholder">Search settings</string>
     <string name="tweaks_search_empty">No settings match '%1$s'.</string>
-    <string name="feedback_hub_subtitle">We read every report.</string>
+    <string name="feedback_hub_subtitle">Report a StarNexus issue on GitHub or draft an email</string>
     <string name="restart_banner_body">Some changes need a restart to apply.</string>
     <string name="restart_banner_reasons_prefix">Affected: %1$s</string>
     <string name="restart_banner_reason_language">language</string>
@@ -1968,7 +1974,7 @@
     <!-- Feed (Home) -->
     <string name="bottom_nav_top_charts_title">Top Charts</string>
     <string name="feed_masthead_title">StarNexus</string>
-    <string name="feed_masthead_title_accent">Store</string>
+    <string name="feed_masthead_title_accent">Nexus</string>
     <string name="feed_masthead_subtitle">発見 · DISCOVER APPS</string>
     <string name="feed_browsing">Browsing</string>
     <string name="feed_cd_search">Search</string>
@@ -2263,4 +2269,99 @@
     <string name="star_manage">Installations and updates</string>
     <string name="star_discover">Discovery and organization</string>
     <string name="star_system">System and diagnostics</string>
+    <string name="sn_tagline">Discover open-source software, compare releases and manage installations across sources.</string>
+    <string name="sn_project">StarNexus project</string>
+    <string name="sn_feedback">Report an issue</string>
+    <string name="sn_feedback_hint">View and submit public issues on GitHub.</string>
+    <string name="sn_privacy">Data and online services</string>
+    <string name="sn_privacy_note">Search requests go to selected sources. Translation sends text to the configured translation service. Review the preview before sending an AI request.</string>
+    <string name="sn_upstream">Based on Komi Store</string>
+    <string name="sn_upstream_hint">View the upstream project and its license.</string>
+    <string name="sn_read">Read</string>
+    <string name="sn_new">New</string>
+    <string name="sn_find_tool">Search settings and tools</string>
+    <string name="sn_no_tool">No matching settings or tools</string>
+    <string name="sn_apply">Apply</string>
+    <string name="sn_inbox">Notifications</string>
+    <string name="sn_detail_pane">Detail pane</string>
+    <string name="sn_pane_auto">On selection</string>
+    <string name="sn_pane_pinned">Always</string>
+    <string name="sn_empty_inbox">No notifications this session</string>
+    <string name="sn_clear_inbox">Clear history</string>
+    <string name="sn_recent">Recent activity</string>
+    <string name="sn_finished">Download finished</string>
+    <string name="sn_attention">Attention needed</string>
+    <string name="sn_recheck">Rescan</string>
+    <string name="sn_browser_login">Your browser will open GitHub. Check the app name, device code and repo permissions before approving. Return here after authorization.</string>
+    <string name="sn_translate_summary">Translate repository descriptions</string>
+    <string name="sn_translate_summary_hint">Send descriptions to the selected service and follow the app language. Translations are cached on this device.</string>
+    <string name="sn_translate_backup">Backup services</string>
+    <string name="sn_translate_backup_hint">Failed text is sent to enabled services in switch-on order. Usage charges may apply.</string>
+    <string name="sn_folder">Download folder</string>
+    <string name="sn_folder_open">Open download folder</string>
+    <string name="sn_folder_reset">Restore default folder</string>
+    <string name="sn_folder_ask">Ask where to save each download</string>
+    <string name="sn_folder_hint">A subfolder is created for each project. Resumed downloads keep their original location.</string>
+    <string name="sn_ai_provider">Provider</string>
+    <string name="sn_ai_custom">Advanced · Custom</string>
+    <string name="sn_ai_refresh">Test and refresh models</string>
+    <string name="sn_ai_loading">Getting models…</string>
+    <string name="sn_ai_manual">No list available. Retry or enter a model manually.</string>
+    <string name="sn_ai_found">Models received</string>
+    <string name="sn_ai_search">Search</string>
+    <string name="sn_ai_title">AI and Agents</string>
+    <string name="sn_ai_agents">External agents</string>
+    <string name="sn_ai_probe">Detects EXE files on PATH. Select a trusted executable to check its version only.</string>
+    <string name="sn_ai_none">No matches</string>
+    <string name="nav_settings">Preferences</string>
+    <string name="nav_language">Language and translation</string>
+    <string name="nav_network">Network and sources</string>
+    <string name="nav_privacy">Privacy, cache and tokens</string>
+    <string name="nav_search">Search and shortcuts</string>
+    <string name="nav_collections">Collections and sync</string>
+    <string name="nav_install">Downloads and installation</string>
+    <string name="nav_update">Updates and recovery</string>
+    <string name="nav_portable">Portable apps and archives</string>
+    <string name="nav_inventory">Select apps to manage</string>
+    <string name="nav_updates">Check managed updates</string>
+    <string name="nav_setup">Setup list</string>
+    <string name="nav_queue">Download queue</string>
+    <string name="nav_look_keys">wallpaper background dark light theme color accent scroll detail panel layout grid list glass width AMOLED</string>
+    <string name="nav_lang_keys">language system descriptions auto translate backup service README changelog</string>
+    <string name="nav_download_keys">save location download folder directory path ask</string>
+    <string name="nav_net_keys">connection proxy mirror custom host GitHub HTTP SOCKS</string>
+    <string name="nav_privacy_keys">clipboard browsing history hidden repositories access token storage data hidden repositories clear cache</string>
+    <string name="nav_ai_keys">model provider endpoint key API Codex Ollama DeepSeek interpretation</string>
+    <string name="nav_cache">Application cache</string>
+    <string name="sn_partial_translation">Some sections remain in the original language. Retry reuses cached translations.</string>
+    <string name="sn_tr_service">Translation services</string>
+    <string name="sn_tr_paused">Paused for 30 s</string>
+    <string name="sn_tr_failed">Last request failed</string>
+    <string name="sn_tr_ok">Last request succeeded</string>
+    <string name="sn_tr_unknown">Not tested</string>
+    <string name="sn_tr_cache">Cached sections</string>
+    <string name="sn_tr_clear">Clear translations</string>
+    <string name="sn_tr_confirm">Confirm clearing</string>
+    <string name="sn_tr_retry_summary">Retry translation</string>
+    <string name="sn_bridge_note">Allow local clients for this session only. They can read queue metadata. Changing tasks or listing installed apps requires approval.</string>
+    <string name="sn_bridge_on">Enable CLI and MCP</string>
+    <string name="sn_bridge_off">Revoke CLI and MCP</string>
+    <string name="sn_bridge_config">Show MCP configuration</string>
+    <string name="sn_bridge_history">Recent desktop requests</string>
+    <string name="sn_bridge_warning">Check the target. Cancel removes paused data. System changes require a separate review.</string>
+    <string name="sn_bridge_allow">Allow once</string>
+    <string name="sn_ai_verify">Test inference</string>
+    <string name="sn_ai_consent">This test may incur charges. Only the following prompt goes to the selected model. No project data is sent.</string>
+    <string name="sn_ai_send">Send test</string>
+    <string name="sn_ai_verified">Received a model response</string>
+    <string name="sn_ai_testing">Testing inference…</string>
+    <string name="sn_ai_manual_model">Enter model ID manually</string>
+    <string name="sn_ai_timeout">Request timed out. Check the connection and retry.</string>
+    <string name="sn_ai_no_list">Model listing is unavailable. Enter a model ID manually.</string>
+    <string name="sn_ai_bad_list">Cannot read the model list. Check the endpoint or enter a model ID.</string>
+    <string name="sn_ai_failed_test">No usable model response. Check the model and endpoint.</string>
+    <string name="sn_auth_check_wait">Checking again in %1$d s</string>
+    <string name="sn_link_failed">Could not open the link. Copy it into your browser.</string>
+    <string name="sn_portable_candidate">Possible portable ZIP: %1$s. Download it from the release and verify it before extracting.</string>
+    <string name="sn_no_package_help">Try another source or an alternative. Source preflight and Sandbox require local files. No build or installation starts automatically.</string>
 </resources>

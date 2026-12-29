@@ -43,7 +43,6 @@ import java.awt.Window
 import java.io.IOException
 import javax.swing.BoxLayout
 import javax.swing.JCheckBox
-import javax.swing.JOptionPane
 import javax.swing.JPanel
 import javax.swing.JScrollPane
 import javax.swing.JTextArea
@@ -90,41 +89,32 @@ internal suspend fun Window.reviewInstaller(
         message.lineWrap = true
         message.wrapStyleWord = true
         if (!review.allowed) {
-            JOptionPane.showMessageDialog(this@reviewInstaller, JScrollPane(message), title, JOptionPane.ERROR_MESSAGE)
+            DesktopForms.note(JScrollPane(message), title)
             return@withContext false
         }
         val options = arrayOf(getString(Res.string.win_cancel), action ?: getString(Res.string.win_proceed))
-        JOptionPane.showOptionDialog(
-            this@reviewInstaller,
-            JScrollPane(message),
-            title,
-            JOptionPane.DEFAULT_OPTION,
-            JOptionPane.WARNING_MESSAGE,
-            null,
-            options,
-            options.first(),
-        ) == 1
+        DesktopForms.options(JScrollPane(message), title, options) == 1
     }
 
 internal suspend fun Window.lookupWinGet() {
     val title = getString(Res.string.win_lookup)
-    val id = JOptionPane.showInputDialog(this, getString(Res.string.win_input)) ?: return
+    val id = DesktopForms.input(getString(Res.string.win_input)) ?: return
     val source = WindowsSource.parse("winget:" + id.trim())
     try {
         val result = withContext(Dispatchers.IO) { source?.queryWinGet() ?: throw IOException() }
         val output = JTextArea(result, 22, 70)
         output.isEditable = false
         output.caretPosition = 0
-        JOptionPane.showMessageDialog(this, JScrollPane(output), title, JOptionPane.PLAIN_MESSAGE)
+        DesktopForms.note(JScrollPane(output), title)
     } catch (_: IOException) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.win_lookup_failed), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.win_lookup_failed), title)
     }
 }
 
 internal suspend fun Window.chooseWindowsApps() {
     val title = getString(Res.string.win_inventory)
-    if (JOptionPane.showConfirmDialog(this, getString(Res.string.win_notice), title, JOptionPane.OK_CANCEL_OPTION) !=
-        JOptionPane.OK_OPTION
+    if (DesktopForms.confirm(getString(Res.string.win_notice), title) !=
+        DesktopForms.OK
     ) {
         return
     }
@@ -160,16 +150,7 @@ internal suspend fun Window.chooseWindowsApps() {
         val clearMissing = mutableSetOf<String>()
         while (true) {
             val action =
-                JOptionPane.showOptionDialog(
-                    this,
-                    content,
-                    title,
-                    JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.PLAIN_MESSAGE,
-                    null,
-                    options.toTypedArray(),
-                    options.first(),
-                )
+                DesktopForms.options(content, title, options.toTypedArray())
             if (action <= 0) return
             if (action == runtimeAction) {
                 showRuntimeInventory(apps)
@@ -193,13 +174,13 @@ internal suspend fun Window.chooseWindowsApps() {
                     val changes = clearMissing.joinToString("\n") { id -> "$id   ·   ${saved.getValue(id)}" }
                     val preview = javax.swing.JTextArea(changes, 6, 72).apply { isEditable = false }
                     val prompt = arrayOf(getString(Res.string.zentra_binding_confirm), JScrollPane(preview))
-                    if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+                    if (DesktopForms.confirm(prompt, title) != DesktopForms.OK) {
                         clearMissing.clear()
                         continue
                     }
                 }
                 withContext(Dispatchers.IO) { WindowsInventory.saveReviewed(apps, checked, saved, clearMissing.toSet()) }
-                JOptionPane.showMessageDialog(this, getString(Res.string.win_saved))
+                ToolSheets.notice(getString(Res.string.win_saved))
                 return
             } catch (e: WindowsInventory.BindingConflict) {
                 val missing = getString(Res.string.zentra_binding_missing)
@@ -217,16 +198,7 @@ internal suspend fun Window.chooseWindowsApps() {
                 val rows = JScrollPane(picker).apply { preferredSize = Dimension(780, 145) }
                 val prompt = arrayOf(getString(Res.string.win_conflict), getString(Res.string.zentra_binding_pick), rows)
                 val answer =
-                    JOptionPane.showOptionDialog(
-                        this,
-                        prompt,
-                        title,
-                        JOptionPane.DEFAULT_OPTION,
-                        JOptionPane.WARNING_MESSAGE,
-                        null,
-                        choices,
-                        choices.first(),
-                    )
+                    DesktopForms.options(prompt, title, choices)
                 val id = ids.getOrNull(picker.selectedIndex) ?: continue
                 val field = boxes[id]?.second
                 if (answer == 1) {
@@ -234,10 +206,10 @@ internal suspend fun Window.chooseWindowsApps() {
                 }
                 if (field != null) panel.scrollRectToVisible(field.parent.bounds)
             } catch (_: IllegalArgumentException) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.win_conflict), title, JOptionPane.ERROR_MESSAGE)
+                DesktopForms.note(getString(Res.string.win_conflict), title)
             }
         }
     } catch (_: IOException) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.win_failed), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.win_failed), title)
     }
 }

@@ -206,8 +206,12 @@ private fun <T> ClassicSegmentCell(
     metrics: KomiIconButtonMetrics,
     onSelect: (T) -> Unit,
 ) {
-    val background = if (active) colors.primary else colors.surfaceVariant
-    val contentColor = if (active) colors.onPrimary else colors.onSurfaceVariant
+    val background = when {
+        !active -> colors.surfaceVariant
+        colors.isDark -> colors.primary.copy(alpha = 0.22f)
+        else -> colors.primary
+    }
+    val contentColor = if (active && colors.isDark) colors.primary else if (active) colors.onPrimary else colors.onSurfaceVariant
     val interaction = remember { MutableInteractionSource() }
 
     Box(

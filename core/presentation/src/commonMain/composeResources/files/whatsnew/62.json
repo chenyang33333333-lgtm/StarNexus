@@ -1,0 +1,14 @@
+{
+  "versionCode": 62,
+  "versionName": "2.3.3",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "Improve diagonal resizing across the title bar and content area on Windows."
+      ]
+    }
+  ]
+}

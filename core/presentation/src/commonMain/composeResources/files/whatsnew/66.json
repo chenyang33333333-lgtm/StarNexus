@@ -1,0 +1,14 @@
+{
+  "versionCode": 66,
+  "versionName": "2.3.7",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "Windows now has a centered title, an app menu under the star, and shortcuts for search, downloads and notifications."
+      ]
+    }
+  ]
+}

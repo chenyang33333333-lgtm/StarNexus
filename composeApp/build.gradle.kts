@@ -87,6 +87,10 @@ kotlin {
             implementation(libs.jetbrains.lifecycle.compose)
         }
 
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
+        }
+
         jvmMain {
             dependencies {
                 implementation(projects.core.presentation)
@@ -128,7 +132,7 @@ compose.desktop {
                 },
             )
             windows {
-                iconFile.set(project.file("src/jvmMain/resources/logo/app_icon.ico"))
+                iconFile.set(project.file("src/jvmMain/resources/logo/starnexus.ico"))
                 menuGroup = "StarNexus"
                 shortcut = true
                 perUserInstall = true
@@ -168,5 +172,22 @@ compose.desktop {
                 appCategory = "Development"
             }
         }
+    }
+}
+
+// 桌面快捷方式单独复制项目产物，避免后续编译覆盖运行中的类。
+tasks.register("desktopLaunchClasspath") {
+    val runtime = files(tasks.named("jvmJar"), configurations.named("jvmRuntimeClasspath"))
+    val manifest = layout.buildDirectory.file("desktop-launch/classpath.txt")
+    inputs.files(runtime)
+    val cli = layout.buildDirectory.file("desktop-launch/cli.args")
+    outputs.file(cli)
+    outputs.file(manifest)
+    doLast {
+        val output = manifest.get().asFile
+        output.parentFile.mkdirs()
+        output.writeText(runtime.files.joinToString("\n") { it.absolutePath })
+        val paths = runtime.files.joinToString(File.pathSeparator) { it.invariantSeparatorsPath }
+        cli.get().asFile.writeText("-Dfile.encoding=UTF-8\n-Dstdout.encoding=UTF-8\n-cp\n\"$paths\"\nzed.rainxch.githubstore.StarCli\n")
     }
 }

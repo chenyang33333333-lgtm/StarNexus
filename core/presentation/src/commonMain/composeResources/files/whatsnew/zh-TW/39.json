@@ -1,0 +1,14 @@
+{
+  "versionCode": 39,
+  "versionName": "2.1.0",
+  "releaseDate": "2026-12-25",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "可查看及清除本機發行者記錄。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

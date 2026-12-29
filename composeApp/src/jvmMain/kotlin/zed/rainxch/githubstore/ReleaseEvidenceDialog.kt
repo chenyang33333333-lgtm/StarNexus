@@ -26,9 +26,6 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_evidence_recent
 import zed.rainxch.githubstore.core.presentation.res.zentra_evidence_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_evidence_unknown
 import java.awt.Window
-import javax.swing.JOptionPane
-import javax.swing.JScrollPane
-import javax.swing.JTextArea
 
 internal suspend fun activityLabel(info: ReleaseEvidence): String = listOfNotNull(
     if (info.notices().isNotEmpty()) getString(Res.string.zentra_notice_review) else null,
@@ -68,13 +65,7 @@ internal suspend fun Window.showReleaseEvidence(source: WindowsSource, info: Rel
         getString(Res.string.license) + "   " + (license ?: unknown),
         getString(Res.string.zentra_evidence_note),
     )
-    val text = JTextArea(lines.joinToString("\n\n"), 17, 65).apply {
-        isEditable = false
-        lineWrap = true
-        wrapStyleWord = true
-        caretPosition = 0
-    }
-    JOptionPane.showMessageDialog(this, JScrollPane(text), getString(Res.string.zentra_evidence_title), JOptionPane.PLAIN_MESSAGE)
+    ToolSheets.notice(lines.joinToString("\n\n"), getString(Res.string.zentra_evidence_title))
 }
 
 internal suspend fun releaseNotices(info: ReleaseEvidence?): List<String> {

@@ -16,8 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import zed.rainxch.details.presentation.utils.pageTarget
+import zed.rainxch.details.presentation.utils.pageTranslationTarget
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,10 +65,20 @@ fun WhatsNewRoot(
         },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val followed = pageTranslationTarget(state.translation.isTranslating)
+    val target = pageTarget(null, followed)
+    LaunchedEffect(viewModel, target, state.releases.isNotEmpty()) {
+        if (target != null && state.releases.isNotEmpty() &&
+            state.translation.targetLanguageCode != target
+        ) {
+            viewModel.translate(target)
+        }
+    }
 
     WhatsNewScreen(
         state = state,
         onBack = onNavigateBack,
+        translateHistory = viewModel::translateHistory,
         onTranslate = viewModel::translate,
         onToggleTranslation = viewModel::toggleTranslation,
         onPickLanguage = viewModel::showLanguagePicker,
@@ -76,6 +91,7 @@ fun WhatsNewRoot(
 @Composable
 private fun WhatsNewScreen(
     state: DetailsWhatsNewState,
+    translateHistory: suspend (Long, String) -> String?,
     onBack: () -> Unit,
     onTranslate: (String) -> Unit,
     onToggleTranslation: () -> Unit,
@@ -151,6 +167,13 @@ private fun WhatsNewScreen(
                         }
 
                         items(items = state.releases, key = { it.id }) { release ->
+                            val language = state.translation.targetLanguageCode?.takeIf {
+                                release.isHistory && state.translation.isShowingTranslation && !state.translation.isTranslating
+                            }
+                            var history by remember(release.id, release.body, language) { mutableStateOf<String?>(null) }
+                            LaunchedEffect(release.id, release.body, language) {
+                                if (language != null) history = translateHistory(release.id, language)
+                            }
                             val rowShape = RoundedCornerShape(LocalPersonality.current.shape.corner)
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
@@ -187,7 +210,7 @@ private fun WhatsNewScreen(
                                 Spacer(Modifier.height(6.dp))
 
                                 Markdown(
-                                    content = release.body,
+                                    content = history ?: release.body,
                                     colors = colors,
                                     typography = typography,
                                     imageTransformer = imageTransformer,

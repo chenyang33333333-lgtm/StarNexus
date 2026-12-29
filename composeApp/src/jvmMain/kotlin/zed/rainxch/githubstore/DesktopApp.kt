@@ -7,18 +7,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import zed.rainxch.core.presentation.components.surfaces.GlassMode
 import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
-import zed.rainxch.githubstore.core.presentation.res.pc_glass_full
 import zed.rainxch.githubstore.core.presentation.res.star_wallpaper
 import zed.rainxch.core.presentation.components.surfaces.LocalGlassWallpaper
-import zed.rainxch.githubstore.core.presentation.res.pc_glass_light
-import zed.rainxch.githubstore.core.presentation.res.pc_glass_off
 import zed.rainxch.githubstore.core.presentation.res.pc_failed
-import zed.rainxch.githubstore.core.presentation.res.pc_glass
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -27,6 +22,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
+import zed.rainxch.core.presentation.components.surfaces.DetailPaneMode
+import androidx.compose.ui.window.WindowDecoration
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.application
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +36,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.jetbrains.compose.resources.imageResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
@@ -56,7 +53,8 @@ import zed.rainxch.githubstore.app.desktop.KeyboardNavigation
 import zed.rainxch.githubstore.app.desktop.KeyboardNavigationEvent
 import zed.rainxch.githubstore.app.di.initKoin
 import zed.rainxch.githubstore.core.presentation.res.Res
-import zed.rainxch.githubstore.core.presentation.res.app_icon
+import zed.rainxch.githubstore.core.presentation.res.sn_inbox
+import zed.rainxch.githubstore.core.presentation.res.starnexus
 import zed.rainxch.githubstore.core.presentation.res.app_name
 import zed.rainxch.githubstore.core.presentation.res.bottom_nav_explore_title
 import zed.rainxch.githubstore.core.presentation.res.bottom_nav_search_title
@@ -69,11 +67,14 @@ import zed.rainxch.githubstore.core.presentation.res.menubar_help_about
 import zed.rainxch.githubstore.core.presentation.res.menubar_help_feedback
 import zed.rainxch.githubstore.core.presentation.res.menubar_help_licenses
 import zed.rainxch.githubstore.core.presentation.res.menubar_help_menu
-import zed.rainxch.githubstore.core.presentation.res.menubar_help_privacy
+import zed.rainxch.githubstore.core.presentation.res.sn_privacy
+import zed.rainxch.githubstore.core.presentation.res.sn_privacy_note
+import zed.rainxch.githubstore.core.presentation.res.close
 import zed.rainxch.githubstore.core.presentation.res.recently_viewed
 import zed.rainxch.githubstore.core.presentation.res.sandbox_title
 import zed.rainxch.githubstore.core.presentation.res.source_build_title
 import zed.rainxch.githubstore.core.presentation.res.tray_open
+import zed.rainxch.githubstore.core.presentation.res.close_reset
 import zed.rainxch.githubstore.core.presentation.res.tweaks_title
 import zed.rainxch.githubstore.core.presentation.res.win_inventory
 import zed.rainxch.githubstore.core.presentation.res.win_lookup
@@ -90,6 +91,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_setup_list
 import zed.rainxch.githubstore.core.presentation.res.zentra_updates_title
 import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
+import zed.rainxch.githubstore.desktop.TrayAppearance
 import zed.rainxch.githubstore.desktop.TraySupport
 import zed.rainxch.githubstore.desktop.WindowStateStore
 import zed.rainxch.githubstore.desktop.WindowsGlobalHotkey
@@ -98,13 +100,12 @@ import zed.rainxch.githubstore.desktop.applyWindowsImmersiveDarkMode
 import zed.rainxch.githubstore.desktop.installMacosSystemAppearance
 import zed.rainxch.githubstore.utils.STARTUP_PREFERENCE_TIMEOUT_MS
 import java.awt.Desktop
-import java.net.URI
 import java.security.Security
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.milliseconds
 
-private const val PRIVACY_POLICY_URL = "https://komistore.app/privacy-policy"
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
     installMacosSystemAppearance()
     CrashReporter.install()
@@ -115,7 +116,8 @@ fun main(args: Array<String>) {
 
     val deepLinkArg = args.firstOrNull()
 
-    if (deepLinkArg != null && DesktopDeepLink.tryForwardToRunningInstance(deepLinkArg)) {
+    val launchRequest = deepLinkArg ?: DesktopDeepLink.SHOW_WINDOW.takeIf { DesktopOs.isWindows }
+    if (launchRequest != null && DesktopDeepLink.tryForwardToRunningInstance(launchRequest)) {
         exitProcess(0)
     }
 
@@ -142,13 +144,20 @@ fun main(args: Array<String>) {
 
     bootstrapProxy()
 
-    DesktopDeepLink.registerUriSchemeIfNeeded()
+    // 独立运行版和隔离验证不写入系统协议关联。
+    if (!java.lang.Boolean.getBoolean("starnexus.portable") && System.getenv("STARNEXUS_PORTABLE") != "1") {
+        DesktopDeepLink.registerUriSchemeIfNeeded()
+    }
 
     application {
         var deepLinkUri by mutableStateOf(deepLinkArg)
         val glassFile = remember { java.io.File(zed.rainxch.core.data.local.DesktopAppDataPaths.appDataDir(), "glass-mode.txt") }
         var glassMode by remember {
             mutableStateOf(runCatching { GlassMode.valueOf(glassFile.readText().trim()) }.getOrDefault(GlassMode.FULL))
+        }
+        val paneFile = remember { glassFile.resolveSibling("detail-pane.txt") }
+        var detailPane by remember {
+            mutableStateOf(runCatching { DetailPaneMode.valueOf(paneFile.readText().trim()) }.getOrDefault(DetailPaneMode.AUTO))
         }
         val backgroundFile = remember { glassFile.resolveSibling("wallpaper.properties") }
         var wallpaper by remember { mutableStateOf<zed.rainxch.core.presentation.components.surfaces.GlassWallpaper?>(null) }
@@ -159,60 +168,108 @@ fun main(args: Array<String>) {
         val desktopScope = rememberCoroutineScope()
         var windowVisible by remember { mutableStateOf(true) }
         var mainWindow by remember { mutableStateOf<java.awt.Window?>(null) }
+        val showMainWindow: () -> Unit = {
+            windowVisible = true
+            windowState.isMinimized = false
+            desktopScope.launch {
+                androidx.compose.runtime.withFrameNanos { }
+                mainWindow?.let { frame ->
+                    WindowStateStore.recoverHiddenWindow(frame)
+                    frame.toFront()
+                    frame.requestFocus()
+                }
+            }
+        }
         var activeTasks by remember { mutableStateOf(TrayExitPolicy.Tasks(0, 0)) }
         val orchestrator = remember { GlobalContext.get().get<DownloadOrchestrator>() }
+        var resolvedDark by remember { mutableStateOf<Boolean?>(null) }
+        var chromeTint by remember { mutableStateOf(0xFF537BAB.toInt()) }
         val trayAvailable = remember { TraySupport.isAvailable() }
 
         LaunchedEffect(Unit) {
             orchestrator.downloads.collect { entries ->
                 activeTasks = TrayExitPolicy.count(entries.values.map { it.stage })
+                if (DesktopOs.isWindows) DesktopInbox.update(entries.values)
             }
         }
 
-        val cancelTasksAndExit: () -> Unit = {
-            desktopScope.launch {
-                TrayExitPolicy.activeKeys(orchestrator.downloads.value).forEach { orchestrator.cancel(it) }
-                WindowStateStore.save(windowState)
-                exitApplication()
-            }
-        }
-        val requestClose: () -> Unit = {
-            when (TrayExitPolicy.onClose(activeTasks)) {
-                TrayExitPolicy.CloseAction.EXIT -> {
-                    WindowStateStore.save(windowState)
-                    exitApplication()
+        val closeFile = remember { glassFile.resolveSibling("window-close.txt") }
+        var savedClose by remember { mutableStateOf(runCatching { closeFile.readText().trim() }.getOrNull()) }
+        var trayInstalled by remember { mutableStateOf(false) }
+        var closing by remember { mutableStateOf(false) }
+        val saveClose: (TrayExitPolicy.WindowAction) -> Unit = { action ->
+            if (runCatching { closeFile.writeText(action.name) }.isSuccess) {
+                savedClose = action.name
+            } else {
+                windowVisible = true
+                desktopScope.launch {
+                    ToolSheets.notice(org.jetbrains.compose.resources.getString(Res.string.pc_failed))
                 }
-
-                TrayExitPolicy.CloseAction.ASK -> {
-                    desktopScope.launch {
-                        when (confirmTrayExit(if (windowVisible) mainWindow else null, activeTasks, trayAvailable)) {
-                            TrayExitPolicy.Choice.HIDE_TO_TRAY -> windowVisible = false
-                            TrayExitPolicy.Choice.CANCEL_AND_EXIT -> cancelTasksAndExit()
-                            TrayExitPolicy.Choice.STAY -> Unit
+            }
+        }
+        val handleClose: (Boolean) -> Unit = { explicitQuit ->
+            if (!closing && !ToolSheets.busy) {
+                closing = true
+                desktopScope.launch {
+                    try {
+                        val action = if (explicitQuit) TrayExitPolicy.WindowAction.EXIT
+                            else TrayExitPolicy.windowAction(savedClose, trayInstalled)
+                        val decision = if (action == TrayExitPolicy.WindowAction.ASK) {
+                            chooseWindowAction() ?: return@launch
+                        } else {
+                            WindowDecision(action, false)
                         }
+                        if (decision.action == TrayExitPolicy.WindowAction.TRAY && trayInstalled) {
+                            if (decision.remember) saveClose(decision.action)
+                            windowVisible = false
+                            return@launch
+                        }
+                        val tasks = TrayExitPolicy.count(orchestrator.downloads.value.values.map { it.stage })
+                        if (TrayExitPolicy.onClose(tasks) == TrayExitPolicy.CloseAction.ASK) {
+                            if (!windowVisible || windowState.isMinimized) showMainWindow()
+                            when (confirmTrayExit(tasks, trayInstalled)) {
+                                TrayExitPolicy.Choice.HIDE_TO_TRAY -> {
+                                    windowVisible = false
+                                    return@launch
+                                }
+                                TrayExitPolicy.Choice.CANCEL_AND_EXIT ->
+                                    TrayExitPolicy.activeKeys(orchestrator.downloads.value).forEach { orchestrator.cancel(it) }
+                                TrayExitPolicy.Choice.STAY -> return@launch
+                            }
+                        }
+                        if (decision.remember) saveClose(decision.action)
+                        WindowStateStore.save(windowState)
+                        exitApplication()
+                    } finally {
+                        closing = false
                     }
                 }
             }
         }
+        val requestQuit: () -> Unit = { handleClose(true) }
 
         if (trayAvailable) {
-            val trayImage = imageResource(Res.drawable.app_icon).toAwtImage()
+            val trayImage = remember { zed.rainxch.githubstore.desktop.nexusTrayImage() }
             val trayAppName = stringResource(Res.string.app_name)
             val trayOpen = stringResource(Res.string.tray_open)
+            val resetLabel = stringResource(Res.string.close_reset)
             val trayQuit = stringResource(Res.string.menubar_file_quit)
             val tray =
-                remember(trayImage, trayAppName, trayOpen, trayQuit) {
+                remember(trayImage, trayAppName, trayOpen, trayQuit, resetLabel) {
                     TraySupport(
                         image = trayImage,
                         appName = trayAppName,
+                        appearance = { TrayAppearance(resolvedDark ?: true, glassMode, chromeTint) },
                         openLabel = trayOpen,
                         quitLabel = trayQuit,
-                        onOpen = { windowVisible = true },
-                        onQuit = requestClose,
+                        resetLabel = resetLabel,
+                        onReset = { saveClose(TrayExitPolicy.WindowAction.ASK) },
+                        onOpen = showMainWindow,
+                        onQuit = requestQuit,
                     )
                 }
             DisposableEffect(tray) {
-                tray.install()
+                trayInstalled = tray.install()
                 onDispose { tray.dispose() }
             }
             LaunchedEffect(tray, activeTasks) { tray.updateTasks(activeTasks.total) }
@@ -259,7 +316,10 @@ fun main(args: Array<String>) {
 
         LaunchedEffect(Unit) {
             DesktopDeepLink.startInstanceListener { uri ->
-                deepLinkUri = uri
+                desktopScope.launch {
+                    showMainWindow()
+                    if (uri != DesktopDeepLink.SHOW_WINDOW) deepLinkUri = uri
+                }
             }
         }
 
@@ -281,12 +341,12 @@ fun main(args: Array<String>) {
         }
 
         Window(
-            undecorated = DesktopOs.isWindows,
-            onCloseRequest = requestClose,
+            decoration = if (DesktopOs.isWindows) WindowDecoration.Undecorated(0.dp) else WindowDecoration.SystemDefault,
+            onCloseRequest = { handleClose(false) },
             visible = windowVisible,
             state = windowState,
             title = stringResource(Res.string.app_name),
-            icon = painterResource(Res.drawable.app_icon),
+            icon = painterResource(Res.drawable.starnexus),
             onKeyEvent = { keyEvent ->
                 if (keyEvent.key == Key.F && keyEvent.type == KeyEventType.KeyDown) {
                     if (keyEvent.isCtrlPressed || keyEvent.isMetaPressed) {
@@ -300,34 +360,89 @@ fun main(args: Array<String>) {
                 }
             },
         ) {
-            var resolvedDark by remember { mutableStateOf<Boolean?>(null) }
-            var chromeTint by remember { mutableStateOf(0xFF537BAB.toInt()) }
-            LaunchedEffect(window, resolvedDark, glassMode, chromeTint) {
-                val dark = resolvedDark ?: return@LaunchedEffect
-                if (DesktopOs.isWindows) {
-                    applyWindowsImmersiveDarkMode(window, dark, glassMode == GlassMode.FULL)
-                    DesktopGlass.install(window, dark, glassMode, chromeTint)
-                }
-                applyMacosWindowAppearance(window, dark)
-            }
             val owner = window
-            val setupQueue = remember(owner) { SetupQueueDialog(owner, desktopScope) }
+            val setupQueue = remember(owner) { SetupQueueDialog() }
             DisposableEffect(owner) {
                 mainWindow = owner
+                val resize = if (DesktopOs.isWindows) {
+                    owner.minimumSize = WindowStateStore.minimumSize
+                    zed.rainxch.core.presentation.utils.WindowResize(owner).also { it.install() }
+                } else null
                 WindowsPackageReview.confirm = { owner.reviewInstaller(it) }
                 onDispose {
+                    resize?.uninstall()
                     mainWindow = null
                     WindowsPackageReview.confirm = { false }
                 }
             }
+            val folders = remember {
+                (GlobalContext.get().get<zed.rainxch.core.data.services.FileLocationsProvider>()
+                    as? zed.rainxch.core.data.services.DesktopFileLocationsProvider)?.downloadFolders
+            }
+            var downloadPath by remember { mutableStateOf(folders?.root?.absolutePath.orEmpty()) }
+            var askForFolder by remember { mutableStateOf(folders?.ask == true) }
+            var connected by remember { mutableStateOf(false) }
+            DisposableEffect(owner) { onDispose { AgentBridge.stop() } }
             val commands = zed.rainxch.core.presentation.components.surfaces.DesktopCommands(
+                bridgeEnabled = connected,
+                bridgeHistory = AgentBridge::history,
+                bridgeConfig = AgentBridge::config,
+                toggleBridge = if (!DesktopOs.isWindows) null else ({
+                    if (connected) {
+                        AgentBridge.stop()
+                        connected = false
+                    } else {
+                        runCatching {
+                            AgentBridge.start(desktopScope) { op, value ->
+                                AgentBridge.handle(op, value, orchestrator, folders) { action ->
+                                    desktopScope.launch {
+                                        when (action) {
+                                            "install" -> setupQueue.show(value)
+                                            "update" -> owner.checkManagedUpdates("github:$value")
+                                            "rollback" -> owner.manageBackups("github:$value")
+                                            "uninstall" -> owner.reviewInstalled(value)
+                                        }
+                                    }
+                                }
+                            }
+                            connected = true
+                        }.onFailure {
+                            AgentBridge.stop()
+                            desktopScope.launch { ToolSheets.notice(org.jetbrains.compose.resources.getString(Res.string.pc_failed)) }
+                        }
+                    }
+                }),
+                agents = remember { detectAgentTools() },
+                downloads = folders?.let { storage ->
+                    fun change(action: suspend () -> Unit) {
+                        desktopScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { action() }
+                                downloadPath = storage.root.absolutePath
+                                askForFolder = storage.ask
+                            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                ToolSheets.notice(org.jetbrains.compose.resources.getString(Res.string.pc_failed))
+                            }
+                        }
+                    }
+                    zed.rainxch.core.presentation.components.surfaces.DownloadFolderControls(
+                        path = downloadPath,
+                        ask = askForFolder,
+                        choose = { change { storage.choose()?.let(storage::setRoot) } },
+                        open = { change { storage.openRoot() } },
+                        reset = { change { storage.setRoot(storage.defaultRoot) } },
+                        toggle = { enabled -> change { storage.setAsk(enabled) } },
+                    )
+                },
                 tools = mapOf(
                     Res.string.zentra_setup_list to { desktopScope.launch { owner.editSetupList { deepLinkUri = it } } },
                     Res.string.star_wallpaper to { desktopScope.launch { owner.editWallpaper(backgroundFile) { wallpaper = it } } },
                     Res.string.zentra_search_title to { desktopScope.launch { owner.searchProjects() } },
                     Res.string.hotkey_title to {
                         desktopScope.launch {
-                            val chosen = editGlobalHotkey(owner, hotkeyPreference) ?: return@launch
+                            val chosen = editGlobalHotkey(hotkeyPreference) ?: return@launch
                             hotkeyStore.save(chosen)
                             hotkeyPreference = chosen
                             val result =
@@ -338,7 +453,7 @@ fun main(args: Array<String>) {
                                     WindowsGlobalHotkey.HotkeyResult.OK
                                 }
                             if (result == WindowsGlobalHotkey.HotkeyResult.BUSY) {
-                                showHotkeyConflict(owner, chosen.combo)
+                                showHotkeyConflict(chosen.combo)
                             }
                         }
                     },
@@ -358,162 +473,121 @@ fun main(args: Array<String>) {
                     Res.string.zentra_runtime_title to { desktopScope.launch { owner.showRuntimeInventory() } },
                     Res.string.zentra_publishers_title to { desktopScope.launch { owner.managePublisherRecords() } },
                 ),
+                detailPane = detailPane,
+                selectDetailPane = { mode ->
+                    runCatching { paneFile.writeText(mode.name) }
+                        .onSuccess { detailPane = mode }
+                        .onFailure { desktopScope.launch {
+                            DesktopInbox.history.post(
+                                org.jetbrains.compose.resources.getString(Res.string.app_name),
+                                org.jetbrains.compose.resources.getString(Res.string.pc_failed), true,
+                            )
+                        } }
+                },
                 selectGlass = { mode ->
                     runCatching { glassFile.writeText(mode.name) }
                         .onSuccess { glassMode = mode }
                         .onFailure { desktopScope.launch {
-                            javax.swing.JOptionPane.showMessageDialog(owner, org.jetbrains.compose.resources.getString(Res.string.pc_failed))
+                            ToolSheets.notice(org.jetbrains.compose.resources.getString(Res.string.pc_failed))
                         } }
                 },
             )
+            val openInbox: () -> Unit = {
+                desktopScope.launch { DesktopInbox.open { setupQueue.show() } }
+            }
+            val searchLabel = stringResource(Res.string.bottom_nav_search_title)
+            val downloadsLabel = stringResource(Res.string.zentra_queue_title)
+            val inboxLabel = stringResource(Res.string.sn_inbox)
+            val unread = DesktopInbox.history.unread
             MenuBar {
-                Menu(text = stringResource(Res.string.menubar_file_menu)) {
-                    Item(
-                        text = stringResource(Res.string.zentra_setup_list),
-                        onClick = commands.tools.getValue(Res.string.zentra_setup_list),
-                    )
-                    if (DesktopOs.isWindows) {
+                if (DesktopOs.isWindows) {
+                    Menu(text = "") {
+                        Item(text = stringResource(Res.string.menubar_help_about), onClick = { deepLinkUri = "githubstore://tweaks/app-info" })
+                        Item(text = stringResource(Res.string.tweaks_title), onClick = { deepLinkUri = "githubstore://tweaks" })
+                        Separator()
+                        Item(text = stringResource(Res.string.favourites), onClick = { deepLinkUri = "githubstore://favourites" })
+                        Item(text = stringResource(Res.string.recently_viewed), onClick = { deepLinkUri = "githubstore://recent" })
+                        Separator()
+                        Item(text = stringResource(Res.string.menubar_file_quit), onClick = requestQuit)
+                    }
+                } else {
+                    Menu(text = stringResource(Res.string.menubar_file_menu)) {
                         Item(
-                            text = stringResource(Res.string.star_wallpaper),
-                            onClick = commands.tools.getValue(Res.string.star_wallpaper),
-                        )
-                        Menu(text = stringResource(Res.string.pc_glass)) {
-                            for (mode in GlassMode.entries) {
-                                val label = when (mode) {
-                                    GlassMode.FULL -> Res.string.pc_glass_full
-                                    GlassMode.LIGHT -> Res.string.pc_glass_light
-                                    GlassMode.OFF -> Res.string.pc_glass_off
-                                }
-                                CheckboxItem(
-                                    text = stringResource(label),
-                                    checked = glassMode == mode,
-                                    onCheckedChange = { commands.selectGlass(mode) },
-                                )
-                            }
-                        }
-                        Item(
-                            text = stringResource(Res.string.zentra_search_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_search_title),
+                            text = stringResource(Res.string.zentra_setup_list),
+                            onClick = commands.tools.getValue(Res.string.zentra_setup_list),
                         )
                         Item(
-                            text = stringResource(Res.string.hotkey_title),
-                            onClick = commands.tools.getValue(Res.string.hotkey_title),
+                            text = stringResource(Res.string.tweaks_title),
+                            onClick = { deepLinkUri = "githubstore://tweaks" },
                         )
+                        Separator()
                         Item(
-                            text = stringResource(Res.string.zentra_alt_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_alt_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.pc_review),
-                            onClick = commands.tools.getValue(Res.string.pc_review),
-                        )
-                        Item(
-                            text = stringResource(Res.string.pc_sync_title),
-                            onClick = commands.tools.getValue(Res.string.pc_sync_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.zentra_collection_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_collection_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.zentra_zip_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_zip_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.zentra_portable_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_portable_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.zentra_updates_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_updates_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.zentra_backup_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_backup_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.zentra_queue_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_queue_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.win_lookup),
-                            onClick = commands.tools.getValue(Res.string.win_lookup),
-                        )
-                        Item(
-                            text = stringResource(Res.string.source_build_title),
-                            onClick = commands.tools.getValue(Res.string.source_build_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.sandbox_title),
-                            onClick = commands.tools.getValue(Res.string.sandbox_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.win_inventory),
-                            onClick = commands.tools.getValue(Res.string.win_inventory),
-                        )
-                        Item(
-                            text = stringResource(Res.string.zentra_runtime_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_runtime_title),
-                        )
-                        Item(
-                            text = stringResource(Res.string.zentra_publishers_title),
-                            onClick = commands.tools.getValue(Res.string.zentra_publishers_title),
+                            text = stringResource(Res.string.menubar_file_quit),
+                            onClick = requestQuit,
                         )
                     }
-                    Item(
-                        text = stringResource(Res.string.tweaks_title),
-                        onClick = { deepLinkUri = "githubstore://tweaks" },
-                    )
-                    Separator()
-                    Item(
-                        text = stringResource(Res.string.menubar_file_quit),
-                        onClick = requestClose,
-                    )
-                }
-                Menu(text = stringResource(Res.string.menubar_go_menu)) {
-                    Item(
-                        text = stringResource(Res.string.bottom_nav_explore_title),
-                        onClick = { deepLinkUri = "githubstore://home" },
-                    )
-                    Item(
-                        text = stringResource(Res.string.bottom_nav_search_title),
-                        onClick = { deepLinkUri = "githubstore://search" },
-                    )
-                    Item(
-                        text = stringResource(Res.string.favourites),
-                        onClick = { deepLinkUri = "githubstore://favourites" },
-                    )
-                    Item(
-                        text = stringResource(Res.string.recently_viewed),
-                        onClick = { deepLinkUri = "githubstore://recent" },
-                    )
-                }
-                Menu(text = stringResource(Res.string.menubar_help_menu)) {
-                    Item(
-                        text = stringResource(Res.string.menubar_help_about),
-                        onClick = { deepLinkUri = "githubstore://tweaks/app-info" },
-                    )
-                    Item(
-                        text = stringResource(Res.string.menubar_help_feedback),
-                        onClick = { deepLinkUri = "githubstore://tweaks/feedback" },
-                    )
-                    Item(
-                        text = stringResource(Res.string.menubar_help_licenses),
-                        onClick = { deepLinkUri = "githubstore://tweaks/licenses" },
-                    )
-                    Item(
-                        text = stringResource(Res.string.menubar_help_privacy),
-                        onClick = {
-                            runCatching {
-                                if (Desktop.isDesktopSupported() &&
-                                    Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)
-                                ) {
-                                    Desktop.getDesktop().browse(URI(PRIVACY_POLICY_URL))
+                    Menu(text = stringResource(Res.string.menubar_go_menu)) {
+                        Item(
+                            text = stringResource(Res.string.bottom_nav_explore_title),
+                            onClick = { deepLinkUri = "githubstore://home" },
+                        )
+                        Item(
+                            text = stringResource(Res.string.bottom_nav_search_title),
+                            onClick = { deepLinkUri = "githubstore://search" },
+                        )
+                        Item(
+                            text = stringResource(Res.string.favourites),
+                            onClick = { deepLinkUri = "githubstore://favourites" },
+                        )
+                        Item(
+                            text = stringResource(Res.string.recently_viewed),
+                            onClick = { deepLinkUri = "githubstore://recent" },
+                        )
+                    }
+                    Menu(text = stringResource(Res.string.menubar_help_menu)) {
+                        Item(
+                            text = stringResource(Res.string.menubar_help_about),
+                            onClick = { deepLinkUri = "githubstore://tweaks/app-info" },
+                        )
+                        Item(
+                            text = stringResource(Res.string.menubar_help_feedback),
+                            onClick = { deepLinkUri = "githubstore://tweaks/feedback" },
+                        )
+                        Item(
+                            text = stringResource(Res.string.menubar_help_licenses),
+                            onClick = { deepLinkUri = "githubstore://tweaks/licenses" },
+                        )
+                        Item(
+                            text = stringResource(Res.string.sn_privacy),
+                            onClick = {
+                                desktopScope.launch {
+                                    ToolSheets.show(
+                                        org.jetbrains.compose.resources.getString(Res.string.sn_privacy),
+                                        listOf(org.jetbrains.compose.resources.getString(Res.string.close)),
+                                    ) { ToolNote(stringResource(Res.string.sn_privacy_note)) }
                                 }
-                            }
-                        },
+                            },
+                        )
+                    }
+                }
+            }
+            LaunchedEffect(window, resolvedDark, glassMode, chromeTint, searchLabel, downloadsLabel, inboxLabel) {
+                val dark = resolvedDark ?: return@LaunchedEffect
+                if (DesktopOs.isWindows) {
+                    applyWindowsImmersiveDarkMode(window, dark, glassMode == GlassMode.FULL)
+                    DesktopGlass.install(
+                        window, dark, glassMode, chromeTint,
+                        listOf(
+                            searchLabel to { deepLinkUri = "githubstore://search" },
+                            downloadsLabel to commands.tools.getValue(Res.string.zentra_queue_title),
+                            inboxLabel to openInbox,
+                        ),
                     )
                 }
+                applyMacosWindowAppearance(window, dark)
+            }
+            LaunchedEffect(owner, unread, inboxLabel) {
+                if (DesktopOs.isWindows) DesktopGlass.updateInbox(owner, inboxLabel, unread)
             }
             CompositionLocalProvider(
                 LocalGlassMode provides glassMode,
@@ -525,6 +599,23 @@ fun main(args: Array<String>) {
                     onDeepLinkConsumed = { deepLinkUri = null },
                     onResolvedDarkTheme = { resolvedDark = it },
                     onChromeTint = { chromeTint = it },
+                    desktopOverlay = {
+                        if (DesktopOs.isWindows && windowState.placement == androidx.compose.ui.window.WindowPlacement.Floating) {
+                            zed.rainxch.core.presentation.utils.BottomResizeHandles(
+                                bounds = { owner.bounds },
+                                minimum = { owner.minimumSize },
+                                resize = { next ->
+                                    if (owner.isShowing && owner.extendedState == javax.swing.JFrame.NORMAL &&
+                                        owner.isResizable && owner.bounds != next
+                                    ) {
+                                        owner.bounds = next
+                                    }
+                                },
+                            )
+                        }
+                        ToolSheets.Host()
+                        if (DesktopOs.isWindows && !ToolSheets.busy) DesktopInbox.Toast(openInbox)
+                    },
                 )
             }
         }
@@ -553,4 +644,27 @@ private fun selectLinuxRenderBackendIfRequested() {
     val fromEnv = System.getenv("SKIKO_RENDER_API")?.trim().orEmpty()
     if (fromEnv.isEmpty()) return
     System.setProperty("skiko.renderApi", fromEnv)
+}
+
+internal fun detectAgentTools(path: String = System.getenv("PATH").orEmpty()): List<zed.rainxch.core.presentation.components.surfaces.AgentLauncher> {
+    val dirs = path.split(java.io.File.pathSeparator).map { java.io.File(it.trim('"')) }.filter { it.isAbsolute }
+    return listOf("codex", "claude", "opencode", "openclaw").mapNotNull { name ->
+        val executable = dirs.asSequence().map { it.resolve("$name.exe") }.firstOrNull { it.isFile } ?: return@mapNotNull null
+        zed.rainxch.core.presentation.components.surfaces.AgentLauncher(name, executable.absolutePath) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val process = ProcessBuilder(executable.absolutePath, "--version")
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .start()
+                    try {
+                        process.outputStream.close()
+                        process.waitFor(6, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0
+                    } finally {
+                        if (process.isAlive) process.destroyForcibly()
+                    }
+                }.getOrDefault(false)
+            }
+        }
+    }
 }

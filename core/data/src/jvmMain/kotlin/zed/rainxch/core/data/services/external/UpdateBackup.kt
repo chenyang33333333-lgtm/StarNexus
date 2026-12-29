@@ -1,6 +1,8 @@
 package zed.rainxch.core.data.services.external
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -77,7 +79,7 @@ object UpdateBackup {
         snapshot
     }
 
-    internal suspend fun preview(source: WindowsSource, version: String, files: List<File>): Snapshot =
+    suspend fun preview(source: WindowsSource, version: String, files: List<File>): Snapshot =
         withContext(Dispatchers.IO) {
             require(files.size in 1..LIMIT)
             val snapshot = Snapshot(source.key, version.trim(), files.map { describe(it) })
@@ -88,7 +90,7 @@ object UpdateBackup {
     suspend fun create(parent: File, source: WindowsSource, version: String, files: List<File>): File =
         createReviewed(parent, preview(source, version, files), files)
 
-    internal suspend fun createReviewed(parent: File, reviewed: Snapshot, files: List<File>): File =
+    suspend fun createReviewed(parent: File, reviewed: Snapshot, files: List<File>): File =
         withContext(Dispatchers.IO) {
             validate(reviewed)
             require(files.map { it.name } == reviewed.files.map { it.name })
@@ -122,7 +124,6 @@ object UpdateBackup {
         withContext(Dispatchers.IO) {
             val checked = verify(folder, reviewed).recoverable(reviewed)
             require(approved.isNotEmpty() && approved == checked)
-            require(!parent.canonicalFile.toPath().startsWith(folder.canonicalFile.toPath()))
             copyChecked(parent, reviewed, checked.map { File(folder, it.name) }, false, checked)
         }
 
@@ -134,6 +135,12 @@ object UpdateBackup {
         entries: List<Entry> = snapshot.files,
     ): File {
         require(Files.isDirectory(parent.toPath(), LinkOption.NOFOLLOW_LINKS))
+        if (!backup) {
+            val source = files.first().parentFile.toPath().toRealPath()
+            require(!parent.toPath().toRealPath().startsWith(source))
+        }
+        val context = currentCoroutineContext()
+        val buffer = ByteArray(64 * 1024)
         val prefix = if (backup) "Zentra-backup-" else "Zentra-restored-"
         val staging = Files.createTempDirectory(parent.toPath(), ".zentra-stage-").toFile()
         val created = mutableListOf<File>()
@@ -146,7 +153,12 @@ object UpdateBackup {
                 created.add(output)
                 Files.newInputStream(input.toPath(), LinkOption.NOFOLLOW_LINKS).use { src ->
                     Files.newOutputStream(output.toPath(), StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { dst ->
-                        src.copyTo(dst)
+                        while (true) {
+                            context.ensureActive()
+                            val count = src.read(buffer)
+                            if (count < 0) break
+                            dst.write(buffer, 0, count)
+                        }
                     }
                 }
                 require(describe(output) == entry)
@@ -160,6 +172,7 @@ object UpdateBackup {
             }
             if (!backup) require(inspect(files.first().parentFile) == snapshot)
             val target = File(parent, prefix + UUID.randomUUID())
+            context.ensureActive()
             Files.move(staging.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
             return target
         } finally {

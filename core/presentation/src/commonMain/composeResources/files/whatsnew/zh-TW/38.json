@@ -1,0 +1,14 @@
+{
+  "versionCode": 38,
+  "versionName": "2.0.9",
+  "releaseDate": "2026-12-25",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "擴充分析依據，支援按需使用 AI 解讀。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

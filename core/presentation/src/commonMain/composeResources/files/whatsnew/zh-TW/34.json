@@ -1,0 +1,14 @@
+{
+  "versionCode": 34,
+  "versionName": "2.0.5",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "支援辨識自架 Forgejo 執行個體的軟體來源。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

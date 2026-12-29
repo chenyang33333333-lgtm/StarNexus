@@ -1,0 +1,14 @@
+{
+  "versionCode": 43,
+  "versionName": "2.1.4",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "改进 MSI 更新失败后的恢复流程。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

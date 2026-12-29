@@ -65,17 +65,31 @@ object WindowStateStore {
         File(dir, FILE_NAME)
     }
 
+    val minimumSize get() = java.awt.Dimension(MIN_WIDTH.toInt(), MIN_HEIGHT.toInt())
+
+    @Volatile
+    private var normal: PersistedWindowState? = null
+
     fun load(): WindowState {
-        val saved =
+        val stored =
             runCatching {
                 configFile
                     .takeIf { it.isFile }
                     ?.readText()
                     ?.let { json.decodeFromString<PersistedWindowState>(it) }
             }.getOrNull()
+        val placement = parsePlacement(stored?.placement)
+        val saved = if (DesktopOs.isWindows) {
+            val bounds = Rectangle(
+                stored?.x?.toInt() ?: 0, stored?.y?.toInt() ?: 0,
+                stored?.width?.toInt() ?: DEFAULT_WIDTH.toInt(), stored?.height?.toInt() ?: DEFAULT_HEIGHT.toInt(),
+            )
+            val fit = fitBounds(bounds, workAreas(), stored?.x == null || stored.y == null, placement == WindowPlacement.Maximized)
+            PersistedWindowState(fit.x.toFloat(), fit.y.toFloat(), fit.width.toFloat(), fit.height.toFloat(), placement.name)
+        } else stored
+        normal = saved
         val width = (saved?.width ?: DEFAULT_WIDTH).coerceAtLeast(MIN_WIDTH)
         val height = (saved?.height ?: DEFAULT_HEIGHT).coerceAtLeast(MIN_HEIGHT)
-        val placement = parsePlacement(saved?.placement)
         val savedX = saved?.x
         val savedY = saved?.y
         val position =
@@ -95,7 +109,46 @@ object WindowStateStore {
         )
     }
 
+    // 使用 AWT 逻辑坐标，避免高 DPI 屏幕重复换算。
+    private fun workAreas(): List<Rectangle> {
+        val env = GraphicsEnvironment.getLocalGraphicsEnvironment()
+        return (listOf(env.defaultScreenDevice) + env.screenDevices).distinct().map { device ->
+            val cfg = device.defaultConfiguration
+            val bounds = cfg.bounds
+            val inset = Toolkit.getDefaultToolkit().getScreenInsets(cfg)
+            Rectangle(bounds.x + inset.left, bounds.y + inset.top,
+                bounds.width - inset.left - inset.right, bounds.height - inset.top - inset.bottom)
+        }.filterNot { it.isEmpty }
+    }
+
+    internal fun fitBounds(bounds: Rectangle, screens: List<Rectangle>, center: Boolean, maximized: Boolean): Rectangle {
+        if (screens.isEmpty()) return bounds
+        val original = if (center) null else screens.firstOrNull {
+            it.contains(bounds.x + VISIBLE_TITLEBAR_X_INSET, bounds.y + VISIBLE_TITLEBAR_Y_INSET)
+        }
+        val area = original ?: screens.first()
+        val reset = maximized && bounds.width >= area.width - 16 && bounds.height >= area.height - 16
+        val w = (if (reset) minOf(DEFAULT_WIDTH.toInt(), area.width * 4 / 5) else bounds.width)
+            .coerceAtLeast(MIN_WIDTH.toInt()).coerceAtMost(area.width)
+        val h = (if (reset) minOf(DEFAULT_HEIGHT.toInt(), area.height * 4 / 5) else bounds.height)
+            .coerceAtLeast(MIN_HEIGHT.toInt()).coerceAtMost(area.height)
+        val x = if (original == null || reset) area.x + (area.width - w) / 2 else bounds.x.coerceIn(area.x, area.x + area.width - w)
+        val y = if (original == null || reset) area.y + (area.height - h) / 2 else bounds.y.coerceIn(area.y, area.y + area.height - h)
+        return Rectangle(x, y, w, h)
+    }
+
+    fun recoverHiddenWindow(frame: java.awt.Window) {
+        if (!DesktopOs.isWindows || frame !is java.awt.Frame || frame.extendedState != java.awt.Frame.NORMAL) return
+        val bounds = frame.bounds
+        val screens = workAreas()
+        if (screens.none { it.contains(bounds.x + VISIBLE_TITLEBAR_X_INSET, bounds.y + VISIBLE_TITLEBAR_Y_INSET) }) {
+            frame.bounds = fitBounds(bounds, screens, center = true, maximized = false)
+        }
+    }
+
+    @Synchronized
     fun save(state: WindowState) {
+        if (state.isMinimized) return
         if (!state.size.isSpecified) return
         val width = state.size.width.value
         val height = state.size.height.value
@@ -108,7 +161,7 @@ object WindowStateStore {
                 } else {
                     null to null
                 }
-            val persisted =
+            val current =
                 PersistedWindowState(
                     x = x,
                     y = y,
@@ -116,6 +169,14 @@ object WindowStateStore {
                     height = height,
                     placement = state.placement.name,
                 )
+            val persisted = if (DesktopOs.isWindows && state.placement != WindowPlacement.Floating) {
+                normal?.copy(placement = current.placement) ?: PersistedWindowState(
+                    width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT, placement = current.placement,
+                )
+            } else {
+                normal = current
+                current
+            }
             val parent = configFile.parentFile
             if (parent != null && !parent.isDirectory) parent.mkdirs()
             configFile.writeText(json.encodeToString(persisted))

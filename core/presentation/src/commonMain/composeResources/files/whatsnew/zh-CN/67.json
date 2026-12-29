@@ -1,0 +1,14 @@
+{
+  "versionCode": 67,
+  "versionName": "2.3.8",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "装机下载队列与桌面工具采用通知中心同款弹层。下载进度和可用操作直接显示在任务卡片上。"
+      ]
+    }
+  ]
+}

@@ -7,6 +7,16 @@ import kotlin.test.assertTrue
 
 class TrayExitPolicyTest {
     @Test
+    fun windowCloseRequiresAChoiceUnlessRememberedAndNeverHidesWithoutATray() {
+        assertEquals(TrayExitPolicy.WindowAction.ASK, TrayExitPolicy.windowAction(null, true))
+        assertEquals(TrayExitPolicy.WindowAction.ASK, TrayExitPolicy.windowAction("invalid", true))
+        assertEquals(TrayExitPolicy.WindowAction.ASK, TrayExitPolicy.windowAction("ASK", true))
+        assertEquals(TrayExitPolicy.WindowAction.TRAY, TrayExitPolicy.windowAction("TRAY", true))
+        assertEquals(TrayExitPolicy.WindowAction.EXIT, TrayExitPolicy.windowAction("EXIT", true))
+        assertEquals(TrayExitPolicy.WindowAction.EXIT, TrayExitPolicy.windowAction("TRAY", false))
+    }
+
+    @Test
     fun onlyLiveAndInstallingStagesKeepTheAppBusy() {
         val tasks =
             TrayExitPolicy.count(
@@ -26,7 +36,7 @@ class TrayExitPolicyTest {
     }
 
     @Test
-    fun anIdleAppClosesWithoutAsking() {
+    fun explicitQuitOnlyAsksWhenBusy() {
         val idle =
             TrayExitPolicy.count(
                 listOf(DownloadStage.Completed, DownloadStage.Cancelled, DownloadStage.Failed, DownloadStage.AwaitingInstall),

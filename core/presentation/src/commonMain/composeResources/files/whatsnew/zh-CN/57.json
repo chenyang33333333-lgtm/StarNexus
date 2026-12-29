@@ -1,0 +1,14 @@
+{
+  "versionCode": 57,
+  "versionName": "2.2.8",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "修正深色侧栏发白和预览配色，纯黑模式下隐藏背景光晕。"
+      ],
+      "type": "FIXED"
+    }
+  ]
+}

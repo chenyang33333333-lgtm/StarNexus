@@ -1,0 +1,14 @@
+{
+  "versionCode": 68,
+  "versionName": "2.3.9",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "Desktop sign-in opens GitHub in your browser and checks for approval directly, without relying on a browser callback."
+      ]
+    }
+  ]
+}

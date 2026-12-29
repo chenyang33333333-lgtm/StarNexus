@@ -1,0 +1,14 @@
+{
+  "versionCode": 41,
+  "versionName": "2.1.2",
+  "releaseDate": "2026-12-25",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "分析结果提示缺失的运行依赖。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

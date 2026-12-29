@@ -1,0 +1,14 @@
+{
+  "versionCode": 34,
+  "versionName": "2.0.5",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "支持识别自建 Forgejo 实例的软件来源。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

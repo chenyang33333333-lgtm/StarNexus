@@ -1,0 +1,14 @@
+{
+  "versionCode": 53,
+  "versionName": "2.2.4",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "修复详情页初始化异常导致的持续加载。"
+      ],
+      "type": "FIXED"
+    }
+  ]
+}

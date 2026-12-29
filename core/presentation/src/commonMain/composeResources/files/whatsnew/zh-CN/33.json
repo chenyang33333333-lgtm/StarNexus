@@ -1,0 +1,14 @@
+{
+  "versionCode": 33,
+  "versionName": "2.0.4",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "补充 WinGet 和 Scoop 软件包的来源信息。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

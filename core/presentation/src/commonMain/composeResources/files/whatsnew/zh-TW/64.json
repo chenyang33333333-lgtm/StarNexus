@@ -1,0 +1,14 @@
+{
+  "versionCode": 64,
+  "versionName": "2.3.5",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "修正拖曳 Windows 視窗左下角或右下角時因重繪衝突導致的當機。"
+      ]
+    }
+  ]
+}

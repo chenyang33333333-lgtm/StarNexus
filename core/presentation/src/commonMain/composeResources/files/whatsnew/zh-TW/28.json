@@ -1,0 +1,14 @@
+{
+  "versionCode": 28,
+  "versionName": "1.9.9",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "新增全域搜尋快速鍵。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

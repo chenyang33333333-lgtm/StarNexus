@@ -16,7 +16,7 @@ import java.util.UUID
 object ManagedDownload {
     private const val MAX_META_BYTES = 4096L
     private val PACKAGES = setOf("exe", "msi")
-    internal fun pendingName(row: WindowsUpdates.Result): String {
+    fun pendingName(row: WindowsUpdates.Result): String {
         require(supported(row))
         val local = requireNotNull(row.local)
         val asset = requireNotNull(row.check.asset)
@@ -64,6 +64,7 @@ object ManagedDownload {
         plan.recheck(query)
         val asset = requireNotNull(plan.row.check.asset)
         receive(plan, backup) { name ->
+            check(downloader.prepareDestination(name, plan.row.source.identifier.substringAfterLast('/'))) { "已取消目录选择" }
             val identity = AssetIdentity(asset.id, asset.digest, asset.size)
             downloader.download(asset.downloadUrl, name, bypassMirror = true, identity = identity).collect {
                 progress(it.percent)

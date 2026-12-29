@@ -111,9 +111,9 @@ class FeedbackViewModel(
         viewModelScope.launch {
             var failed = false
             val url = FeedbackComposer.composeUrl(current, channel)
-            browserHelper.openUrl(url) { error ->
+            browserHelper.openUrl(url) {
                 failed = true
-                logger.warn("FeedbackViewModel: couldn't open the $channel channel: $error")
+                logger.warn("FeedbackViewModel: couldn't open the $channel channel")
                 viewModelScope.launch {
                     _events.send(FeedbackEvent.OnSendError)
                 }

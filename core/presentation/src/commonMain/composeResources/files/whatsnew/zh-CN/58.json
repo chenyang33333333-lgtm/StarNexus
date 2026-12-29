@@ -1,0 +1,26 @@
+{
+  "versionCode": 58,
+  "versionName": "2.2.9",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "应用信息页新增星枢源码、问题反馈与在线服务说明。"
+      ]
+    },
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "更新记录按版本倒序显示，简繁中文说明可离线阅读。"
+      ]
+    },
+    {
+      "type": "FIXED",
+      "bullets": [
+        "翻译连接超时后，使用原服务自动重试一次。"
+      ]
+    }
+  ]
+}

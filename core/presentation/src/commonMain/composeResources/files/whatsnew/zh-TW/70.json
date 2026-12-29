@@ -1,0 +1,14 @@
+{
+  "versionCode": 70,
+  "versionName": "2.4.1",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "儲存庫簡介預設跟隨介面語言翻譯，保留先前手動關閉的選擇。"
+      ]
+    }
+  ]
+}

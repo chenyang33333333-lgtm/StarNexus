@@ -1,0 +1,14 @@
+{
+  "versionCode": 70,
+  "versionName": "2.4.1",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "仓库简介默认跟随界面语言翻译，保留此前手动关闭的选择。"
+      ]
+    }
+  ]
+}

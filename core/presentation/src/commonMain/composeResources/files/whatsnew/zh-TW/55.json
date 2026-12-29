@@ -1,0 +1,14 @@
+{
+  "versionCode": 55,
+  "versionName": "2.2.6",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "整合視窗頂部操作，調整側欄可直接開啟 18 項工具，支援自訂背景。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

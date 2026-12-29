@@ -1,0 +1,14 @@
+{
+  "versionCode": 54,
+  "versionName": "2.2.5",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "标题栏、菜单和弹窗支持明暗主题。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

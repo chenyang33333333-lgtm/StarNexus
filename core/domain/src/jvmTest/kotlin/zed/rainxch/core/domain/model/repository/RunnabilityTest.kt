@@ -17,6 +17,19 @@ class RunnabilityTest {
     }
 
     @Test
+    fun stalePrimaryAndPortableAreNeverPresentedAsInstallers() {
+        val zip = "app-win-x64-portable.zip"
+        val ready = Runnability.assess(true, listOf("app-x64.exe"), 2, true, "old.exe", zip)
+        assertEquals("app-x64.exe", ready.assetName)
+        assertNull(ready.portableName)
+        val portable = Runnability.assess(true, emptyList(), 1, true, null, zip)
+        assertEquals(Runnability.Status.NO_MATCH, portable.status)
+        assertNull(portable.assetName)
+        assertNull(portable.reason)
+        assertEquals(zip, portable.portableName)
+    }
+
+    @Test
     fun noReleaseMeansUnknown() {
         val verdict = Runnability.assess(false, emptyList(), 5, true, null)
         assertEquals(Runnability.Status.UNKNOWN, verdict.status)

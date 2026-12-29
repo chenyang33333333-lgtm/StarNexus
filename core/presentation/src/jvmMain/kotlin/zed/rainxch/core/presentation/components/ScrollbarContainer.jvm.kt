@@ -18,6 +18,12 @@ import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +38,7 @@ actual fun ScrollbarContainer(
 ) {
     ScrollbarContainerShell(
         enabled = enabled,
+        scrolling = listState.isScrollInProgress,
         modifier = modifier,
         content = content,
     ) {
@@ -52,6 +59,7 @@ actual fun ScrollbarContainer(
 ) {
     ScrollbarContainerShell(
         enabled = enabled,
+        scrolling = gridState.isScrollInProgress,
         modifier = modifier,
         content = content,
     ) {
@@ -72,6 +80,7 @@ actual fun ScrollbarContainer(
 ) {
     ScrollbarContainerShell(
         enabled = enabled,
+        scrolling = gridState.isScrollInProgress,
         modifier = modifier,
         content = content,
     ) {
@@ -86,6 +95,7 @@ actual fun ScrollbarContainer(
 @Composable
 private fun ScrollbarContainerShell(
     enabled: Boolean,
+    scrolling: Boolean,
     modifier: Modifier,
     content: @Composable () -> Unit,
     scrollbar: @Composable BoxScope.() -> Unit,
@@ -96,9 +106,21 @@ private fun ScrollbarContainerShell(
         }
         return
     }
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    var visible by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(scrolling, hovered) {
+        if (scrolling || hovered) visible = true else {
+            kotlinx.coroutines.delay(850)
+            visible = false
+        }
+    }
+    val opacity = androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, label = "scrollOpacity")
     Box(modifier = modifier.padding(start = 8.dp)) {
         content()
-        scrollbar()
+        Box(Modifier.align(Alignment.CenterEnd).hoverable(interaction).graphicsLayer { alpha = opacity.value }) {
+            scrollbar()
+        }
     }
 }
 
@@ -106,8 +128,9 @@ private fun ScrollbarContainerShell(
 private fun scrollbarStyle(): androidx.compose.foundation.ScrollbarStyle =
     LocalScrollbarStyle.current.copy(
         shape = RoundedCornerShape(32.dp),
-        unhoverColor = MaterialTheme.colorScheme.onSurface,
-        hoverColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        thickness = 7.dp,
+        unhoverColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f),
+        hoverColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f),
     )
 
 private class GridScrollbarAdapterBase(

@@ -17,13 +17,12 @@ import zed.rainxch.core.domain.model.settings.ProxyConfig
 import zed.rainxch.core.domain.model.settings.ProxyScope
 import zed.rainxch.core.domain.repository.MirrorRepository
 import zed.rainxch.core.domain.repository.ProxyRepository
-import java.util.concurrent.atomic.AtomicReference
 
 object ProxyManager {
     private val flows: Map<ProxyScope, MutableStateFlow<ProxyConfig>> =
         ProxyScope.entries.associateWith { MutableStateFlow<ProxyConfig>(ProxyConfig.System) }
 
-    private val mirror = AtomicReference<MirrorActive?>(null)
+    private val mirror = MutableStateFlow<MirrorActive?>(null)
     private var mirrorCollectorJob: Job? = null
 
     private val seedMutex = Mutex()
@@ -62,9 +61,9 @@ object ProxyManager {
         flows.getValue(scope).value = config
     }
 
-    fun currentMirror(): MirrorActive? = mirror.get()
+    fun currentMirror(): MirrorActive? = mirror.value
 
-    fun currentMirrorTemplate(): String? = mirror.get()?.template
+    fun currentMirrorTemplate(): String? = mirror.value?.template
 
     fun startMirrorCollector(
         repository: MirrorRepository,
@@ -100,7 +99,7 @@ object ProxyManager {
                         }
                     }
                 }.collect { active ->
-                    mirror.set(active)
+                    mirror.value = active
                 }
             }
     }

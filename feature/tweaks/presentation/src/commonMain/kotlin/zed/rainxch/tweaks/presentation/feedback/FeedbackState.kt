@@ -15,7 +15,7 @@ data class FeedbackState(
     val proposedSolution: String = "",
     val currentBehaviour: String = "",
     val desiredBehaviour: String = "",
-    val attachDiagnostics: Boolean = true,
+    val attachDiagnostics: Boolean = false,
     val diagnostics: DiagnosticsInfo? = null,
     val isSending: Boolean = false,
 ) {

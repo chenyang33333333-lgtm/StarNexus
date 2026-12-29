@@ -144,8 +144,6 @@ import zed.rainxch.githubstore.core.presentation.res.update_package_mismatch
 import zed.rainxch.githubstore.core.presentation.res.variant_first_pin_toast
 import zed.rainxch.githubstore.core.presentation.res.variant_first_pin_toast_generic
 import zed.rainxch.githubstore.core.presentation.res.variant_unpinned_toast
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Clock.System
@@ -234,7 +232,7 @@ class DetailsViewModel(
     private val _events = Channel<DetailsEvent>(capacity = Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    private val rateLimited = AtomicBoolean(false)
+    private val rateLimited = MutableStateFlow(false)
 
     private val runtimeStatus = MutableStateFlow(RuntimeStatus())
     private var runtimeKey: RuntimeKey? = null
@@ -255,6 +253,7 @@ class DetailsViewModel(
         val assetCount: Int,
         val supports: Boolean?,
         val primary: String?,
+        val portable: String?,
     )
 
     private fun observeRunnability() {
@@ -270,6 +269,11 @@ class DetailsViewModel(
                                 it.releasePlatforms[release.id]?.contains(it.devicePlatform)
                             },
                         primary = it.primaryAsset?.name,
+                        portable = if (it.devicePlatform == DiscoveryPlatform.Windows && it.installableAssets.isEmpty()) {
+                            zed.rainxch.core.domain.utils.AssetSelector.chooseWindowsPortable(
+                                it.selectedRelease?.assets.orEmpty(), it.systemArchitecture,
+                            )?.name
+                        } else null,
                     )
                 }.distinctUntilChanged()
                 .collect { input ->
@@ -281,6 +285,7 @@ class DetailsViewModel(
                                 assetCount = input.assetCount,
                                 supportsDevicePlatform = input.supports,
                                 primaryAssetName = input.primary,
+                                windowsPortable = input.portable,
                             )
                         } else {
                             null
@@ -1776,6 +1781,7 @@ class DetailsViewModel(
                     val release = _state.value.selectedRelease
 
                     if (primary != null && release != null) {
+                        if (!downloader.prepareDestination(primary.name, _state.value.repository?.name ?: primary.name)) return@launch
                         currentAssetName = primary.name
 
                         appendLog(
@@ -1969,6 +1975,7 @@ class DetailsViewModel(
                     val release = _state.value.selectedRelease
 
                     if (primary != null && release != null) {
+                        if (!downloader.prepareDestination(primary.name, _state.value.repository?.name ?: primary.name)) return@launch
                         currentAssetName = primary.name
 
                         appendLog(
@@ -2562,8 +2569,7 @@ class DetailsViewModel(
         if (parkedAsset != assetName) return null
 
         return try {
-            val file = File(parkedPath)
-            if (file.exists() && file.length() > 0) parkedPath else null
+            parkedPath.takeIf { zed.rainxch.core.domain.system.hasLocalDownload(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
@@ -3227,7 +3233,7 @@ class DetailsViewModel(
     private fun loadInitial() {
         viewModelScope.launch {
             try {
-                rateLimited.set(false)
+                rateLimited.value = false
 
                 _state.value = _state.value.copy(isLoading = true, errorMessage = null)
 
@@ -3268,7 +3274,7 @@ class DetailsViewModel(
                         try {
                             favouritesRepository.isFavoriteSync(repo.id)
                         } catch (_: RateLimitException) {
-                            rateLimited.set(true)
+                            rateLimited.value = true
                             null
                         } catch (e: CancellationException) {
                             throw e
@@ -3282,7 +3288,7 @@ class DetailsViewModel(
                         try {
                             starredRepository.isStarred(repo.id)
                         } catch (_: RateLimitException) {
-                            rateLimited.set(true)
+                            rateLimited.value = true
                             null
                         } catch (e: CancellationException) {
                             throw e
@@ -3327,7 +3333,7 @@ class DetailsViewModel(
                                 false,
                             )
                         } catch (_: RateLimitException) {
-                            rateLimited.set(true)
+                            rateLimited.value = true
                             Triple(emptyList<GithubRelease>(), true, false)
                         } catch (e: CancellationException) {
                             throw e
@@ -3346,7 +3352,7 @@ class DetailsViewModel(
                                 sourceHost = sourceHostParam,
                             )
                         } catch (_: RateLimitException) {
-                            rateLimited.set(true)
+                            rateLimited.value = true
                             null
                         } catch (e: CancellationException) {
                             throw e
@@ -3365,7 +3371,7 @@ class DetailsViewModel(
                                 sourceHost = sourceHostParam,
                             )
                         } catch (_: RateLimitException) {
-                            rateLimited.set(true)
+                            rateLimited.value = true
                             null
                         } catch (e: CancellationException) {
                             throw e
@@ -3380,7 +3386,7 @@ class DetailsViewModel(
                         try {
                             detailsRepository.getUserProfile(owner)
                         } catch (_: RateLimitException) {
-                            rateLimited.set(true)
+                            rateLimited.value = true
                             null
                         } catch (e: CancellationException) {
                             throw e
@@ -3410,7 +3416,7 @@ class DetailsViewModel(
                                 }
                             }
                         } catch (_: RateLimitException) {
-                            rateLimited.set(true)
+                            rateLimited.value = true
                             emptyList()
                         } catch (e: CancellationException) {
                             throw e
@@ -3434,7 +3440,7 @@ class DetailsViewModel(
                         ?.let { pkg -> allInstalledApps.firstOrNull { it.packageName == pkg } }
                         ?: pickPrimaryInstalledApp(allInstalledApps, null, emptyList())
 
-                if (rateLimited.get()) {
+                if (rateLimited.value) {
                     _state.value =
                         _state.value.copy(
                             isLoading = false,

@@ -6,6 +6,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.koin.core.context.GlobalContext
 import zed.rainxch.core.data.network.ForgejoClientRegistry
 import zed.rainxch.core.data.services.external.SearchSession
@@ -25,6 +31,7 @@ import zed.rainxch.domain.model.SortBy
 import zed.rainxch.domain.model.SortOrder
 import zed.rainxch.domain.repository.SearchRepository
 import zed.rainxch.githubstore.core.presentation.res.Res
+import zed.rainxch.githubstore.core.presentation.res.close
 import zed.rainxch.githubstore.core.presentation.res.zentra_list_add
 import zed.rainxch.githubstore.core.presentation.res.zentra_list_category
 import zed.rainxch.githubstore.core.presentation.res.zentra_list_changed
@@ -36,6 +43,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_setup_invalid
 import zed.rainxch.githubstore.core.presentation.res.zentra_setup_io
 import zed.rainxch.githubstore.core.presentation.res.win_saved
 import zed.rainxch.githubstore.core.presentation.res.win_cancel
+import zed.rainxch.githubstore.core.presentation.res.retry
 import zed.rainxch.githubstore.core.presentation.res.zentra_search_busy
 import zed.rainxch.githubstore.core.presentation.res.zentra_search_failed
 import zed.rainxch.githubstore.core.presentation.res.zentra_search_group
@@ -58,16 +66,6 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
 import java.awt.Desktop
 import java.awt.Window
 import java.net.URI
-import javax.swing.Box
-import javax.swing.JCheckBox
-import javax.swing.JDialog
-import javax.swing.JList
-import javax.swing.JOptionPane
-import javax.swing.JProgressBar
-import javax.swing.JScrollPane
-import javax.swing.JTextArea
-import javax.swing.JTextField
-import javax.swing.ListSelectionModel
 
 private suspend fun lookupProjects(source: Source, term: String, page: Int): Page {
     val koin = GlobalContext.get()
@@ -92,7 +90,7 @@ private suspend fun lookupProjects(source: Source, term: String, page: Int): Pag
 internal suspend fun Window.searchProjects() {
     val title = getString(Res.string.zentra_search_title)
     val hint = getString(Res.string.zentra_search_prompt)
-    val query = JTextField(40)
+    var query by mutableStateOf("")
     val hosts = try {
         GlobalContext.get().get<TweaksRepository>().getCustomForgeHosts().first()
     } catch (e: CancellationException) {
@@ -100,138 +98,143 @@ internal suspend fun Window.searchProjects() {
     } catch (_: Exception) {
         emptySet()
     }
-    val toggles = Source.configured(hosts).associateWith { JCheckBox(it.host, it in Source.entries) }
-    if (!withContext(Dispatchers.IO) { PackageCatalogs.hasWinGet() }) {
-        val winget = toggles.getValue(Source.WINGET)
-        winget.isEnabled = false
-        winget.text = getString(Res.string.zentra_search_missing)
-    }
-    val box = Box.createVerticalBox()
-    toggles.values.forEach { box.add(it) }
-    val choices = JScrollPane(box).apply { preferredSize = java.awt.Dimension(420, 160) }
+    val configured = Source.configured(hosts).toList()
+    val winget = withContext(Dispatchers.IO) { PackageCatalogs.hasWinGet() }
+    val missing = getString(Res.string.zentra_search_missing)
+    val labels = configured.map { if (it == Source.WINGET && !winget) missing else it.host }
+    val catalogs = getString(Res.string.zentra_search_catalogs)
+    val limit = getString(Res.string.zentra_search_limit)
+    val actions = listOf(getString(Res.string.win_cancel), title)
+    var checked by mutableStateOf(configured.filter { it in Source.entries && (it != Source.WINGET || winget) }.toSet())
     while (true) {
-        val prompt = arrayOf(hint, query, getString(Res.string.zentra_search_catalogs), choices)
-        if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
-        val sources = toggles.filterValues { it.isSelected }.keys.toList()
-        val term = query.text.trim()
+        val action = ToolSheets.show(title, actions, { it == 0 || (checked.size in 1..12 && query.isNotBlank()) }) {
+            ToolNote(hint)
+            ToolInput(title, query) { query = it.take(120) }
+            ToolNote(catalogs)
+            ToolChoices(labels, { configured[it] in checked }, { winget || configured[it] != Source.WINGET }) { index ->
+                val source = configured[index]
+                checked = if (source in checked) checked - source else checked + source
+            }
+            if (checked.size !in 1..12) ToolNote(limit)
+        }
+        if (action != 1) return
+        val sources = configured.filter { it in checked }
+        val term = query.trim()
         if (sources.size !in 1..12) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_search_limit))
+            ToolSheets.notice(getString(Res.string.zentra_search_limit))
             continue
         }
         if (term.length !in 1..120 || term.any { it.isISOControl() }) {
-            JOptionPane.showMessageDialog(this, hint)
+            DesktopForms.note(hint)
             continue
         }
         if (!browseSearchResults(title, SearchSession(term, sources, ::lookupProjects))) return
     }
 }
 
+private enum class SearchAction { Close, Edit, More, Retry }
+
 private suspend fun Window.browseSearchResults(title: String, session: SearchSession): Boolean {
+    var retry = false
+    var previousFailures = emptySet<Source>()
     while (true) {
-        val busy = JDialog(this, getString(Res.string.zentra_search_busy)).apply {
-            defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
-            add(JProgressBar().apply { isIndeterminate = true })
-            setSize(380, 90)
-            setLocationRelativeTo(this@browseSearchResults)
-            isVisible = true
-        }
         try {
-            val results = withContext(Dispatchers.IO) {
-                session.load(SetupList.current())
+            val results = ToolSheets.loading(getString(Res.string.zentra_search_busy), getString(Res.string.win_cancel)) {
+                withContext(Dispatchers.IO) {
+                    if (retry) session.retryFailed(SetupList.current()) else session.load(SetupList.current())
+                }
+            } ?: return false
+            val failures = results.failed.toSet()
+            if (failures.isNotEmpty() && (retry || failures != previousFailures)) {
+                DesktopInbox.history.post(title, getString(Res.string.zentra_search_failed) + "  " + failures.joinToString { it.host }, true)
             }
-            if (!busy.isDisplayable) return false
-            busy.dispose()
-            val decision = showProjects(title, results, session.hasMore)
-            if (decision != null) return decision
+            previousFailures = failures
+            retry = when (showProjects(title, results, session.hasMore)) {
+                SearchAction.Close -> return false
+                SearchAction.Edit -> return true
+                SearchAction.More -> false
+                SearchAction.Retry -> true
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            busy.dispose()
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_search_failed), title, JOptionPane.ERROR_MESSAGE)
+            DesktopInbox.history.post(title, getString(Res.string.zentra_search_failed), true)
             return true
-        } finally {
-            busy.dispose()
         }
     }
 }
 
-private suspend fun Window.showProjects(title: String, results: FederatedSearch.Results, more: Boolean): Boolean? {
+private suspend fun Window.showProjects(title: String, results: FederatedSearch.Results, more: Boolean): SearchAction {
     val failed = if (results.failed.isEmpty()) "" else {
         getString(Res.string.zentra_search_failed) + "  " + results.failed.joinToString { it.host }
     }
-    if (results.groups.isEmpty() && !more) {
-        JOptionPane.showMessageDialog(this, failed.ifEmpty { getString(Res.string.zentra_search_none) })
-        return true
+    if (results.groups.isEmpty() && !more && failed.isEmpty()) {
+        ToolSheets.notice(getString(Res.string.zentra_search_none), title)
+        return SearchAction.Edit
     }
     val labels = results.groups.map { group -> group.joinToString("  |  ") { it.source.host + "/" + it.path } }
-    val list = JList(labels.toTypedArray()).apply { selectionMode = ListSelectionModel.MULTIPLE_INTERVAL_SELECTION }
-    val description = JTextArea(5, 65).apply {
-        isEditable = false
-        lineWrap = true
-        wrapStyleWord = true
-    }
-    list.addListSelectionListener {
-        description.text = results.groups.getOrNull(list.selectedIndex).orEmpty().joinToString("\n") {
-            it.source.host + "  " + it.description
-        }
-        description.caretPosition = 0
-    }
-    if (labels.isNotEmpty()) list.selectedIndex = 0
+    var selected by mutableStateOf(if (labels.isEmpty()) emptySet<Int>() else setOf(0))
     val options = mutableListOf(
         getString(Res.string.win_cancel), getString(Res.string.zentra_search_more),
         getString(Res.string.zentra_search_open), getString(Res.string.zentra_list_add),
         getString(Res.string.zentra_gitlab_check),
     )
     if (more) options.add(getString(Res.string.zentra_search_next))
+    val retryIndex = options.size
+    if (failed.isNotBlank()) options.add(getString(Res.string.retry))
     while (true) {
-        val action = JOptionPane.showOptionDialog(
-            this, arrayOf(failed, JScrollPane(list), JScrollPane(description)), title, JOptionPane.DEFAULT_OPTION,
-            JOptionPane.PLAIN_MESSAGE, null, options.toTypedArray(), options.first(),
-        )
-        if (action == 5) return null
-        if (action == 1) return true
+        val action = ToolSheets.show(title, options, { index ->
+            when (index) {
+                2, 4 -> selected.size == 1
+                3 -> selected.isNotEmpty()
+                else -> true
+            }
+        }) {
+            if (failed.isNotBlank()) ToolNote(failed)
+            ToolResults(labels, selected) { index ->
+                selected = if (index in selected) selected - index else selected + index
+            }
+            selected.singleOrNull()?.let { index ->
+                ToolPreview(results.groups[index].joinToString("\n") { it.source.host + "  " + it.description })
+            }
+        }
+        if (action == retryIndex && failed.isNotBlank()) return SearchAction.Retry
+        if (action == 5) return SearchAction.More
+        if (action == 1) return SearchAction.Edit
         if (action == 4) {
-            val project = list.selectedIndices.singleOrNull()?.let { index ->
+            val project = selected.singleOrNull()?.let { index ->
                 results.groups[index].singleOrNull { it.source == Source.GITLAB }
             }
             if (project == null || project.source != Source.GITLAB) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_gitlab_select))
+                ToolSheets.notice(getString(Res.string.zentra_gitlab_select))
             } else {
                 inspectGitLabRelease(project)
             }
             continue
         }
-        if (action == 3 && !list.isSelectionEmpty) {
-            addSearchProjects(list.selectedIndices.flatMap { results.groups[it] })
+        if (action == 3 && selected.isNotEmpty()) {
+            addSearchProjects(selected.sorted().flatMap { results.groups[it] })
             continue
         }
-        if (action >= 2 && list.selectedIndices.size != 1) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_list_select))
+        if (action >= 2 && selected.size != 1) {
+            ToolSheets.notice(getString(Res.string.zentra_list_select))
             continue
         }
-        if (action != 2) return false
-        val group = results.groups.getOrNull(list.selectedIndex) ?: continue
+        if (action != 2) return SearchAction.Close
+        val group = selected.singleOrNull()?.let { results.groups.getOrNull(it) } ?: continue
         val urls = group.map { it.url }.toTypedArray()
-        val url = group.singleOrNull()?.url ?: JOptionPane.showInputDialog(
-            this, getString(Res.string.zentra_search_group), title, JOptionPane.PLAIN_MESSAGE, null, urls, urls.first(),
-        ) as? String ?: continue
+        val url = group.singleOrNull()?.url ?: DesktopForms.pick(getString(Res.string.zentra_search_group), title, urls) ?: continue
         if (url in urls) Desktop.getDesktop().browse(URI(url))
     }
 }
 
 private suspend fun Window.inspectGitLabRelease(project: FederatedSearch.Project) {
     val title = getString(Res.string.zentra_gitlab_check)
-    val busy = JDialog(this, title).apply {
-        defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
-        add(JProgressBar().apply { isIndeterminate = true })
-        setSize(380, 90)
-        setLocationRelativeTo(this@inspectGitLabRelease)
-        isVisible = true
-    }
     try {
-        val arch = withContext(Dispatchers.IO) { GlobalContext.get().get<Installer>().detectSystemArchitecture() }
-        val release = GitLabProjects.latest(project, arch)
-        if (!busy.isDisplayable) return
+        val (arch, release) = ToolSheets.loading(title, getString(Res.string.win_cancel)) {
+            val architecture = withContext(Dispatchers.IO) { GlobalContext.get().get<Installer>().detectSystemArchitecture() }
+            architecture to GitLabProjects.latest(project, architecture)
+        } ?: return
         val status = when {
             release == null -> Res.string.zentra_gitlab_none
             arch == SystemArchitecture.UNKNOWN -> Res.string.zentra_pre_unknown
@@ -239,43 +242,39 @@ private suspend fun Window.inspectGitLabRelease(project: FederatedSearch.Project
             else -> Res.string.zentra_gitlab_hint
         }
         val lines = listOfNotNull(project.path, release?.tag, getString(status)) + release?.candidates.orEmpty()
-        val text = JTextArea(lines.joinToString("\n"), 12, 70).apply { isEditable = false }
-        busy.isVisible = false
-        JOptionPane.showMessageDialog(this, JScrollPane(text), title, JOptionPane.PLAIN_MESSAGE)
+        ToolSheets.show(title, listOf(getString(Res.string.close))) { ToolPreview(lines.joinToString("\n")) }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        if (busy.isDisplayable) JOptionPane.showMessageDialog(this, getString(Res.string.zentra_search_failed))
-    } finally {
-        busy.dispose()
+        ToolSheets.notice(getString(Res.string.zentra_search_failed))
     }
 }
 
 internal suspend fun Window.addSearchProjects(projects: List<FederatedSearch.Project>) {
     val title = getString(Res.string.zentra_list_add)
     if (projects.any { WindowsSource.parse(it.source.name + ":" + it.path) == null }) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_list_unsupported))
+        ToolSheets.notice(getString(Res.string.zentra_list_unsupported))
         return
     }
     try {
         val current = withContext(Dispatchers.IO) { SetupList.current() }
-        val category = JOptionPane.showInputDialog(this, getString(Res.string.zentra_list_category)) ?: return
+        val category = DesktopForms.input(getString(Res.string.zentra_list_category)) ?: return
         val updated = current.addProjects(category, projects)
         val added = updated.rows.drop(current.rows.size)
         if (added.isEmpty()) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_list_known))
+            ToolSheets.notice(getString(Res.string.zentra_list_known))
             return
         }
-        val preview = JTextArea(added.joinToString("\n"), 10, 66).apply { isEditable = false }
-        val prompt = arrayOf(getString(Res.string.zentra_list_preview), JScrollPane(preview))
-        if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        val preview = getString(Res.string.zentra_list_preview) + "\n\n" + added.joinToString("\n")
+        val options = listOf(getString(Res.string.win_cancel), title)
+        if (ToolSheets.show(title, options) { ToolPreview(preview) } != 1) return
         withContext(Dispatchers.IO) { updated.save(current.text) }
-        JOptionPane.showMessageDialog(this, getString(Res.string.win_saved))
+        ToolSheets.notice(getString(Res.string.win_saved))
     } catch (_: java.util.ConcurrentModificationException) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_list_changed))
+        ToolSheets.notice(getString(Res.string.zentra_list_changed))
     } catch (_: IllegalArgumentException) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_setup_invalid))
+        ToolSheets.notice(getString(Res.string.zentra_setup_invalid))
     } catch (_: java.io.IOException) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_setup_io))
+        ToolSheets.notice(getString(Res.string.zentra_setup_io))
     }
 }

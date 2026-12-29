@@ -76,6 +76,8 @@ data class TweaksState(
     val microsoftTranslatorRegion: String = "",
     val isMicrosoftTranslatorKeyVisible: Boolean = false,
     val selectedAppLanguage: String? = null,
+    val translateSummaries: Boolean = true,
+    val translationBackups: List<TranslationProvider> = emptyList(),
     val autoTranslateEnabled: Boolean = false,
     val autoTranslateTargetLang: String? = null,
     val isFeedbackSheetVisible: Boolean = false,

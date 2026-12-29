@@ -1,0 +1,14 @@
+{
+  "versionCode": 67,
+  "versionName": "2.3.8",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "安裝下載佇列與桌面工具採用通知中心相同的對話框。下載進度及可用操作直接顯示在工作卡片上。"
+      ]
+    }
+  ]
+}

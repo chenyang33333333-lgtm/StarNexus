@@ -1,0 +1,14 @@
+{
+  "versionCode": 24,
+  "versionName": "1.9.5",
+  "releaseDate": "2026-12-23",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "只读检查 Windows 沙盒是否可用。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

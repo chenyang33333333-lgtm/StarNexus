@@ -32,6 +32,7 @@ class WhatsNewLoaderImpl(
         versionCode: Int,
         languageTag: String?,
     ): WhatsNewEntry? {
+        if (versionCode !in KnownWhatsNewVersionCodes.ALL) return null
         val candidates = candidatePaths(versionCode, languageTag)
         candidates.forEachIndexed { index, path ->
             val isDefault = index == candidates.lastIndex
@@ -47,14 +48,20 @@ class WhatsNewLoaderImpl(
     ): List<String> {
         val (full, primary) =
             if (!languageTag.isNullOrBlank()) {
-                languageTag to languageTag.substringBefore('-')
+                languageTag.replace('_', '-').let { it to it.substringBefore('-') }
             } else {
-                localizationManager.getCurrentLanguageCode() to
-                    localizationManager.getPrimaryLanguageCode()
+                localizationManager.getCurrentLanguageCode().replace('_', '-').let {
+                    it to it.substringBefore('-').ifBlank { localizationManager.getPrimaryLanguageCode() }
+                }
             }
         val paths = LinkedHashSet<String>()
         if (full.isNotBlank()) paths += "files/whatsnew/$full/$versionCode.json"
         if (primary.isNotBlank() && primary != full) paths += "files/whatsnew/$primary/$versionCode.json"
+        if (primary.equals("zh", true)) {
+            val traditional = full.split('-', '_').any { it.uppercase() in setOf("TW", "HK", "MO", "HANT") }
+            val region = if (traditional) "zh-TW" else "zh-CN"
+            paths += "files/whatsnew/$region/$versionCode.json"
+        }
         paths += "files/whatsnew/$versionCode.json"
         return paths.toList()
     }

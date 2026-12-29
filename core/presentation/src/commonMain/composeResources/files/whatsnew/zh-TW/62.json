@@ -1,0 +1,14 @@
+{
+  "versionCode": 62,
+  "versionName": "2.3.3",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "擴大四角斜向拖曳區域，統一處理標題列和內容區的縮放事件。"
+      ]
+    }
+  ]
+}

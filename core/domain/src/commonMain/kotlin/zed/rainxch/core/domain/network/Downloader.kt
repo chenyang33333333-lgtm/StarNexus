@@ -10,6 +10,8 @@ data class AssetIdentity(
 )
 
 interface Downloader {
+    suspend fun prepareDestination(fileName: String, project: String): Boolean = true
+
     fun download(
         url: String,
         suggestedFileName: String? = null,

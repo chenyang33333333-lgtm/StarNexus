@@ -1,0 +1,14 @@
+{
+  "versionCode": 61,
+  "versionName": "2.3.2",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "修复 Windows 窗口四边和四角拖动缩放，最大化后保留普通窗口大小。"
+      ]
+    }
+  ]
+}

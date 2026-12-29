@@ -1,0 +1,14 @@
+{
+  "versionCode": 56,
+  "versionName": "2.2.7",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "多來源搜尋、執行相依項目偵測及替代品中心改用主題彈層。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

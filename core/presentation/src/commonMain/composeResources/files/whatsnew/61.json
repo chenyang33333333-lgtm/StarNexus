@@ -1,0 +1,14 @@
+{
+  "versionCode": 61,
+  "versionName": "2.3.2",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "Resize the Windows app from all four edges and corners. Restoring from maximized keeps the previous window size."
+      ]
+    }
+  ]
+}

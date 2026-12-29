@@ -72,7 +72,6 @@ import zed.rainxch.core.presentation.utils.TimeZoneChangeSignal
 import zed.rainxch.core.presentation.utils.formatFileSize
 import zed.rainxch.core.presentation.utils.toUserMessage
 import zed.rainxch.githubstore.core.presentation.res.*
-import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import zed.rainxch.core.domain.system.DownloadStage as OrchestratorStage
 
@@ -1314,7 +1313,6 @@ class AppsViewModel(
 
                     val existingPath = downloader.getDownloadedFilePath(latestAssetName)
                     if (existingPath != null) {
-                        val file = File(existingPath)
                         try {
                             val apkInfo =
                                 installer.getApkInfoExtractor().extractPackageInfo(existingPath)
@@ -1323,14 +1321,14 @@ class AppsViewModel(
                             val normalizedLatest =
                                 latestVersion.removePrefix("v").removePrefix("V")
                             if (normalizedExisting != normalizedLatest) {
-                                val deleted = file.delete()
+                                val deleted = zed.rainxch.core.domain.system.deleteLocalFile(existingPath)
                                 logger.debug("Deleted mismatched existing file ($normalizedExisting != $normalizedLatest): $deleted")
                             }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             logger.debug("Failed to extract APK info for existing file: ${e.message}")
-                            val deleted = file.delete()
+                            val deleted = zed.rainxch.core.domain.system.deleteLocalFile(existingPath)
                             logger.debug("Deleted unextractable existing file: $deleted")
                         }
                     }
@@ -1848,7 +1846,7 @@ class AppsViewModel(
             logger.debug("Install already in progress for ${app.packageName}")
             return
         }
-        if (app.pendingInstallFilePath?.let { !File(it).exists() } == true) {
+        if (app.pendingInstallFilePath?.let { !zed.rainxch.core.domain.system.localFileExists(it) } == true) {
             logger.debug("Parked file for ${app.packageName} is gone, downloading it again")
             redownloadPendingApp(app)
             return
@@ -1960,7 +1958,7 @@ class AppsViewModel(
             }
 
             app.pendingInstallFilePath?.let { path ->
-                runCatching { File(path).takeIf { it.exists() }?.delete() }
+                runCatching { zed.rainxch.core.domain.system.deleteLocalFile(path) }
                     .onFailure {
                         logger.warn(
                             "discardPendingInstall: failed to delete parked file: ${it.message}",

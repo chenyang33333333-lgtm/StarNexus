@@ -4,6 +4,8 @@ plugins {
 
 kotlin {
     sourceSets {
+        androidMain { kotlin.srcDir("src/jvmSharedMain/kotlin") }
+        jvmMain { kotlin.srcDir("src/jvmSharedMain/kotlin") }
         commonMain {
             dependencies {
                 implementation(libs.kotlin.stdlib)

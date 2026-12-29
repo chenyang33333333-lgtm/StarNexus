@@ -2,7 +2,8 @@ package zed.rainxch.tweaks.presentation.utils
 
 object Constants {
     const val PRIVACY_POLICY_URL = "https://komistore.app/privacy-policy"
-    const val SOURCE_CODE_URL = "https://github.com/komi-store/komi-store"
+    const val UPSTREAM_URL = "https://github.com/komi-store/komi-store"
+    const val SOURCE_CODE_URL = "https://github.com/chenyang33333333-lgtm/StarNexus"
 
     const val TELEGRAM_URL = "https://t.me/komistoreapp"
     const val DISCORD_URL = "https://discord.komistore.app"

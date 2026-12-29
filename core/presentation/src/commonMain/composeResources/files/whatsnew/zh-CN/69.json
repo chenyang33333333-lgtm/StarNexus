@@ -1,0 +1,14 @@
+{
+  "versionCode": 69,
+  "versionName": "2.4.0",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "在连接设置中开启仓库简介翻译，卡片和详情跟随界面语言。支持本地缓存和按顺序启用备用翻译服务。"
+      ]
+    }
+  ]
+}

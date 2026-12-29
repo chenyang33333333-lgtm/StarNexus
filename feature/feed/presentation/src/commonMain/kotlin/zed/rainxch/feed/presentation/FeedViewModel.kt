@@ -111,7 +111,7 @@ class FeedViewModel(
             }
 
             FeedAction.OnRetry -> {
-                reload(isRefresh = false)
+                reload(isRefresh = isOffline && feedRepos.isNotEmpty())
             }
 
             FeedAction.OnLoadMore -> {
@@ -230,7 +230,7 @@ class FeedViewModel(
     }
 
     private fun loadMore() {
-        if (!hasMore || _state.value.isLoadingMore || _state.value.isLoading) return
+        if (!hasMore || _state.value.isLoadingMore || _state.value.isLoading || _state.value.isRefreshing) return
         pageJob?.cancel()
         pageJob =
             viewModelScope.launch {
@@ -245,7 +245,16 @@ class FeedViewModel(
     ) {
         if (!replace) _state.update { it.copy(isLoadingMore = true) }
 
-        feedRepository.getFeed(selectedPlatform, page, forceRefresh).fold(
+        val response = try {
+            kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                feedRepository.getFeed(selectedPlatform, page, forceRefresh)
+            } ?: Result.failure(IllegalStateException("信息流加载超时"))
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+        response.fold(
             onSuccess = { feedPage ->
                 feedRepos =
                     if (replace) {
@@ -269,7 +278,7 @@ class FeedViewModel(
             },
             onFailure = { error ->
                 if (error is CancellationException) throw error
-                logger.error("Feed load failed (page $page): ${error.message}")
+                logger.error("信息流加载失败 ($page)：${error::class.simpleName}")
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -277,7 +286,7 @@ class FeedViewModel(
                         isLoadingMore = false,
                         errorMessage =
                             if (feedRepos.isEmpty()) {
-                                error.message ?: getString(Res.string.feed_failed_to_load)
+                                getString(Res.string.feed_failed_to_load)
                             } else {
                                 it.errorMessage
                             },
@@ -320,7 +329,11 @@ class FeedViewModel(
         viewModelScope.launch {
             browseFilterStore.platform.collect { p ->
                 if (p != selectedPlatform) {
+                    feedRepos = emptyList()
+                    isOffline = false
+                    hasMore = false
                     selectedPlatform = p
+                    rebuild()
                     _state.update { it.copy(selectedPlatform = p) }
                     _events.send(FeedEvent.OnScrollToTop)
                     reload(isRefresh = false)

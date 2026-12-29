@@ -1,0 +1,15 @@
+{
+  "versionCode": 59,
+  "versionName": "2.3.0",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "调整页支持搜索桌面工具和折叠分组。",
+        "更多桌面工具使用主题弹层，滚动条在滚动结束后淡出。"
+      ]
+    }
+  ]
+}

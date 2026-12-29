@@ -1,0 +1,26 @@
+{
+  "versionCode": 58,
+  "versionName": "2.2.9",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Project information now links to StarNexus source code and GitHub Issues."
+      ]
+    },
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "Release history now shows this project’s updates with offline Chinese notes."
+      ]
+    },
+    {
+      "type": "FIXED",
+      "bullets": [
+        "Retry a translation once on connection timeout."
+      ]
+    }
+  ]
+}

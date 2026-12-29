@@ -1,0 +1,14 @@
+{
+  "versionCode": 25,
+  "versionName": "1.9.6",
+  "releaseDate": "2026-12-23",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "可在 Windows 沙箱中試用軟體。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

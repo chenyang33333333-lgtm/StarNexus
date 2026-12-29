@@ -1,0 +1,14 @@
+{
+  "versionCode": 52,
+  "versionName": "2.2.3",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "Zentra 更名为星枢（StarNexus），保留原有数据和备份格式。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

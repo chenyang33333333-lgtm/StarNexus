@@ -1,0 +1,20 @@
+{
+  "versionCode": 65,
+  "versionName": "2.3.6",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "在外觀與顯示中控制右側詳細資料欄，預設選取儲存庫後展開，返回後清單恢復全寬。"
+      ]
+    },
+    {
+      "type": "FIXED",
+      "bullets": [
+        "修正切換側邊欄時動畫邊距為負造成的當機。"
+      ]
+    }
+  ]
+}

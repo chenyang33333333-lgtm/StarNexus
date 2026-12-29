@@ -186,7 +186,7 @@ private fun DiscoveryGrid(
                 }
 
                 else -> {
-                    feedItems(status = status, empty = empty, cards = cards)
+                    feedItems(status = status, empty = empty, cards = cards, onRetry = onRetry)
                 }
             }
         }
@@ -197,9 +197,12 @@ private fun LazyStaggeredGridScope.feedItems(
     status: DiscoveryFeedStatus,
     empty: @Composable () -> Unit,
     cards: LazyStaggeredGridScope.() -> Unit,
+    onRetry: () -> Unit,
 ) {
     if (status.isOffline) {
-        item(key = "discovery_offline", span = StaggeredGridItemSpan.FullLine) { DiscoveryOffline() }
+        item(key = "discovery_offline", span = StaggeredGridItemSpan.FullLine) {
+            DiscoveryOffline(status.isRefreshing, onRetry)
+        }
     }
     if (status.isEmpty) {
         item(key = "discovery_empty", span = StaggeredGridItemSpan.FullLine) { empty() }
@@ -258,13 +261,22 @@ private fun DiscoveryChipRow(
 }
 
 @Composable
-private fun DiscoveryOffline() {
-    KomiText(
-        text = stringResource(Res.string.feed_offline),
-        role = KomiTextRole.Overline,
-        color = LocalPersonality.current.colors.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-    )
+private fun DiscoveryOffline(refreshing: Boolean, onRetry: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        KomiText(
+            text = stringResource(Res.string.feed_offline),
+            role = KomiTextRole.Overline,
+            color = LocalPersonality.current.colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        KomiButton(
+            label = stringResource(Res.string.home_retry),
+            onClick = onRetry,
+            enabled = !refreshing,
+            loading = refreshing,
+            variant = KomiButtonVariant.Text,
+        )
+    }
 }
 
 @Composable

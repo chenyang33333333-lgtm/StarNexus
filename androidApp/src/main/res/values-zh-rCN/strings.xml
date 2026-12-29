@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">星枢</string>
+    <string name="app_name">StarNexus</string>
     <string name="shortcut_search">搜索</string>
     <string name="shortcut_library">应用库</string>
-    <string name="shortcut_favourites">收藏</string>
+    <string name="shortcut_favourites">本地收藏</string>
     <string name="shortcut_recently_viewed">最近查看</string>
     <string name="shortcut_recent_short">最近</string>
 </resources>

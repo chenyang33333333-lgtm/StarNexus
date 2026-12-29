@@ -22,6 +22,7 @@ import zed.rainxch.details.presentation.model.TranslationState
 import zed.rainxch.githubstore.core.presentation.res.Res
 import zed.rainxch.githubstore.core.presentation.res.failed_to_load
 import zed.rainxch.githubstore.core.presentation.res.translation_failed
+import zed.rainxch.githubstore.core.presentation.res.sn_partial_translation
 
 private const val RENDER_ENTER_DELAY_MS = 350L
 
@@ -53,6 +54,7 @@ class MarkdownViewerViewModel(
     fun translate(targetLanguageCode: String) {
         val markdown = _state.value.markdown
         if (markdown.isBlank()) return
+        val retry = _state.value.translation.error != null
         val displayName = SupportedLanguages.all.firstOrNull { it.code == targetLanguageCode }?.displayName
         _state.update {
             it.copy(
@@ -67,7 +69,7 @@ class MarkdownViewerViewModel(
         }
         viewModelScope.launch {
             runCatching {
-                translationRepository.translate(markdown, targetLanguageCode)
+                translationRepository.translate(markdown, targetLanguageCode, retry = retry)
             }.onSuccess { result ->
                 _state.update {
                     it.copy(
@@ -77,7 +79,7 @@ class MarkdownViewerViewModel(
                                 translatedText = result.translatedText,
                                 isShowingTranslation = true,
                                 detectedSourceLanguage = result.detectedSourceLanguage,
-                                error = null,
+                                error = if (result.failedChunks > 0) getString(Res.string.sn_partial_translation) else null,
                             ),
                     )
                 }

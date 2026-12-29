@@ -25,9 +25,6 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_wgi_unverified
 import zed.rainxch.githubstore.core.presentation.res.zentra_wgi_verified
 import zed.rainxch.githubstore.core.presentation.res.zentra_wgi_warn
 import java.awt.Window
-import javax.swing.JDialog
-import javax.swing.JOptionPane
-import javax.swing.JProgressBar
 import javax.swing.JScrollPane
 import javax.swing.JTextArea
 
@@ -39,7 +36,7 @@ internal suspend fun Window.reviewWinGetBatch(
     val items =
         WinGetBatch.process(sources, consent = { source ->
             val text = "${++position}/${sources.size}  ${source.key}\n" + getString(Res.string.zentra_wgb_consent)
-            JOptionPane.showConfirmDialog(this, text, title, JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION
+            DesktopForms.confirm(text, title) == DesktopForms.OK
         }) { source, report ->
             val installed = report.installed ?: getString(Res.string.zentra_runtime_unknown)
             val local = getString(Res.string.zentra_wg_local) + "  " + installed
@@ -78,7 +75,7 @@ internal suspend fun Window.reviewWinGetBatch(
             isEditable = false
             caretPosition = 0
         }
-    JOptionPane.showMessageDialog(this, JScrollPane(summary), title, JOptionPane.PLAIN_MESSAGE)
+    DesktopForms.note(JScrollPane(summary), title)
 }
 
 internal suspend fun Window.reviewWinGetInstall(
@@ -89,45 +86,21 @@ internal suspend fun Window.reviewWinGetInstall(
 ): WinGetInstall.Result? {
     val scroll = JScrollPane(output)
     if (report.installed != null) {
-        JOptionPane.showMessageDialog(this, scroll, title, JOptionPane.PLAIN_MESSAGE)
+        DesktopForms.note(scroll, title)
         return null
     }
     val actions = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_wgi_install))
     val choices = arrayOf(getString(Res.string.zentra_wgb_skip), actions.last())
     val choice =
-        JOptionPane.showOptionDialog(
-            this,
-            scroll,
-            title,
-            JOptionPane.DEFAULT_OPTION,
-            JOptionPane.PLAIN_MESSAGE,
-            null,
-            choices,
-            choices.first(),
-        )
+        DesktopForms.options(scroll, title, choices)
     if (choice != 1) return null
-    val busy =
-        JDialog(this, getString(Res.string.zentra_wgi_busy)).apply {
-            defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
-            add(JProgressBar().apply { isIndeterminate = true })
-            setSize(400, 90)
-            setLocationRelativeTo(this@reviewWinGetInstall)
-        }
+    val busy = DesktopProgress(getString(Res.string.zentra_wgi_busy))
     val result =
         try {
             WinGetInstall.install(source, report) {
                 val prompt = "${report.id}  ${report.version}\n" + getString(Res.string.zentra_wgi_warn)
                 val answer =
-                    JOptionPane.showOptionDialog(
-                        this,
-                        prompt,
-                        title,
-                        JOptionPane.DEFAULT_OPTION,
-                        JOptionPane.WARNING_MESSAGE,
-                        null,
-                        actions,
-                        actions.first(),
-                    )
+                    DesktopForms.options(prompt, title, actions)
                 busy.isVisible = answer == 1
                 answer == 1
             }

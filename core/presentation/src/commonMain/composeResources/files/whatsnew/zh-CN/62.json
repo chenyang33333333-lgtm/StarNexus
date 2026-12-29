@@ -1,0 +1,14 @@
+{
+  "versionCode": 62,
+  "versionName": "2.3.3",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "扩大四角斜向拖动区域，统一处理标题栏与内容区的缩放事件。"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "versionCode": 59,
+  "versionName": "2.3.0",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "調整頁可搜尋桌面工具與收合群組。",
+        "更多桌面工具使用主題對話框，捲軸在捲動結束後淡出。"
+      ]
+    }
+  ]
+}

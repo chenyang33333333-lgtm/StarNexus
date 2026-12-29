@@ -6,6 +6,9 @@ import zed.rainxch.core.domain.model.analysis.AiTask
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.accept
 import io.ktor.client.request.header
+import io.ktor.client.request.get
+import zed.rainxch.core.domain.repository.AiProfile
+import zed.rainxch.core.domain.repository.ModelList
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -32,7 +35,7 @@ import zed.rainxch.core.domain.model.analysis.AiInterpretationCodec
 import zed.rainxch.core.domain.model.analysis.AiInterpretationResult
 import zed.rainxch.core.domain.model.analysis.AiSettingsResult
 import zed.rainxch.core.domain.repository.AiAnalysisRepository
-import java.io.IOException
+import kotlinx.io.IOException
 
 class AiAnalysisRepositoryImpl(
     private val settingsStore: SecureKeyValueStore,
@@ -58,6 +61,7 @@ class AiAnalysisRepositoryImpl(
     private sealed interface Reply {
         data class Failed(
             val error: AiAnalysisError,
+            val status: Int = -2,
         ) : Reply
 
         data class Content(
@@ -71,6 +75,87 @@ class AiAnalysisRepositoryImpl(
         return AiAnalysisSettings(baseUrl = stored?.baseUrl.orEmpty(), model = stored?.model.orEmpty())
     }
 
+    private fun slot(url: String) = "ai_profile_" + zed.rainxch.core.data.profileKeyDigest(url)
+
+    override suspend fun profile(url: String): AiProfile = settingsLock.withLock {
+        val endpoint = AiEndpoint.normalize(url) ?: return@withLock AiProfile("", false)
+        val active = settings()
+        if (active.baseUrl == endpoint) AiProfile(active.model, hasApiKey())
+        else AiProfile(settingsStore.readString(slot(endpoint)), secretStore.readString(slot(endpoint) + "_key").isNotBlank())
+    }
+
+    override suspend fun clearKey(url: String): AiSettingsResult = settingsLock.withLock {
+        val endpoint = AiEndpoint.normalize(url) ?: return AiSettingsResult.Rejected(AiAnalysisError.InvalidEndpoint)
+        val backup = slot(endpoint) + "_key"
+        val failure = AiSettingsResult.Rejected(AiAnalysisError.StorageFailure)
+        if (secretStore.readString(backup).isNotEmpty() && !secretStore.remove(backup)) return failure
+        if (settings().baseUrl == endpoint && !secretStore.remove(KEY_API_KEY)) return failure
+        AiSettingsResult.Saved
+    }
+
+    override suspend fun testInference(url: String, model: String, key: String): Int {
+        val endpoint = AiEndpoint.normalize(url) ?: return -1
+        if (model.isBlank() || model.length > 256 || model.any(Char::isISOControl)) return -4
+        val token = key.trim().ifBlank {
+            settingsLock.withLock {
+                secretStore.readString(if (settings().baseUrl == endpoint) KEY_API_KEY else slot(endpoint) + "_key")
+            }
+        }
+        val payload = buildJsonObject {
+            put("model", model.trim())
+            put("messages", buildJsonArray {
+                add(buildJsonObject { put("role", "user"); put("content", "Reply with OK.") })
+            })
+        }
+        return when (val result = post(Target(endpoint, model.trim(), token), payload.toString(), true)) {
+            is Reply.Content -> if (result.text.isNullOrBlank()) -5 else 200
+            is Reply.Failed -> when (val error = result.error) {
+                AiAnalysisError.Unauthorized -> 401
+                AiAnalysisError.RateLimited -> 429
+                else -> result.status
+            }
+        }
+    }
+
+    override suspend fun models(url: String, key: String): ModelList {
+        val endpoint = AiEndpoint.normalize(url) ?: return ModelList(status = -1)
+        val token = key.trim().ifBlank {
+            settingsLock.withLock {
+                secretStore.readString(if (settings().baseUrl == endpoint) KEY_API_KEY else slot(endpoint) + "_key")
+            }
+        }
+        return try {
+            val client = clientProvider.client.config { followRedirects = false; expectSuccess = false }
+            try {
+                val response = client.get("$endpoint/models") {
+                    timeout { requestTimeoutMillis = 12000 }
+                    accept(ContentType.Application.Json)
+                    if (endpoint == CLAUDE) {
+                        header("anthropic-version", "2023-06-01")
+                        header("x-api-key", token)
+                    } else if (token.isNotEmpty()) header(HttpHeaders.Authorization, "Bearer $token")
+                }
+                if (!response.status.isSuccess()) return ModelList(status = response.status.value)
+                val root = json.parseToJsonElement(response.bodyAsText()) as JsonObject
+                val ids = (root["data"] as JsonArray).mapNotNull {
+                    val id = (it as? JsonObject)?.get("id") as? JsonPrimitive
+                    id?.content?.takeIf { value -> id.isString && value.isNotBlank() && value.length <= 256 && value.none(Char::isISOControl) }
+                }.distinct().sorted()
+                ModelList(ids, 200)
+            } finally {
+                client.close()
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: io.ktor.client.plugins.HttpRequestTimeoutException) {
+            ModelList(status = -3)
+        } catch (_: IOException) {
+            ModelList(status = -6)
+        } catch (_: Exception) {
+            ModelList(status = -2)
+        }
+    }
+
     override suspend fun hasApiKey(): Boolean = secretStore.readString(KEY_API_KEY).isNotBlank()
 
     override suspend fun saveSettings(
@@ -82,13 +167,39 @@ class AiAnalysisRepositoryImpl(
         val endpoint = AiEndpoint.normalize(baseUrl) ?: return AiSettingsResult.Rejected(AiAnalysisError.InvalidEndpoint)
         val cleanModel = model.trim()
         val encoded = json.encodeToString(StoredSettings.serializer(), StoredSettings(endpoint, cleanModel))
-        when {
-            cleanModel.isEmpty() -> AiSettingsResult.Rejected(AiAnalysisError.InvalidModel)
-            settings().baseUrl != endpoint && hasApiKey() && !secretStore.remove(KEY_API_KEY) ->
-                AiSettingsResult.Rejected(AiAnalysisError.StorageFailure)
-            !settingsStore.writeString(KEY_SETTINGS, encoded) -> AiSettingsResult.Rejected(AiAnalysisError.StorageFailure)
-            else -> saveKey(apiKey, keepApiKey)
+        if (cleanModel.isEmpty() || cleanModel.length > 256 || cleanModel.any(Char::isISOControl)) return AiSettingsResult.Rejected(AiAnalysisError.InvalidModel)
+        val previous = settings()
+        val failure = AiSettingsResult.Rejected(AiAnalysisError.StorageFailure)
+        val oldKey = secretStore.readString(KEY_API_KEY)
+        val changed = previous.baseUrl != endpoint
+        if (changed && previous.baseUrl.isNotEmpty()) {
+            val old = slot(previous.baseUrl)
+            if (!settingsStore.writeString(old, previous.model)) return failure
+            if (oldKey.isNotEmpty() && !secretStore.writeString(old + "_key", oldKey)) return failure
         }
+        val backup = slot(endpoint) + "_key"
+        val savedKey = secretStore.readString(backup)
+        val previousRaw = settingsStore.readString(KEY_SETTINGS)
+        val next = when {
+            apiKey.isNotBlank() -> apiKey.trim()
+            !keepApiKey -> ""
+            changed -> savedKey
+            else -> oldKey
+        }
+        if (oldKey.isNotEmpty() && changed && !secretStore.remove(KEY_API_KEY)) return failure
+        if (!settingsStore.writeString(KEY_SETTINGS, encoded)) {
+            if (changed && oldKey.isNotEmpty()) secretStore.writeString(KEY_API_KEY, oldKey)
+            return failure
+        }
+        if (saveKey(next, false) != AiSettingsResult.Saved ||
+            (savedKey.isNotEmpty() && !secretStore.remove(backup))
+        ) {
+            if (secretStore.remove(KEY_API_KEY) && settingsStore.writeString(KEY_SETTINGS, previousRaw) && oldKey.isNotEmpty()) {
+                secretStore.writeString(KEY_API_KEY, oldKey)
+            }
+            return failure
+        }
+        AiSettingsResult.Saved
     }
 
     override suspend fun interpret(
@@ -134,32 +245,41 @@ class AiAnalysisRepositoryImpl(
         return if (stored) AiSettingsResult.Saved else AiSettingsResult.Rejected(AiAnalysisError.StorageFailure)
     }
 
-    private suspend fun post(
-        target: Target,
-        payload: String,
-    ): Reply {
-        val response =
-            try {
-                clientProvider.client.post("${target.endpoint}/chat/completions") {
-                    accept(ContentType.Application.Json)
-                    if (target.apiKey.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${target.apiKey}")
-                    header(HttpHeaders.UserAgent, USER_AGENT)
-                    timeout { requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS }
-                    setBody(TextContent(payload, ContentType.Application.Json))
-                }
-            } catch (e: IOException) {
-                logger.warn("AI interpretation request failed (${e::class.simpleName})")
-                null
+    private suspend fun post(target: Target, payload: String, probe: Boolean = false): Reply {
+        val claude = target.endpoint == CLAUDE
+        val body = if (claude) {
+            val messages = (json.parseToJsonElement(payload) as JsonObject).getValue("messages") as JsonArray
+            buildJsonObject {
+                put("model", target.model)
+                put("max_tokens", if (probe) 32 else 2048)
+                if (!probe) put("system", (messages.first() as JsonObject).getValue("content"))
+                put("messages", buildJsonArray { add(messages.last()) })
+            }.toString()
+        } else payload
+        val client = clientProvider.client.config { followRedirects = false; expectSuccess = false }
+        return try {
+            val route = if (claude) "messages" else "chat/completions"
+            val response = client.post("${target.endpoint}/$route") {
+                accept(ContentType.Application.Json)
+                if (claude) {
+                    header("anthropic-version", "2023-06-01")
+                    header("x-api-key", target.apiKey)
+                } else if (target.apiKey.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${target.apiKey}")
+                header(HttpHeaders.UserAgent, USER_AGENT)
+                timeout { requestTimeoutMillis = if (probe) 20000L else REQUEST_TIMEOUT_MILLIS }
+                setBody(TextContent(body, ContentType.Application.Json))
             }
-        return response?.let { replyOf(it) } ?: Reply.Failed(AiAnalysisError.Unreachable)
-    }
-
-    private suspend fun replyOf(response: HttpResponse): Reply =
-        if (response.status.isSuccess()) {
-            Reply.Content(response.contentOrNull())
-        } else {
-            Reply.Failed(errorFor(response.status.value))
+            if (response.status.isSuccess()) Reply.Content(response.contentOrNull(claude))
+            else Reply.Failed(errorFor(response.status.value), response.status.value)
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (failure: Exception) {
+            logger.warn("AI 请求失败 (${failure::class.simpleName})")
+            Reply.Failed(AiAnalysisError.Unreachable, if (failure is io.ktor.client.plugins.HttpRequestTimeoutException) -3 else -2)
+        } finally {
+            client.close()
         }
+    }
 
     private fun decodeSettings(raw: String): StoredSettings? =
         try {
@@ -169,7 +289,7 @@ class AiAnalysisRepositoryImpl(
             null
         }
 
-    private suspend fun HttpResponse.contentOrNull(): String? {
+    private suspend fun HttpResponse.contentOrNull(claude: Boolean): String? {
         val text =
             try {
                 bodyAsText()
@@ -178,7 +298,14 @@ class AiAnalysisRepositoryImpl(
                 return null
             }
         return try {
-            contentOf(text)
+            if (claude) {
+                val blocks = (json.parseToJsonElement(text) as? JsonObject)?.get("content") as? JsonArray
+                blocks?.mapNotNull { block ->
+                    val item = block as? JsonObject ?: return@mapNotNull null
+                    if (item["type"] != JsonPrimitive("text")) return@mapNotNull null
+                    (item["text"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                }?.joinToString("\n")
+            } else contentOf(text)
         } catch (e: SerializationException) {
             logger.warn("AI interpretation body is not valid JSON (${e::class.simpleName})")
             null
@@ -207,7 +334,7 @@ private fun requestPayload(
 ): String =
     buildJsonObject {
         put("model", model)
-        put("temperature", TEMPERATURE)
+
         put(
             "messages",
             buildJsonArray {
@@ -230,7 +357,8 @@ private fun requestPayload(
 private const val KEY_SETTINGS = "ai_analysis_settings_v1"
 private const val KEY_API_KEY = "ai_analysis_api_key_v1"
 private const val REQUEST_TIMEOUT_MILLIS = 60_000L
-private const val USER_AGENT = "Zentra-AiAnalysis/1.0"
-private const val TEMPERATURE = 0.2
+private const val CLAUDE = "https://api.anthropic.com/v1"
+private const val USER_AGENT = "StarNexus-AiAnalysis/1.0"
+
 private const val RATE_LIMITED_STATUS = 429
 private val UNAUTHORIZED_STATUSES = setOf(401, 403)

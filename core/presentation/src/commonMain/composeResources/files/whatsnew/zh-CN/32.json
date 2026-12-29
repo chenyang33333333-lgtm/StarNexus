@@ -1,0 +1,14 @@
+{
+  "versionCode": 32,
+  "versionName": "2.0.3",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "从仓库安装后可关联软件来源。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

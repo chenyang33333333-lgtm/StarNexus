@@ -1,0 +1,14 @@
+{
+  "versionCode": 50,
+  "versionName": "2.2.1",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "新增安裝及解除安裝複查，支援跨版本鎖定更新。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

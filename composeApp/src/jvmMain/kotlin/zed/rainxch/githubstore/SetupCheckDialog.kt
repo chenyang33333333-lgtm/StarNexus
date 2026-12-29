@@ -75,10 +75,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_pre_open
 import zed.rainxch.githubstore.core.presentation.res.zentra_pre_busy
 import java.awt.Dimension
 import java.awt.Window
-import javax.swing.JDialog
 import javax.swing.JList
-import javax.swing.JOptionPane
-import javax.swing.JProgressBar
 import javax.swing.JScrollPane
 import javax.swing.JTextArea
 
@@ -120,23 +117,16 @@ private suspend fun Window.checkSourceSelection(
     val scan = JCheckBox(getString(Res.string.zentra_bound_scan), false)
     val consent = arrayOf(getString(Res.string.zentra_pre_consent), selectPrimary, JScrollPane(picker), scan)
     while (true) {
-        if (JOptionPane.showConfirmDialog(this, consent, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return null
+        if (DesktopForms.confirm(consent, title) != DesktopForms.OK) return null
         if (picker.selectedIndices.size in 1..20) break
-        JOptionPane.showMessageDialog(this, limit)
+        DesktopForms.note(limit)
     }
     val selected = picker.selectedIndices.map { rows[it] }
     val results = mutableListOf<String>()
     val candidates = mutableMapOf<Int, DownloadSpec>()
     val evidence = mutableMapOf<Int, ReleaseEvidence>()
     val catalog = mutableMapOf<Int, WindowsSource>()
-    val progress = JProgressBar(0, selected.size).apply { isStringPainted = true }
-    val dialog = JDialog(this, getString(Res.string.zentra_pre_busy)).apply {
-        defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
-        add(progress)
-        setSize(380, 90)
-        setLocationRelativeTo(this@checkSourceSelection)
-        isVisible = true
-    }
+    val dialog = DesktopProgress(getString(Res.string.zentra_pre_busy), selected.size, cancellable = true).apply { isVisible = true }
     try {
         val inventory = if (scan.isSelected) {
             withContext(Dispatchers.IO) { WindowsInventory.scan().associateBy { it.id } }
@@ -144,7 +134,7 @@ private suspend fun Window.checkSourceSelection(
             null
         }
         for ((row, source) in selected) {
-            if (!dialog.isDisplayable) return null
+            if (!dialog.isVisible) return null
             val check = if (SetupCheck.conflicts(row, bindings)) {
                 SetupCheck(SetupCheck.State.CONFLICT)
             } else {
@@ -152,7 +142,7 @@ private suspend fun Window.checkSourceSelection(
                     inspectSource(source) { candidates[results.size] = it }
                 }
             }
-            if (!dialog.isDisplayable) return null
+            if (!dialog.isVisible) return null
             session.record(source, check.state)
             val bound = BoundVersion.compare(row, source, bindings, inventory, check.version)
             check.evidence?.let { evidence[results.size] = it }
@@ -175,7 +165,7 @@ private suspend fun Window.checkSourceSelection(
             val local = bindings.entries.singleOrNull { it.value.equals(source.key, true) }?.let {
                 inventory?.get(it.key)?.version
             }
-            progress.value++
+            dialog.value++
             val label = getString(
                 when (check.state) {
                     SetupCheck.State.INSTALLER -> Res.string.zentra_pre_installer
@@ -222,11 +212,8 @@ private suspend fun Window.checkSourceSelection(
     val status = getString(Res.string.zentra_progress_checked) + "  ${session.checkedCount}/${session.total}"
     val followAction = options.size
     if (followUp.size > 1) options.add(getString(Res.string.zentra_progress_continue))
-    fun chooseNext(): Boolean {
-        val choice = JOptionPane.showOptionDialog(
-            this, status, title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-            null, followUp.toTypedArray(), followUp.first(),
-        )
+    suspend fun chooseNext(): Boolean {
+        val choice = DesktopForms.options(status, title, followUp.toTypedArray())
         when (choice) {
             nextAction -> switch(remaining)
             retryAction -> switch(failed)
@@ -236,15 +223,13 @@ private suspend fun Window.checkSourceSelection(
     }
     var action: Int
     do {
-        action = JOptionPane.showOptionDialog(
-            this, arrayOf(status, scroll), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options.toTypedArray(), options.first(),
-        )
+        action = DesktopForms.options(arrayOf(status, scroll), title, options.toTypedArray())
         if (action == followAction) {
             if (chooseNext()) return null
         } else if (action == switchAction) {
             val alternatives = view.selectedIndices.singleOrNull()?.let { list.alternatives(selected[it].second) }.orEmpty()
             if (alternatives.isEmpty()) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_pre_unavailable))
+                ToolSheets.notice(getString(Res.string.zentra_pre_unavailable))
             } else {
                 switch(alternatives)
                 return null
@@ -253,14 +238,14 @@ private suspend fun Window.checkSourceSelection(
             val index = view.selectedIndices.singleOrNull()
             val info = index?.let { evidence[it] }
             if (index == null || info == null) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_pre_unavailable))
+                ToolSheets.notice(getString(Res.string.zentra_pre_unavailable))
             } else {
                 showReleaseEvidence(selected[index].second, info)
             }
         } else if (action == catalogAction) {
             val batch = WinGetBatch.selection(selected, view.selectedIndices, catalog)
             if (batch == null) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.zentra_wgb_invalid))
+                ToolSheets.notice(getString(Res.string.zentra_wgb_invalid))
             } else {
                 reviewWinGetBatch(batch, options[action])
             }
@@ -288,10 +273,7 @@ private suspend fun Window.checkSourceSelection(
                     getString(Res.string.zentra_pre_skip),
                     getString(Res.string.zentra_pre_queue),
                 )
-                val choice = JOptionPane.showOptionDialog(
-                    this, JScrollPane(preview), title, JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
-                    null, choices, choices.first(),
-                )
+                val choice = DesktopForms.options(JScrollPane(preview), title, choices)
                 if (choice <= 0) break
                 if (choice == 2) {
                     handled.add(row)
@@ -307,7 +289,7 @@ private suspend fun Window.checkSourceSelection(
             lineWrap = true
         }
         if (report.isNotEmpty()) {
-            JOptionPane.showMessageDialog(this, JScrollPane(summary))
+            DesktopForms.note(JScrollPane(summary))
             if (followUp.size > 1) chooseNext()
         }
         return null
@@ -365,7 +347,7 @@ internal suspend fun inspectSource(source: WindowsSource, ready: (DownloadSpec) 
     }
 }
 
-private suspend fun enqueueReviewed(spec: DownloadSpec, row: String): String {
+internal suspend fun enqueueReviewed(spec: DownloadSpec, row: String): String {
     val result = try {
         withContext(Dispatchers.IO) {
             val koin = GlobalContext.get()

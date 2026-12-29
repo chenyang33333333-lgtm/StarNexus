@@ -1,0 +1,14 @@
+{
+  "versionCode": 37,
+  "versionName": "2.0.8",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "智慧分析彙整軟體來源、安裝條件和風險提示。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

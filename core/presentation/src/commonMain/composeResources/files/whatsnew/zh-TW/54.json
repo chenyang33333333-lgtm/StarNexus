@@ -1,0 +1,14 @@
+{
+  "versionCode": 54,
+  "versionName": "2.2.5",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "標題列、選單與對話框支援明暗主題。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

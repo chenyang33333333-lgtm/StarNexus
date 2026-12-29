@@ -7,7 +7,12 @@ interface TranslationRepository {
         text: String,
         targetLanguage: String,
         sourceLanguage: String = "auto",
+        retry: Boolean = false,
     ): TranslationResult
+
+    suspend fun cacheEntries(clear: Boolean = false): Int
+
+    suspend fun serviceStatus(): Map<String, String>
 
     fun getDeviceLanguageCode(): String
 }

@@ -1,0 +1,14 @@
+{
+  "versionCode": 31,
+  "versionName": "2.0.2",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "详情页标记异常发布记录。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

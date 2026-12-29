@@ -1,0 +1,14 @@
+{
+  "versionCode": 29,
+  "versionName": "2.0.0",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "MSI 更新失敗後可還原上一版本。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

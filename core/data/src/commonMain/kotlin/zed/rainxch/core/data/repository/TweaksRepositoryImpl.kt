@@ -343,6 +343,23 @@ class TweaksRepositoryImpl(
         }
     }
 
+    override fun translateSummaries(): Flow<Boolean> = gatedGetFlow("translate_summaries", true)
+
+    override suspend fun setTranslateSummaries(enabled: Boolean) {
+        migrationDeferred.await()
+        ksafe.safePut("translate_summaries", enabled)
+    }
+
+    override fun translationBackups(): Flow<List<TranslationProvider>> =
+        gatedGetFlow("translation_backups", "").map { names ->
+            names.split(",").mapNotNull { name -> TranslationProvider.entries.find { it.name == name } }.distinct()
+        }
+
+    override suspend fun setTranslationBackups(providers: List<TranslationProvider>) {
+        migrationDeferred.await()
+        ksafe.safePut("translation_backups", providers.joinToString(",") { it.name })
+    }
+
     override fun getAutoTranslateEnabled(): Flow<Boolean> = gatedGetFlow(K_AUTO_TRANSLATE_ENABLED, false)
 
     override suspend fun setAutoTranslateEnabled(enabled: Boolean) {

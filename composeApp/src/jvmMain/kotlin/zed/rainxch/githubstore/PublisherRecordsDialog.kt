@@ -14,17 +14,12 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_publishers_empty
 import zed.rainxch.githubstore.core.presentation.res.zentra_publishers_failed
 import zed.rainxch.githubstore.core.presentation.res.zentra_publishers_intro
 import zed.rainxch.githubstore.core.presentation.res.zentra_publishers_path
-import zed.rainxch.githubstore.core.presentation.res.zentra_publishers_pick
 import zed.rainxch.githubstore.core.presentation.res.zentra_publishers_title
-import java.awt.Dimension
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import java.awt.Window
 import java.io.IOException
-import javax.swing.JLabel
-import javax.swing.JList
-import javax.swing.JOptionPane
-import javax.swing.JScrollPane
-import javax.swing.JTextArea
-import javax.swing.ListSelectionModel
 
 internal suspend fun Window.managePublisherRecords() {
     val title = getString(Res.string.zentra_publishers_title)
@@ -35,11 +30,11 @@ internal suspend fun Window.managePublisherRecords() {
         while (sources.isNotEmpty()) {
             sources = reviewPublisherRecords(ledger, sources, title) ?: return
         }
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_publishers_empty), title, JOptionPane.PLAIN_MESSAGE)
+        ToolSheets.notice(getString(Res.string.zentra_publishers_empty), title)
     } catch (_: IOException) {
-        showPublisherFailure(title, failed)
+        ToolSheets.notice(failed, title)
     } catch (_: IllegalArgumentException) {
-        showPublisherFailure(title, failed)
+        ToolSheets.notice(failed, title)
     }
 }
 
@@ -49,85 +44,37 @@ private suspend fun Window.reviewPublisherRecords(
     title: String,
 ): List<String>? {
     val records = withContext(Dispatchers.IO) { ledger.entries() }
-    val list = publisherList(sources, records)
-    val picker = JScrollPane(list).apply { preferredSize = Dimension(LIST_WIDTH, LIST_HEIGHT) }
-    val content =
-        arrayOf(
-            getString(Res.string.zentra_publishers_intro),
-            JLabel(getString(Res.string.zentra_publishers_path, ledger.file)),
-            picker,
-        )
-    val options = arrayOf(getString(Res.string.cancel), getString(Res.string.zentra_publishers_clear))
-    val answer =
-        JOptionPane.showOptionDialog(
-            this,
-            content,
-            title,
-            JOptionPane.DEFAULT_OPTION,
-            JOptionPane.PLAIN_MESSAGE,
-            null,
-            options,
-            options.first(),
-        )
-    if (answer != CLEAR) return null
-    return clearRecords(ledger, sources, list.selectedIndices.map(sources::get), title)
-}
-
-private suspend fun Window.clearRecords(
-    ledger: PublisherLedger,
-    sources: List<String>,
-    selected: List<String>,
-    title: String,
-): List<String> {
-    val pick = getString(Res.string.zentra_publishers_pick)
-    val confirmText = getString(Res.string.zentra_publishers_confirm)
-    val accepted =
-        if (selected.isEmpty()) {
-            JOptionPane.showMessageDialog(this, pick, title, JOptionPane.WARNING_MESSAGE)
-            false
-        } else {
-            confirmForgetting(selected, title, confirmText)
+    val labels = sources.map { source -> "${records.getValue(source).label()}   ·   $source" }
+    val intro = getString(Res.string.zentra_publishers_intro)
+    val path = getString(Res.string.zentra_publishers_path, ledger.file)
+    val options = listOf(getString(Res.string.cancel), getString(Res.string.zentra_publishers_clear))
+    var chosen by mutableStateOf(emptySet<Int>())
+    while (true) {
+        val answer = ToolSheets.show(title, options, { it == 0 || chosen.isNotEmpty() }) {
+            ToolNote(intro)
+            ToolPreview(path)
+            ToolResults(labels, chosen) { index ->
+                chosen = if (index in chosen) chosen - index else chosen + index
+            }
         }
-    if (!accepted) return sources
-    withContext(Dispatchers.IO) { selected.forEach(ledger::forget) }
-    JOptionPane.showMessageDialog(this, getString(Res.string.zentra_publishers_cleared, selected.size), title, JOptionPane.PLAIN_MESSAGE)
-    return withContext(Dispatchers.IO) { ledger.entries().keys.sorted() }
-}
-
-private fun Window.confirmForgetting(
-    selected: List<String>,
-    title: String,
-    confirmText: String,
-): Boolean {
-    val preview = JTextArea(selected.joinToString("\n"), CONFIRM_ROWS, CONFIRM_COLUMNS).apply { isEditable = false }
-    val message = arrayOf(confirmText, JScrollPane(preview))
-    return JOptionPane.showConfirmDialog(this, message, title, JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) ==
-        JOptionPane.OK_OPTION
-}
-
-private fun Window.showPublisherFailure(
-    title: String,
-    failed: String,
-) {
-    JOptionPane.showMessageDialog(this, failed, title, JOptionPane.ERROR_MESSAGE)
-}
-
-private fun publisherList(
-    sources: List<String>,
-    records: Map<String, PublisherRecord>,
-): JList<String> {
-    val labels = sources.map { source -> "${records.getValue(source).label()}   ·   $source" }.toTypedArray()
-    return JList(labels).apply {
-        selectionMode = ListSelectionModel.MULTIPLE_INTERVAL_SELECTION
-        putClientProperty("html.disable", true)
+        if (answer != 1 || chosen.isEmpty()) return null
+        val selected = chosen.sorted().map(sources::get)
+        val warning = getString(Res.string.zentra_publishers_confirm)
+        if (ToolSheets.show(title, options) {
+                ToolNote(warning)
+                ToolPreview(selected.joinToString("\n"))
+            } != 1
+        ) continue
+        withContext(Dispatchers.IO) {
+            val latest = ledger.entries()
+            require(selected.all { latest[it] == records[it] })
+            selected.forEach(ledger::forget)
+        }
+        ToolSheets.notice(getString(Res.string.zentra_publishers_cleared, selected.size), title)
+        return withContext(Dispatchers.IO) { ledger.entries().keys.sorted() }
     }
 }
 
 private fun PublisherRecord.label(): String = "$subject   ·   ${fingerprint.take(FINGERPRINT_PREVIEW)}…"
 
-private const val CLEAR = 1
-private const val LIST_WIDTH = 760
-private const val LIST_HEIGHT = 360
-private const val CONFIRM_ROWS = 8
-private const val CONFIRM_COLUMNS = 60
 private const val FINGERPRINT_PREVIEW = 16

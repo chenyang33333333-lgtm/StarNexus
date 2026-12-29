@@ -2,8 +2,7 @@ package zed.rainxch.details.data.repository
 
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import zed.rainxch.core.data.services.FileLocationsProvider
 import kotlinx.serialization.json.Json
 import zed.rainxch.core.data.network.TranslationClientProvider
 import zed.rainxch.core.data.services.LocalizationManager
@@ -17,10 +16,10 @@ import zed.rainxch.details.data.translation.Translator
 import zed.rainxch.details.data.translation.YoudaoTranslator
 import zed.rainxch.details.domain.model.TranslationResult
 import zed.rainxch.details.domain.repository.TranslationRepository
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
+
 
 class TranslationRepositoryImpl(
+    locations: FileLocationsProvider,
     private val localizationManager: LocalizationManager,
     private val clientProvider: TranslationClientProvider,
     private val tweaksRepository: TweaksRepository,
@@ -36,59 +35,33 @@ class TranslationRepositoryImpl(
     private val googleTranslator: GoogleTranslator =
         GoogleTranslator(httpClient = { httpClient }, json = json)
 
-    private val cacheMutex = Mutex()
-    private val cache = LinkedHashMap<CacheKey, CachedTranslation>(MAX_CACHE_SIZE, 0.75f, true)
+    private val pipeline = TranslationPipeline(locations::translationCacheDir)
 
-    @OptIn(ExperimentalTime::class)
+    override suspend fun cacheEntries(clear: Boolean) = pipeline.cacheEntries(clear)
+
+    override suspend fun serviceStatus() =
+        (listOf(tweaksRepository.getTranslationProvider().first()) + tweaksRepository.translationBackups().first())
+            .associate { it.name to pipeline.status(it) }
+
     override suspend fun translate(
         text: String,
         targetLanguage: String,
         sourceLanguage: String,
+        retry: Boolean,
     ): TranslationResult {
-        val cacheKey = CacheKey(text, targetLanguage, sourceLanguage)
-
-        cacheMutex.withLock {
-            cache[cacheKey]?.let { cached ->
-                if (!cached.isExpired()) return cached.result
-                cache.remove(cacheKey)
-            }
-        }
-
+        if (text.isBlank()) return TranslationResult(text, null)
+        val services = (listOf(tweaksRepository.getTranslationProvider().first()) + tweaksRepository.translationBackups().first()).distinct()
         val protection = protectFromTranslation(text)
-
-        val translator = resolveTranslator()
-        val chunks = chunkText(protection.maskedText, translator.maxChunkSize)
-        val translatedParts = mutableListOf<Pair<String, String>>()
-        var detectedLang: String? = null
-
-        for ((chunkText, delimiter) in chunks) {
-            val response = translator.translate(chunkText, targetLanguage, sourceLanguage)
-            translatedParts.add(response.translatedText to delimiter)
-            if (detectedLang == null) {
-                detectedLang = response.detectedSourceLanguage
+        val translators = services.associateWith { resolveTranslator(it) }
+        val chunks = chunkText(protection.maskedText, translators.values.minOf { it.maxChunkSize })
+        var probe = retry
+        val result = translateChunks(chunks) { chunk ->
+            pipeline.run(chunk, targetLanguage, sourceLanguage, services, probe) { service ->
+                probe = false
+                translators.getValue(service).translate(chunk, targetLanguage, sourceLanguage)
             }
         }
-
-        val joined =
-            translatedParts
-                .dropLast(1)
-                .joinToString("") { (text, delim) -> text + delim } +
-                translatedParts.lastOrNull()?.first.orEmpty()
-
-        val result =
-            TranslationResult(
-                translatedText = restoreProtectedSpans(joined, protection.spans),
-                detectedSourceLanguage = detectedLang,
-            )
-
-        cacheMutex.withLock {
-            if (cache.size >= MAX_CACHE_SIZE) {
-                val firstKey = cache.keys.first()
-                cache.remove(firstKey)
-            }
-            cache[cacheKey] = CachedTranslation(result)
-        }
-        return result
+        return result.copy(translatedText = restoreProtectedSpans(result.translatedText, protection.spans))
     }
 
     private fun protectFromTranslation(text: String): TranslationProtection {
@@ -167,10 +140,16 @@ class TranslationRepositoryImpl(
         val spans: List<String>,
     )
 
-    override fun getDeviceLanguageCode(): String = localizationManager.getPrimaryLanguageCode()
+    override fun getDeviceLanguageCode(): String {
+        val primary = localizationManager.getPrimaryLanguageCode()
+        if (primary != "zh") return primary
+        return when (localizationManager.getCurrentLanguageCode().lowercase().replace('_', '-').substringAfterLast('-')) {
+            "tw", "hk", "mo", "hant" -> "zh-TW"
+            else -> "zh-CN"
+        }
+    }
 
-    private suspend fun resolveTranslator(): Translator {
-        val provider = tweaksRepository.getTranslationProvider().first()
+    private suspend fun resolveTranslator(provider: TranslationProvider): Translator {
         return when (provider) {
             TranslationProvider.GOOGLE -> {
                 googleTranslator
@@ -236,7 +215,7 @@ class TranslationRepositoryImpl(
                     currentChunk.clear()
                 }
                 chunkLargeParagraph(paragraph, chunks, maxChunkSize)
-            } else if (currentChunk.length + paragraph.length + 2 > maxChunkSize) {
+            } else if (currentChunk.isNotEmpty() && currentChunk.length + paragraph.length + 2 > maxChunkSize) {
                 chunks.add(Pair(currentChunk.toString(), "\n\n"))
                 currentChunk.clear()
                 currentChunk.append(paragraph)
@@ -273,7 +252,7 @@ class TranslationRepositoryImpl(
                     chunks.add(Pair(line.substring(start, end), ""))
                     start = end
                 }
-            } else if (currentChunk.length + line.length + 1 > maxChunkSize) {
+            } else if (currentChunk.isNotEmpty() && currentChunk.length + line.length + 1 > maxChunkSize) {
                 chunks.add(Pair(currentChunk.toString(), "\n"))
                 currentChunk.clear()
                 currentChunk.append(line)
@@ -289,23 +268,50 @@ class TranslationRepositoryImpl(
     }
 
     companion object {
-        private const val MAX_CACHE_SIZE = 50
-        private const val CACHE_TTL_MS = 30 * 60 * 1000L
-
         private const val LIBRE_TRANSLATE_DEFAULT_URL = "https://translate.disroot.org"
     }
+}
 
-    @OptIn(ExperimentalTime::class)
-    private class CachedTranslation(
-        val result: TranslationResult,
-        private val timestamp: Long = Clock.System.now().toEpochMilliseconds(),
-    ) {
-        fun isExpired(): Boolean = Clock.System.now().toEpochMilliseconds() - timestamp > CACHE_TTL_MS
+internal suspend fun translateChunks(
+    chunks: List<Pair<String, String>>,
+    request: suspend (String) -> TranslationResult,
+): TranslationResult {
+    val translatedParts = mutableListOf<Pair<String, String>>()
+    var detectedLang: String? = null
+
+    var failed = 0
+    var lastFailure: Exception? = null
+    for ((chunkText, delimiter) in chunks) {
+        if (chunkText.isBlank()) {
+            translatedParts.add(chunkText to delimiter)
+            continue
+        }
+        try {
+            val response = request(chunkText)
+            translatedParts.add(response.translatedText to delimiter)
+            if (detectedLang == null) {
+                detectedLang = response.detectedSourceLanguage
+            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (failure: Exception) {
+            if (chunks.size == 1) throw failure
+            lastFailure = failure
+            failed++
+            translatedParts.add(chunkText to delimiter)
+        }
     }
+    if (failed > 0 && failed == chunks.count { it.first.isNotBlank() }) throw requireNotNull(lastFailure)
 
-    private data class CacheKey(
-        val text: String,
-        val targetLanguage: String,
-        val sourceLanguage: String,
+    val joined =
+        translatedParts
+            .dropLast(1)
+            .joinToString("") { (text, delim) -> text + delim } +
+            translatedParts.lastOrNull()?.first.orEmpty()
+
+    return TranslationResult(
+        translatedText = joined,
+        detectedSourceLanguage = detectedLang,
+        failedChunks = failed,
     )
 }

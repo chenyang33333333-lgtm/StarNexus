@@ -1,0 +1,14 @@
+{
+  "versionCode": 48,
+  "versionName": "2.1.9",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "可核對 Windows 執行階段版本及處理器架構。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

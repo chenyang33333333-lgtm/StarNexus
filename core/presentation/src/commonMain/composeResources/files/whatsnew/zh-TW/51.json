@@ -1,0 +1,14 @@
+{
+  "versionCode": 51,
+  "versionName": "2.2.2",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "液態玻璃特效新增完整、輕量和關閉三種模式。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

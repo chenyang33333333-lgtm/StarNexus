@@ -1,0 +1,14 @@
+{
+  "versionCode": 53,
+  "versionName": "2.2.4",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "修正詳細頁面初始化異常造成的持續載入。"
+      ],
+      "type": "FIXED"
+    }
+  ]
+}

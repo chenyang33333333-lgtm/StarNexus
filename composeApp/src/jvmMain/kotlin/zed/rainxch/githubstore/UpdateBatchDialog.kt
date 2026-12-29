@@ -26,7 +26,6 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_batch_verify
 import zed.rainxch.githubstore.core.presentation.res.zentra_batch_waiting
 import java.awt.Window
 import javax.swing.JList
-import javax.swing.JOptionPane
 import javax.swing.JScrollPane
 
 internal suspend fun Window.runUpdateBatch(chosen: List<WindowsUpdates.Result>) {
@@ -53,10 +52,7 @@ internal suspend fun Window.runUpdateBatch(chosen: List<WindowsUpdates.Result>) 
             },
             choose = { index ->
                 val heading = title + "  " + (index + 1) + "/" + chosen.size
-                when (JOptionPane.showOptionDialog(
-                    this, labels[index], heading, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-                    null, choices, choices.first(),
-                )) {
+                when (DesktopForms.options(labels[index], heading, choices)) {
                     2 -> UpdateBatch.Choice.CONTINUE
                     1 -> UpdateBatch.Choice.SKIP
                     else -> UpdateBatch.Choice.STOP
@@ -83,18 +79,15 @@ internal suspend fun Window.runUpdateBatch(chosen: List<WindowsUpdates.Result>) 
         val list = JList(summary.toTypedArray())
         val retryable = results.indices.filter { results[it] in setOf(UpdateBatch.State.WAITING, UpdateBatch.State.RETRY) }
         if (retryable.isEmpty() || results.any { it == UpdateBatch.State.RESTART || it == UpdateBatch.State.BUSY }) {
-            JOptionPane.showMessageDialog(this, JScrollPane(list), title, JOptionPane.PLAIN_MESSAGE)
+            DesktopForms.note(JScrollPane(list), title)
             return
         }
         do {
-            val action = JOptionPane.showOptionDialog(
-                this, arrayOf(hint, JScrollPane(list)), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-                null, actions, actions.first(),
-            )
+            val action = DesktopForms.options(arrayOf(hint, JScrollPane(list)), title, actions)
             if (action != 1) return
             indices = list.selectedIndices.toList()
             if (indices.isNotEmpty() && retryable.containsAll(indices)) break
-            JOptionPane.showMessageDialog(this, hint)
+            DesktopForms.note(hint)
         } while (true)
     }
 }

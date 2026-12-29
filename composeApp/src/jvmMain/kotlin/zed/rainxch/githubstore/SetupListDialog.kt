@@ -30,7 +30,6 @@ import java.io.IOException
 import javax.swing.JFileChooser
 import javax.swing.JList
 import javax.swing.ListSelectionModel
-import javax.swing.JOptionPane
 import javax.swing.JScrollPane
 import javax.swing.JTextArea
 
@@ -66,23 +65,20 @@ internal suspend fun Window.editSetupList(open: (String) -> Unit) {
                 editor.text = original
                 loaded = true
             }
-            val action = JOptionPane.showOptionDialog(
-                this, content, title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-                null, options.toTypedArray(), options.first(),
-            )
+            val action = DesktopForms.options(content, title, options.toTypedArray())
             if (action <= 0) return
             val raw = editor.text
             if (action == renameAction) {
                 val list = SetupList.parse(raw)
                 val from = selectGroups(list, true)?.single() ?: continue
-                val to = JOptionPane.showInputDialog(this, options[action], from) ?: continue
+                val to = DesktopForms.input(options[action], from) ?: continue
                 editor.text = list.renameCategory(from, to).text
                 continue
             }
             when (action) {
                 1 -> {
                     withContext(Dispatchers.IO) { SetupList.parse(raw).save(original) }
-                    JOptionPane.showMessageDialog(this, getString(Res.string.win_saved))
+                    ToolSheets.notice(getString(Res.string.win_saved))
                     return
                 }
                 2 -> {
@@ -99,12 +95,12 @@ internal suspend fun Window.editSetupList(open: (String) -> Unit) {
                     if (picker.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) continue
                     val file = picker.selectedFile
                     withContext(Dispatchers.IO) { subset.export(file) }
-                    JOptionPane.showMessageDialog(this, getString(Res.string.win_saved))
+                    ToolSheets.notice(getString(Res.string.win_saved))
                 }
                 4 -> {
                     val old = withContext(Dispatchers.IO) { SetupList.previous().text }
                     val preview = JTextArea(old, 14, 65).apply { isEditable = false }
-                    if (JOptionPane.showConfirmDialog(this, JScrollPane(preview), title, JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                    if (DesktopForms.confirm(JScrollPane(preview), title) == DesktopForms.OK) {
                         editor.text = old
                     }
                 }
@@ -123,12 +119,12 @@ internal suspend fun Window.editSetupList(open: (String) -> Unit) {
                 }
             }
         } catch (_: java.util.ConcurrentModificationException) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_list_changed), title, JOptionPane.WARNING_MESSAGE)
+            DesktopForms.note(getString(Res.string.zentra_list_changed), title)
         } catch (_: IllegalArgumentException) {
-            JOptionPane.showMessageDialog(this, invalid, title, JOptionPane.ERROR_MESSAGE)
+            DesktopForms.note(invalid, title)
             if (!loaded) return
         } catch (_: IOException) {
-            JOptionPane.showMessageDialog(this, failure, title, JOptionPane.ERROR_MESSAGE)
+            DesktopForms.note(failure, title)
             if (!loaded) return
         }
     }
@@ -137,7 +133,7 @@ internal suspend fun Window.editSetupList(open: (String) -> Unit) {
 private suspend fun Window.selectGroups(list: SetupList, single: Boolean = false): Set<String>? {
     val counts = list.categories
     if (counts.isEmpty()) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_category_empty))
+        ToolSheets.notice(getString(Res.string.zentra_category_empty))
         return null
     }
     val names = counts.keys.toList()
@@ -146,7 +142,7 @@ private suspend fun Window.selectGroups(list: SetupList, single: Boolean = false
         setSelectionInterval(0, if (single) 0 else names.lastIndex)
     }
     val title = getString(if (single) Res.string.zentra_category_rename else Res.string.zentra_category_select)
-    if (JOptionPane.showConfirmDialog(this, JScrollPane(picker), title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return null
+    if (DesktopForms.confirm(JScrollPane(picker), title) != DesktopForms.OK) return null
     return picker.selectedIndices.map { names[it] }.toSet().takeIf { it.isNotEmpty() }
 }
 
@@ -164,9 +160,9 @@ private suspend fun Window.previewMerge(current: SetupList, incoming: SetupList)
     val preview = JScrollPane(JTextArea(text, 18, 72).apply { isEditable = false; caretPosition = 0 })
     val title = getString(Res.string.zentra_setup_merge)
     if (review.additions.rows.isEmpty()) {
-        JOptionPane.showMessageDialog(this, preview, title, JOptionPane.INFORMATION_MESSAGE)
+        DesktopForms.note(preview, title)
         return null
     }
-    if (JOptionPane.showConfirmDialog(this, preview, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return null
+    if (DesktopForms.confirm(preview, title) != DesktopForms.OK) return null
     return current.merge(review.additions)
 }

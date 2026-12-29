@@ -26,7 +26,6 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_portable_verify
 import java.awt.Window
 import javax.swing.JFileChooser
 import javax.swing.JList
-import javax.swing.JOptionPane
 import javax.swing.JScrollPane
 import javax.swing.ListSelectionModel
 import javax.swing.filechooser.FileNameExtensionFilter
@@ -50,10 +49,7 @@ internal suspend fun Window.managePortableApps() {
                 selectionMode = ListSelectionModel.SINGLE_SELECTION
                 if (entries.isNotEmpty()) selectedIndex = 0
             }
-            val choice = JOptionPane.showOptionDialog(
-                this, JScrollPane(list), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-                null, actions, actions.last(),
-            )
+            val choice = DesktopForms.options(JScrollPane(list), title, actions, cancelLast = true)
             if (choice !in 0..5) return
             val entry = if (choice == 0) choosePortable(library) else list.selectedValue
             if (entry == null) continue
@@ -69,8 +65,8 @@ internal suspend fun Window.managePortableApps() {
             if (choice == 1) {
                 val same = withContext(Dispatchers.IO) { library.preview(entry.program, entry.data) == entry }
                 val status = if (same) Res.string.zentra_portable_ok else Res.string.zentra_portable_error
-                JOptionPane.showMessageDialog(this, details + "\n" + getString(status))
-            } else if (JOptionPane.showConfirmDialog(this, details, title, JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                DesktopForms.note(details + "\n" + getString(status))
+            } else if (DesktopForms.confirm(details, title) == DesktopForms.OK) {
                 withContext(Dispatchers.IO) {
                     if (choice == 0) library.register(entry) else library.forget(entry)
                 }
@@ -79,7 +75,7 @@ internal suspend fun Window.managePortableApps() {
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_portable_error), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.zentra_portable_error), title)
     }
 }
 
@@ -93,13 +89,13 @@ private suspend fun Window.createShortcut(library: PortableLibrary, entry: Porta
         val parent = folder.selectedFile.toPath()
         val target = withContext(Dispatchers.IO) { PortableShortcut.destination(entry, parent) }
         val prompt = listOf(entry.program, entry.digest, target).joinToString("\n")
-        if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        if (DesktopForms.confirm(prompt, title) != DesktopForms.OK) return
         withContext(Dispatchers.IO) { PortableShortcut.create(library, entry, target) }
-        JOptionPane.showMessageDialog(this, getString(Res.string.win_saved) + "\n" + target)
+        DesktopForms.note(getString(Res.string.win_saved) + "\n" + target)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_portable_link_error), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.zentra_portable_link_error), title)
     }
 }
 
@@ -110,10 +106,7 @@ internal suspend fun Window.offerPortableRegistration(root: Path, archive: Porta
         selectionMode = ListSelectionModel.SINGLE_SELECTION
     }
     val options = arrayOf(getString(Res.string.win_cancel), getString(Res.string.zentra_portable_add))
-    val choice = JOptionPane.showOptionDialog(
-        this, arrayOf("$done\n$root", JScrollPane(list)), title, JOptionPane.DEFAULT_OPTION,
-        JOptionPane.PLAIN_MESSAGE, null, options, options.first(),
-    )
+    val choice = DesktopForms.options(arrayOf("$done\n$root", JScrollPane(list)), title, options)
     if (choice != 1) return
     val name = list.selectedValue ?: return
     try {
@@ -121,13 +114,13 @@ internal suspend fun Window.offerPortableRegistration(root: Path, archive: Porta
         val library = withContext(Dispatchers.IO) { PortableLibrary() }
         val entry = withContext(Dispatchers.IO) { library.extracted(root, archive, name, folder) }
         val details = listOf(options.last(), entry.program, entry.data, entry.digest).joinToString("\n")
-        if (JOptionPane.showConfirmDialog(this, details, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        if (DesktopForms.confirm(details, title) != DesktopForms.OK) return
         withContext(Dispatchers.IO) { library.register(entry) }
-        JOptionPane.showMessageDialog(this, getString(Res.string.win_saved))
+        ToolSheets.notice(getString(Res.string.win_saved))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_portable_error), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.zentra_portable_error), title)
     }
 }
 

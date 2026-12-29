@@ -1,14 +1,23 @@
 package zed.rainxch.githubstore
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.sync.Mutex
+import zed.rainxch.githubstore.core.presentation.res.close
+import zed.rainxch.githubstore.core.presentation.res.win_cancel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.GlobalContext
 import zed.rainxch.core.domain.system.DownloadOrchestrator
 import zed.rainxch.core.data.services.external.SetupHistory
+import zed.rainxch.core.data.services.external.SetupCheck
 import zed.rainxch.core.data.services.external.BoundVersion
 import zed.rainxch.core.domain.system.Installer
 import zed.rainxch.core.domain.repository.InstalledAppsRepository
@@ -35,32 +44,20 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_queue_cancelled
 import zed.rainxch.githubstore.core.presentation.res.zentra_queue_remove
 import zed.rainxch.githubstore.core.presentation.res.zentra_queue_clear
 import zed.rainxch.githubstore.core.presentation.res.zentra_queue_error
-import java.awt.BorderLayout
-import java.awt.Dimension
-import java.awt.Window
-import java.awt.event.WindowAdapter
-import java.awt.event.WindowEvent
-import javax.swing.JButton
-import javax.swing.JDialog
-import javax.swing.JList
-import javax.swing.JOptionPane
-import javax.swing.JPanel
-import javax.swing.JScrollPane
-import javax.swing.ListSelectionModel
-import javax.swing.Timer
 
-internal class SetupQueueDialog(
-    private val owner: Window,
-    private val scope: CoroutineScope,
-) {
-    private var active: JDialog? = null
-    private val busy = mutableSetOf<String>()
+internal class SetupQueueDialog {
+    private val gate = Mutex()
 
-    suspend fun show() {
-        active?.takeIf { it.isDisplayable }?.let {
-            it.toFront()
-            return
+    suspend fun show(taskId: String? = null) {
+        if (!gate.tryLock()) return
+        try {
+            showQueue(taskId)
+        } finally {
+            gate.unlock()
         }
+    }
+
+    private suspend fun showQueue(taskId: String?) {
         val queue = GlobalContext.get().get<DownloadOrchestrator>()
         val title = getString(Res.string.zentra_queue_title)
         val empty = getString(Res.string.zentra_queue_empty)
@@ -83,142 +80,164 @@ internal class SetupQueueDialog(
             DownloadStage.Failed to getString(Res.string.retry),
             DownloadStage.AwaitingInstall to getString(Res.string.install),
         )
-        val dialog = JDialog(owner, title)
-        val list = JList<String>().apply { selectionMode = ListSelectionModel.SINGLE_SELECTION }
-        val primary = JButton()
-        val clear = JButton(getString(Res.string.zentra_queue_clear))
-        var rows = emptyList<OrchestratedDownload>()
-
-        fun selected() = rows.getOrNull(list.selectedIndex)
-
-        fun buttons() {
-            val item = selected()
-            val available = item != null && item.id !in busy
-            primary.text = actions[item?.stage] ?: actions.getValue(DownloadStage.AwaitingInstall)
-            primary.isEnabled = available && item.stage in actions.keys
-            clear.isEnabled = available && item.stage in setOf(
-                DownloadStage.Paused, DownloadStage.Failed, DownloadStage.Completed,
-                DownloadStage.Cancelled, DownloadStage.AwaitingInstall,
-            )
-        }
-
-        fun refresh() {
-            val next = queue.downloads.value.values.filter { it.requireReviewedAsset }
-            if (next != rows || list.model.size == 0) {
-                val key = selected()?.packageName
-                rows = next
-                list.setListData(rows.map { item ->
-                    val percent = item.progressPercent?.let { "  $it%" }.orEmpty()
-                    item.packageName + "    " + item.releaseTag + "    " + labels[item.stage] + percent + "    " + item.assetName
-                }.ifEmpty { listOf(empty) }.toTypedArray())
-                list.selectedIndex = rows.indexOfFirst { it.packageName == key }
+        val cancel = getString(Res.string.win_cancel)
+        val clear = getString(Res.string.zentra_queue_clear)
+        val restore = getString(Res.string.zentra_history_restore)
+        val footer = listOf(getString(Res.string.close), restore)
+        val scroll = androidx.compose.foundation.lazy.LazyListState()
+        while (true) {
+            var target: OrchestratedDownload? = null
+            val choice = ToolSheets.interactive(title, footer) { finish ->
+                val downloads by queue.downloads.collectAsState()
+                val rows = downloads.values.filter { it.requireReviewedAsset && (taskId == null || it.id == taskId) }
+                QueueRows(rows, scroll, labels, actions, empty, clear) { item, remove ->
+                    if (target == null) {
+                        target = item
+                        finish(if (remove) 3 else 2)
+                    }
+                }
             }
-            buttons()
-        }
-
-        fun runAction(remove: Boolean) {
-            val item = selected() ?: return
-            if (remove && JOptionPane.showConfirmDialog(dialog, warning, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
-            if (!busy.add(item.id)) return
-            buttons()
-            scope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        val key = item.packageName
-                        val current = queue.downloads.value[key]
-                        check(current?.id == item.id && current.stage == item.stage)
-                        if (!remove && item.stage in setOf(DownloadStage.Paused, DownloadStage.Failed, DownloadStage.AwaitingInstall)) {
-                            check(!BoundVersion.alreadyBound(key))
+            if (choice == 0) return
+            try {
+                if (choice == 1) {
+                    restoreHistory(queue, title, cancel, restore, empty)
+                    continue
+                }
+                val item = target ?: continue
+                val remove = choice == 3
+                if (remove && ToolSheets.show(title, listOf(cancel, clear)) {
+                        ToolNote(warning)
+                        ToolPreview(item.packageName + " · " + item.releaseTag + "\n" + item.assetName)
+                    } != 1
+                ) continue
+                // 先释放队列弹层，再进入安装复查，避免两个弹层互相等待。
+                withContext(Dispatchers.IO) {
+                    val key = item.packageName
+                    val current = queue.downloads.value[key]
+                    check(current?.id == item.id && current.stage == item.stage && current.requireReviewedAsset)
+                    check(if (remove) item.stage in removableStages else item.stage in actions)
+                    if (!remove && item.stage in setOf(DownloadStage.Paused, DownloadStage.Failed, DownloadStage.AwaitingInstall)) {
+                        check(!BoundVersion.alreadyBound(key))
+                    }
+                    when {
+                        remove -> {
+                            SetupHistory().forget(key)
+                            if (item.stage == DownloadStage.AwaitingInstall) queue.cancel(key) else queue.dismiss(key)
                         }
-                        when {
-                            remove -> {
-                                SetupHistory().forget(key)
-                                if (item.stage == DownloadStage.AwaitingInstall) queue.cancel(key) else queue.dismiss(key)
+                        item.stage == DownloadStage.Paused -> queue.resume(key)
+                        item.stage == DownloadStage.Failed -> queue.retry(key)
+                        item.stage == DownloadStage.AwaitingInstall -> queue.installPending(key)
+                        item.stage == DownloadStage.Queued || item.stage == DownloadStage.Downloading -> queue.cancel(key)
+                        else -> Unit
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ToolSheets.notice(error, title)
+            }
+        }
+    }
+
+    private suspend fun restoreHistory(queue: DownloadOrchestrator, title: String, cancel: String, restore: String, empty: String) {
+        val tasks = withContext(Dispatchers.IO) { SetupHistory().read().reversed() }
+        if (tasks.isEmpty()) {
+            ToolSheets.notice(empty, title)
+            return
+        }
+        val notice = getString(Res.string.zentra_history_notice)
+        val labels = tasks.map { it.packageName + " · " + it.releaseTag + "\n" + it.asset.name }
+        var selected by mutableStateOf(emptySet<Int>())
+        val choice = ToolSheets.show(title, listOf(cancel, restore), { it != 1 || selected.isNotEmpty() }) {
+            ToolNote(notice)
+            ToolResults(labels, selected) { index ->
+                selected = if (index in selected) selected - index else selected + index
+            }
+        }
+        if (choice != 1) return
+        val failed = mutableListOf<String>()
+        for (index in selected.sorted()) {
+            val spec = tasks[index]
+            val ok = try {
+                withContext(Dispatchers.IO) {
+                    val koin = GlobalContext.get()
+                    val installer = koin.get<Installer>()
+                    SetupCheck.canRestoreInstaller(spec.asset, installer.detectSystemArchitecture()) &&
+                        !BoundVersion.alreadyBound(spec.packageName) &&
+                        installer.isAssetInstallable(spec.asset.name) &&
+                        koin.get<InstalledAppsRepository>().getAppsByRepoId(requireNotNull(spec.repoId)).isEmpty() &&
+                        queue.restoreReviewed(spec)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (!ok) failed.add(spec.packageName)
+        }
+        if (failed.isNotEmpty()) {
+            val message = getString(Res.string.zentra_history_blocked)
+            ToolSheets.notice(message + "\n" + failed.joinToString("\n"), title)
+        }
+    }
+}
+
+private val removableStages = setOf(
+    DownloadStage.Paused, DownloadStage.Failed, DownloadStage.Completed,
+    DownloadStage.Cancelled, DownloadStage.AwaitingInstall,
+)
+
+@Composable
+internal fun QueueRows(
+    rows: List<OrchestratedDownload>,
+    scroll: androidx.compose.foundation.lazy.LazyListState,
+    labels: Map<DownloadStage, String>,
+    actions: Map<DownloadStage, String>,
+    empty: String,
+    clear: String,
+    choose: (OrchestratedDownload, Boolean) -> Unit,
+) {
+    if (rows.isEmpty()) {
+        ToolNote(empty)
+    } else {
+        ToolList(390.dp, 8.dp, scroll) {
+            items(rows, key = { it.id }) { item ->
+                val action = actions[item.stage]
+                val removable = item.stage in removableStages
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(item.packageName + " · " + item.releaseTag, style = MaterialTheme.typography.titleSmall)
+                        Text(item.assetName, style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val percent = item.progressPercent?.coerceIn(0, 100)
+                        val active = item.stage == DownloadStage.Downloading || item.stage == DownloadStage.Paused
+                        Text(
+                            labels.getValue(item.stage) + if (active && percent != null) "  $percent%" else "",
+                            color = if (item.stage == DownloadStage.Failed) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        if (active && percent != null) {
+                            LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                        } else if (item.stage == DownloadStage.Downloading || item.stage == DownloadStage.Installing) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        if (removable || action != null) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                if (removable) TextButton(onClick = {
+                                    choose(item, true)
+                                }) { Text(clear) }
+                                if (action != null) Button(onClick = {
+                                    choose(item, false)
+                                }) { Text(action) }
                             }
-                            item.stage == DownloadStage.Paused -> queue.resume(key)
-                            item.stage == DownloadStage.Failed -> queue.retry(key)
-                            item.stage == DownloadStage.AwaitingInstall -> queue.installPending(key)
-                            item.stage == DownloadStage.Queued || item.stage == DownloadStage.Downloading -> queue.cancel(key)
-                            else -> Unit
                         }
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    if (dialog.isDisplayable) JOptionPane.showMessageDialog(dialog, error)
-                } finally {
-                    busy.remove(item.id)
-                    if (dialog.isDisplayable) refresh()
                 }
             }
         }
-
-        list.addListSelectionListener { buttons() }
-        primary.addActionListener { runAction(false) }
-        clear.addActionListener { runAction(true) }
-        val restore = JButton(getString(Res.string.zentra_history_restore))
-        restore.addActionListener {
-            restore.isEnabled = false
-            scope.launch {
-                try {
-                    val tasks = withContext(Dispatchers.IO) { SetupHistory().read().reversed() }
-                    if (tasks.isEmpty()) {
-                        JOptionPane.showMessageDialog(dialog, empty)
-                        return@launch
-                    }
-                    val picker = JList(tasks.map { it.packageName + "    " + it.releaseTag + "    " + it.asset.name }.toTypedArray())
-                    val content = arrayOf(getString(Res.string.zentra_history_notice), JScrollPane(picker))
-                    if (JOptionPane.showConfirmDialog(dialog, content, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
-                        return@launch
-                    }
-                    val failed = mutableListOf<String>()
-                    for (index in picker.selectedIndices) {
-                        if (!dialog.isDisplayable) break
-                        val spec = tasks[index]
-                        val ok = withContext(Dispatchers.IO) {
-                            val koin = GlobalContext.get()
-                            !BoundVersion.alreadyBound(spec.packageName) &&
-                                koin.get<Installer>().isAssetInstallable(spec.asset.name) &&
-                                koin.get<InstalledAppsRepository>().getAppsByRepoId(requireNotNull(spec.repoId)).isEmpty() &&
-                                queue.restoreReviewed(spec)
-                        }
-                        if (!ok) failed.add(spec.packageName)
-                    }
-                    if (failed.isNotEmpty() && dialog.isDisplayable) {
-                        val message = getString(Res.string.zentra_history_blocked)
-                        JOptionPane.showMessageDialog(dialog, arrayOf(message, JScrollPane(JList(failed.toTypedArray()))))
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    if (dialog.isDisplayable) JOptionPane.showMessageDialog(dialog, error)
-                } finally {
-                    restore.isEnabled = true
-                }
-            }
-        }
-        val controls = JPanel().apply {
-            add(restore)
-            add(primary)
-            add(clear)
-        }
-        val timer = Timer(400) { refresh() }
-        dialog.apply {
-            defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
-            add(JScrollPane(list).apply { preferredSize = Dimension(810, 330) })
-            add(controls, BorderLayout.SOUTH)
-            addWindowListener(object : WindowAdapter() {
-                override fun windowClosed(e: WindowEvent) {
-                    timer.stop()
-                    if (active === dialog) active = null
-                }
-            })
-            pack()
-            setLocationRelativeTo(owner)
-        }
-        active = dialog
-        refresh()
-        dialog.isVisible = true
-        timer.start()
     }
 }

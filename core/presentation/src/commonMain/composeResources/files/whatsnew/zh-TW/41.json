@@ -1,0 +1,14 @@
+{
+  "versionCode": 41,
+  "versionName": "2.1.2",
+  "releaseDate": "2026-12-25",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "分析結果提示缺少的執行相依項目。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

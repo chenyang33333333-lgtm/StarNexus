@@ -24,7 +24,7 @@ fun classicColorScheme(
                 style = if (accent == AccentId.MONO) PaletteStyle.Monochrome else PaletteStyle.TonalSpot,
                 specVersion = ColorSpec.SpecVersion.SPEC_2025,
             )
-    return if (dark && amoled) scheme.amoled() else scheme
+    return if (dark) scheme.nightSurfaces(amoled) else scheme
 }
 
 // The same spec and style as the accents, from any seed: an app's icon color on its own page.
@@ -40,7 +40,7 @@ fun classicSeedScheme(
             style = PaletteStyle.TonalSpot,
             specVersion = ColorSpec.SpecVersion.SPEC_2025,
         )
-    return if (dark && amoled) scheme.amoled() else scheme
+    return if (dark) scheme.nightSurfaces(amoled) else scheme
 }
 
 fun classicAccentSwatch(
@@ -59,14 +59,27 @@ private val AccentId.seed: Color
             AccentId.MONO -> Color(0xFF5E5E5E)
         }
 
-// Pure black behind content; the tinted containers keep cards and sheets visible on it.
-private fun ColorScheme.amoled(): ColorScheme =
-    copy(
-        background = Color.Black,
-        surface = Color.Black,
-        surfaceDim = Color.Black,
-        surfaceContainerLowest = Color.Black,
+// 深色主题只统一中性色阶，保留用户强调色及其对应的前景色。
+private fun ColorScheme.nightSurfaces(amoled: Boolean): ColorScheme {
+    val base = if (amoled) Color.Black else Color(0xFF101114)
+    return copy(
+        background = base,
+        surface = base,
+        surfaceDim = base,
+        surfaceBright = Color(0xFF36373F),
+        surfaceContainerLowest = base,
+        surfaceContainerLow = Color(0xFF1B1C21),
+        surfaceContainer = Color(0xFF25262B),
+        surfaceContainerHigh = Color(0xFF2D2E35),
+        surfaceContainerHighest = Color(0xFF37383F),
+        surfaceVariant = Color(0xFF303137),
+        onBackground = Color(0xFFF5F5F7),
+        onSurface = Color(0xFFF5F5F7),
+        onSurfaceVariant = Color(0xFFB6B7C1),
+        outline = Color(0xFF83858F),
+        outlineVariant = Color(0xFF414249),
     )
+}
 
 // Komi's surface is the card fill, which Material calls surfaceContainerLow.
 internal fun ColorScheme.toClassicColors(): PersonalityColors =
@@ -85,7 +98,7 @@ internal fun ColorScheme.toClassicColors(): PersonalityColors =
         surfaceContainerHigh = surfaceContainerHigh,
         outline = outline,
         outlineVariant = outlineVariant,
-        divider = outlineVariant,
+        divider = if (background == Color.Black || background == Color(0xFF101114)) Color.White.copy(alpha = 0.12f) else outlineVariant,
         error = error,
         onError = onError,
         shadow = Color.Black,

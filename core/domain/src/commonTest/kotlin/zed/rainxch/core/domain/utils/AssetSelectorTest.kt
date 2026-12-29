@@ -31,6 +31,18 @@ class AssetSelectorTest {
     }
 
     @Test
+    fun portableCandidatesRequireWindowsArchitectureAndAWebDownload() {
+        val zip = asset("app-win-x64-portable.zip")
+        val rejected = listOf(asset("app-win-arm64-portable.zip"), asset("app-win-x64-portable-symbols.zip"),
+            asset("app-win-x64.zip"), zip.copy(size = 0), zip.copy(downloadUrl = "file:///app.zip"))
+        assertNull(AssetSelector.chooseWindowsPortable(rejected, SystemArchitecture.X86_64))
+        assertNull(AssetSelector.chooseWindowsPortable(listOf(zip), SystemArchitecture.UNKNOWN))
+        assertNull(AssetSelector.chooseWindowsPortable(listOf(asset("tool-winarm64-portable.zip")), SystemArchitecture.X86_64))
+        assertNull(AssetSelector.chooseWindowsPortable(listOf(asset("tool-winx64-portable.zip")), SystemArchitecture.AARCH64))
+        assertEquals(zip, AssetSelector.chooseWindowsPortable(rejected + zip, SystemArchitecture.X86_64))
+    }
+
+    @Test
     fun windowsKeepsMsiPriorityForEquivalentPackages() {
         val files = listOf(asset("app-arm64.exe"), asset("app-ARM64.MSI"), asset("app-x64.msi"))
         assertEquals("app-ARM64.MSI", AssetSelector.chooseWindowsInstaller(files, SystemArchitecture.AARCH64)?.name)

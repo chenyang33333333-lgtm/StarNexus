@@ -1,5 +1,7 @@
 package zed.rainxch.core.presentation.components.adaptive
 
+import zed.rainxch.core.presentation.components.surfaces.DetailPaneMode
+import zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -92,36 +94,34 @@ fun AdaptiveListDetailScaffold(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val totalWidthDp = maxWidth.value
-        val effectiveBreakpoint =
-            maxOf(expandedBreakpointDp.toFloat(), (minListWidthDp + minDetailWidthDp).toFloat())
-        val isExpanded = totalWidthDp >= effectiveBreakpoint
-        if (!isExpanded) {
-            Box(modifier = Modifier.fillMaxSize()) { list(false) }
-            return@BoxWithConstraints
-        }
+        val desktop = LocalDesktopCommands.current
+        val mode = desktop?.detailPane ?: DetailPaneMode.PINNED
+        val minList = if (desktop != null) maxOf(580f, minListWidthDp.toFloat()) else minListWidthDp.toFloat()
+        val effectiveBreakpoint = maxOf(expandedBreakpointDp.toFloat(), minList + minDetailWidthDp + 10f)
+        val canSplit = mode.canSplit(totalWidthDp, effectiveBreakpoint)
+        val args = state.currentArgs
+        val showDetail = canSplit && mode.showPane(args != null)
 
-        val minList = minListWidthDp.toFloat()
-        val maxList = (totalWidthDp - minDetailWidthDp).coerceAtLeast(minList)
+        val maxList = (totalWidthDp - minDetailWidthDp - 10f).coerceAtLeast(minList)
 
-        var listWidthDp by rememberSaveable {
-            mutableFloatStateOf((totalWidthDp * initialListFraction).coerceIn(minList, maxList))
-        }
-        val clamped = listWidthDp.coerceIn(minList, maxList)
+        var listFraction by rememberSaveable { mutableFloatStateOf(initialListFraction) }
+        val clamped = (totalWidthDp * listFraction).coerceIn(minList, maxList)
         val density = LocalDensity.current
 
         Row(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier =
                     Modifier
-                        .width(clamped.dp)
+                        .width(if (showDetail) clamped.dp else totalWidthDp.dp)
                         .fillMaxHeight(),
             ) {
-                list(true)
+                list(canSplit)
             }
+            if (!showDetail) return@Row
             PaneResizeHandle(
                 onDrag = { deltaPx ->
                     val deltaDp = with(density) { deltaPx.toDp().value }
-                    listWidthDp = (listWidthDp + deltaDp).coerceIn(minList, maxList)
+                    listFraction = (clamped + deltaDp).coerceIn(minList, maxList) / totalWidthDp
                 },
             )
             Box(
@@ -130,7 +130,6 @@ fun AdaptiveListDetailScaffold(
                         .weight(1f)
                         .fillMaxHeight(),
             ) {
-                val args = state.currentArgs
                 if (args == null) {
                     EmptyDetailPlaceholder(
                         title = emptyPaneTitle,

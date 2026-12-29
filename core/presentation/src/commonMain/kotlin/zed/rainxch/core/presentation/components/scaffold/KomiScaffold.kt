@@ -83,14 +83,16 @@ fun KomiScaffold(
     val fabInBar = chrome?.hasActionBar == true
 
     Box(modifier = modifier.fillMaxSize().scrollsChrome(chrome).foldsTabCard(tabCard)) {
-        val wallpaper = LocalGlassWallpaper.current.takeIf { !isManga && LocalGlassMode.current != GlassMode.OFF }
+        val wallpaper = LocalGlassWallpaper.current.takeIf {
+            !isManga && colors.background != androidx.compose.ui.graphics.Color.Black && LocalGlassMode.current != GlassMode.OFF
+        }
         if (wallpaper != null) {
             Box(Modifier.fillMaxSize().glassBackdrop(colors)) {
                 androidx.compose.foundation.Image(
                     bitmap = wallpaper.image,
                     contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    alpha = wallpaper.opacity / 100f,
+                    alpha = wallpaper.opacity / (if (colors.isDark) 150f else 100f),
                     modifier = Modifier.fillMaxSize().then(
                         if (LocalGlassMode.current == GlassMode.FULL && wallpaper.blur > 0) Modifier.blur(wallpaper.blur.dp) else Modifier,
                     ),

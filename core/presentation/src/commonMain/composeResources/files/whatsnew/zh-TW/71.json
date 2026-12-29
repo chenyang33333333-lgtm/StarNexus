@@ -1,0 +1,14 @@
+{
+  "versionCode": 71,
+  "versionName": "2.4.2",
+  "releaseDate": "2026-12-28",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "Windows 可自訂下載目錄、下載前詢問並依專案自動建立資料夾。"
+      ]
+    }
+  ]
+}

@@ -17,5 +17,9 @@ sealed interface AiSettingsAction {
 
     data object OnClearApiKey : AiSettingsAction
 
+    data class Select(val provider: String, val url: String) : AiSettingsAction
+    data object TestInference : AiSettingsAction
+    data object CancelTest : AiSettingsAction
+    data object Refresh : AiSettingsAction
     data object OnSave : AiSettingsAction
 }

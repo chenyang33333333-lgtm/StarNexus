@@ -26,6 +26,15 @@ object AssetSelector {
     private val leanbackRegex = boundary("leanback")
     private val windowsExtensions = listOf(".msi", ".exe")
 
+    fun chooseWindowsPortable(assets: List<GithubAsset>, arch: SystemArchitecture): GithubAsset? {
+        if (arch == SystemArchitecture.UNKNOWN) return null
+        val candidates = assets.filter {
+            it.size > 0 && it.downloadUrl.startsWith("https://") &&
+                isWindowsPortableArchive(it.name) && AssetArchitectureMatcher.isCompatible(it.name, arch)
+        }
+        return choose(candidates, arch, listOf(".zip"))
+    }
+
     fun chooseWindowsInstaller(
         assets: List<GithubAsset>,
         deviceArch: SystemArchitecture,

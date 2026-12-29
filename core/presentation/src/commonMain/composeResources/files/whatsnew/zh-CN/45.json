@@ -1,0 +1,14 @@
+{
+  "versionCode": 45,
+  "versionName": "2.1.6",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "支持离线检查源码压缩包及构建条件。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

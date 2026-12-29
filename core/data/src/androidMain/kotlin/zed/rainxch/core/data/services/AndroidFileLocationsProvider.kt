@@ -66,14 +66,16 @@ class AndroidFileLocationsProvider(
 
     }
 
+    override fun translationCacheDir(): String = File(context.cacheDir, "translations-v1").absolutePath
+
     override fun getCacheSizeBytes(): Long {
         val dir = File(appDownloadsDir())
-        return calculateDirSize(dir)
+        return calculateDirSize(File(translationCacheDir())) + calculateDirSize(dir)
     }
 
     override fun clearCacheFiles(): Boolean {
         val dir = File(appDownloadsDir())
-        return deleteDirectoryContents(dir)
+        return deleteDirectoryContents(File(translationCacheDir())) and (deleteDirectoryContents(dir))
     }
 
     private fun calculateDirSize(dir: File): Long {

@@ -106,7 +106,7 @@ fun DeveloperRepoItem(
             repository.description?.takeIf { it.isNotBlank() }?.let { description ->
                 Spacer(Modifier.height(8.dp))
                 KomiText(
-                    text = description,
+                    text = zed.rainxch.core.presentation.components.cards.translatedSummary(description).text,
                     maxLines = 2,
                     role = KomiTextRole.Body,
                     color = colors.onSurfaceVariant,

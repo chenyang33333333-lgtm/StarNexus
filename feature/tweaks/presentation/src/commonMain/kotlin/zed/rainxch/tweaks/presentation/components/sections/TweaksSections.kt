@@ -5,7 +5,14 @@ import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.stringResource
 import zed.rainxch.core.domain.model.appearance.AccentId
 import zed.rainxch.githubstore.core.presentation.res.Res
-import zed.rainxch.githubstore.core.presentation.res.ai_analysis_dialog_title
+import zed.rainxch.githubstore.core.presentation.res.sn_folder
+import zed.rainxch.githubstore.core.presentation.res.sn_folder_open
+import zed.rainxch.githubstore.core.presentation.res.sn_folder_reset
+import zed.rainxch.githubstore.core.presentation.res.sn_folder_ask
+import zed.rainxch.githubstore.core.presentation.res.sn_folder_hint
+import zed.rainxch.core.presentation.components.inputs.KomiSwitch
+import zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands
+import zed.rainxch.githubstore.core.presentation.res.sn_ai_title
 import zed.rainxch.githubstore.core.presentation.res.ai_settings_entry_subtitle
 import zed.rainxch.githubstore.core.presentation.res.feedback_hub_subtitle
 import zed.rainxch.githubstore.core.presentation.res.section_app_block
@@ -39,6 +46,7 @@ fun ColumnScope.lookAndFeelSection(
     onAccentSelected: (AccentId) -> Unit,
     currentLanguageLabel: String,
     onOpenLanguage: () -> Unit,
+    includeLanguage: Boolean = true,
     showHead: Boolean = true,
 ) {
     if (showHead) SettingsSectionHead(stringResource(Res.string.section_look_and_feel), TweaksDecorSlot.LookAndFeel)
@@ -49,6 +57,11 @@ fun ColumnScope.lookAndFeelSection(
         onAccentSelected = onAccentSelected,
     )
     appearanceSectionContent(state = state, onAction = onAction)
+    if (includeLanguage) languageRow(currentLanguageLabel, onOpenLanguage)
+}
+
+@Composable
+fun ColumnScope.languageRow(currentLanguageLabel: String, onOpenLanguage: () -> Unit) {
     SettingsGroup {
         SettingsRow(
             title = stringResource(Res.string.select_language),
@@ -78,7 +91,7 @@ fun ColumnScope.connectivitySection(
     translationSectionContent(state = state, onAction = onAction)
     SettingsGroup {
         SettingsDrillRow(
-            title = stringResource(Res.string.ai_analysis_dialog_title),
+            title = stringResource(Res.string.sn_ai_title),
             subtitle = stringResource(Res.string.ai_settings_entry_subtitle),
             onClick = onNavigateToAiSettings,
             last = true,
@@ -133,6 +146,7 @@ fun ColumnScope.appSection(
     showHead: Boolean = true,
 ) {
     if (showHead) SettingsSectionHead(stringResource(Res.string.section_app_block), TweaksDecorSlot.App)
+    downloadSettings()
     SettingsGroup {
         SettingsDrillRow(
             title = stringResource(Res.string.tweaks_entry_feedback),
@@ -140,6 +154,23 @@ fun ColumnScope.appSection(
             onClick = onOpenFeedback,
             last = true,
         )
+    }
+}
+
+@Composable
+fun ColumnScope.downloadSettings() {
+    LocalDesktopCommands.current?.downloads?.let { folders ->
+        SettingsGroup {
+            SettingsDrillRow(title = stringResource(Res.string.sn_folder), subtitle = folders.path, onClick = folders.choose)
+            SettingsDrillRow(title = stringResource(Res.string.sn_folder_open), onClick = folders.open)
+            SettingsDrillRow(title = stringResource(Res.string.sn_folder_reset), onClick = folders.reset)
+            SettingsRow(
+                title = stringResource(Res.string.sn_folder_ask),
+                subtitle = stringResource(Res.string.sn_folder_hint),
+                last = true,
+                trailing = { KomiSwitch(checked = folders.ask, onCheckedChange = folders.toggle) },
+            )
+        }
     }
 }
 

@@ -32,6 +32,9 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
+import zed.rainxch.githubstore.core.presentation.res.retry
+import zed.rainxch.githubstore.core.presentation.res.translation_card_show_original
+import zed.rainxch.githubstore.core.presentation.res.translation_card_show_translation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -209,11 +212,27 @@ private fun HeaderBody(
                 LastPush(repository = repository)
             }
         }
+        val original = repository.description.orEmpty()
+        val attempt = androidx.compose.runtime.remember(original) { androidx.compose.runtime.mutableIntStateOf(0) }
+        val summary = zed.rainxch.core.presentation.components.cards.translatedSummary(original, attempt.intValue)
+        val showOriginal = androidx.compose.runtime.remember(original, summary) { androidx.compose.runtime.mutableStateOf(false) }
         KomiText(
-            text = repository.description ?: stringResource(Res.string.no_description),
+            text = (if (showOriginal.value) original else summary.text).ifBlank { stringResource(Res.string.no_description) },
             role = KomiTextRole.Body,
             color = personality.colors.onSurfaceVariant,
         )
+        if (summary.failed || summary.text != original) {
+            androidx.compose.material3.TextButton(onClick = {
+                if (summary.failed) attempt.intValue++ else showOriginal.value = !showOriginal.value
+            }) {
+                val label = when {
+                    summary.failed -> Res.string.retry
+                    showOriginal.value -> Res.string.translation_card_show_translation
+                    else -> Res.string.translation_card_show_original
+                }
+                KomiText(text = stringResource(label), role = KomiTextRole.Body)
+            }
+        }
         chips()
     }
 }

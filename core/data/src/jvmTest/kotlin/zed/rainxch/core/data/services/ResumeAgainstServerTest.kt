@@ -371,6 +371,110 @@ class ResumeAgainstServerTest {
         )
     }
 
+    @Test
+    fun projectDownloadSurvivesRestartAndCacheClear() = runBlocking {
+        withServer(Mode.HONOUR_RANGE) { server ->
+            withTempDownloadsDir { dir ->
+                val data = File(dir, "data")
+                val custom = File(dir, "custom").apply { mkdirs() }
+                val platform = zed.rainxch.core.domain.model.system.Platform.WINDOWS
+                fun locations() = DesktopFileLocationsProvider(platform, data, dir)
+                val files = locations()
+                val folders = requireNotNull(files.downloadFolders)
+                assertEquals(File(dir, "StarNexus Downloads"), folders.root)
+                folders.setRoot(custom)
+                val keep = File(custom, "user.part").apply { writeText("keep") }
+                val downloader = DesktopDownloader(files, FakeTokenStore(), DesktopDigestVerifier())
+                assertTrue(downloader.prepareDestination(scopedName, "My Project"))
+                downloader.download(server.url, scopedName, true, identity).toList()
+                val expected = File(custom, "My Project/$scopedName")
+                assertContentEquals(body, expected.readBytes())
+                assertEquals(custom, locations().downloadFolders?.root)
+                folders.setRoot(folders.defaultRoot)
+                assertTrue(files.clearCacheFiles())
+                downloader.reclaimOrphanedPartials(emptySet())
+                assertEquals("keep", keep.readText())
+                val fresh = DesktopDownloader(locations(), FakeTokenStore(), DesktopDigestVerifier())
+                assertEquals(expected.absolutePath, fresh.getDownloadedFilePath(scopedName))
+                assertContentEquals(body, expected.readBytes())
+            }
+        }
+    }
+
+    @Test
+    fun unavailableAndOccupiedTargetsKeepOtherFilesIntact() = runBlocking {
+        withTempDownloadsDir { dir ->
+            val config = File(dir, "config.properties")
+            val folders = WindowsDownloadFolders(config, dir)
+            folders.setAsk(true)
+            val project = File(dir, "Project").apply { mkdir() }
+            val other = File(project, "file.exe").apply { writeText("other") }
+            assertFailsWith<IllegalArgumentException> { folders.prepare("file.exe", "Project") { dir } }
+            assertFailsWith<IllegalArgumentException> { folders.prepare("tool.exe", "Project") { File(dir, "offline") } }
+            for (name in listOf("CON.exe", "tool.exe.", "tool.exe ", "bad?.exe")) {
+                assertFailsWith<IllegalArgumentException> { folders.prepare(name, "Project") { dir } }
+            }
+            assertTrue(folders.prepare("tool.exe", "Project") { dir })
+            val part = File(project, "tool.exe.part").apply { writeText("partial") }
+            File(project, "tool.exe").mkdir()
+            val restarted = WindowsDownloadFolders(config, dir)
+            assertFailsWith<IllegalArgumentException> { restarted.prepare("tool.exe", "Project") { dir } }
+            assertEquals("partial", part.readText())
+            assertEquals("other", other.readText())
+            assertEquals(project, restarted.directory("tool.exe"))
+        }
+    }
+
+    @Test
+    fun windowsOfflineDriveAndReadOnlyPartialPreserveHistory() = runBlocking {
+        if (!System.getProperty("os.name").startsWith("Windows")) return@runBlocking
+        withTempDownloadsDir { dir ->
+            val config = File(dir, "config.properties")
+            val unused = ('Z' downTo 'D').first { letter -> File.listRoots().none { it.path.first().equals(letter, true) } }
+            val offline = File("$unused:/Project")
+            config.writeText("ask=true\nfile.offline.exe=$unused:/Project\n")
+            val folders = WindowsDownloadFolders(config, dir)
+            assertFailsWith<IllegalArgumentException> { folders.prepare("offline.exe", "Project") { dir } }
+            assertEquals(offline, WindowsDownloadFolders(config, dir).directory("offline.exe"))
+            assertTrue(folders.prepare("live.exe", "Project") { dir })
+            val part = File(dir, "Project/live.exe.part").apply { writeText("partial") }
+            try {
+                assertTrue(part.setReadOnly())
+                assertFailsWith<IllegalArgumentException> { folders.prepare("live.exe", "Project") { dir } }
+                assertEquals("partial", part.readText())
+            } finally {
+                part.setWritable(true)
+            }
+            assertTrue(folders.prepare("live.exe", "Project") { error("应在原目录续传") })
+        }
+    }
+
+    @Test
+    fun promptCancelAndResumeKeepCorrectFolder() = runBlocking {
+        withTempDownloadsDir { dir ->
+            val config = File(dir, "config.properties")
+            val folders = WindowsDownloadFolders(config, dir)
+            folders.setAsk(true)
+            assertTrue(!folders.prepare("file.exe", "Project") { null })
+            assertTrue(!folders.defaultRoot.exists())
+            assertTrue(folders.prepare("file.exe", "Project") { dir })
+            val target = File(dir, "Project")
+            File(target, "file.exe.part").writeText("partial")
+            val restored = WindowsDownloadFolders(config, dir)
+            assertTrue(restored.ask)
+            assertTrue(restored.prepare("file.exe", "Project") { error("续传不重复询问") })
+            assertEquals(target, restored.directory("file.exe"))
+            assertEquals(folders.defaultRoot, restored.root)
+            assertEquals("_CON", WindowsDownloadFolders.projectFolder("CON"))
+            assertEquals("Unknown", WindowsDownloadFolders.projectFolder(".."))
+            assertEquals("a_b_c", WindowsDownloadFolders.projectFolder("a/b:c"))
+            assertFailsWith<IllegalArgumentException> { restored.prepare("../outside", "Project") { dir } }
+            val legacy = File(dir, "Komi Store Downloads").apply { mkdirs() }
+            File(legacy, "old.zip").writeText("old")
+            assertEquals(legacy, restored.directory("old.zip"))
+        }
+    }
+
     private fun newDownloader(dir: File) =
         DesktopDownloader(
             files = FakeFileLocations(dir),

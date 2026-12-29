@@ -1,0 +1,14 @@
+{
+  "versionCode": 57,
+  "versionName": "2.2.8",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Dark mode now uses neutral surfaces, softer accents and a dark Classic preview. AMOLED keeps the background black."
+      ]
+    }
+  ]
+}

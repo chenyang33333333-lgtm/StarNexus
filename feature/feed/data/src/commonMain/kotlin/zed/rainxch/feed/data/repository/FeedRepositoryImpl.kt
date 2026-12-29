@@ -60,22 +60,32 @@ class FeedRepositoryImpl(
             val readKey = cacheKey(token, page, today)
 
             if (!forceRefresh) {
-                runCatching { cacheManager.get<BackendFeedResponse>(readKey) }
-                    .getOrNull()
+                cacheAttempt { cacheManager.get<BackendFeedResponse>(readKey) }
                     ?.let { return@withContext Result.success(it.toFeedPage(fromCache = true, platform = platform)) }
             }
 
-            backendApiClient.getFeed(slug, page).fold(
-                onSuccess = { response ->
-                    val writeKey = cacheKey(token, page, response.rotation.ifBlank { today })
-                    runCatching { cacheManager.put(writeKey, response, CacheManager.FEED) }
-                    Result.success(response.toFeedPage(fromCache = false, platform = platform))
+            val fallbackKey = "feed:$token:first:last-good"
+            val response = loadFeedWithFallback(
+                fetch = { backendApiClient.getFeed(slug, page) },
+                cached = {
+                    cacheManager.getStale<BackendFeedResponse>(readKey)
+                        ?: if (page == 1) cacheManager.get<BackendFeedResponse>(fallbackKey) else null
+                },
+            )
+            response.fold(
+                onSuccess = { (data, offline) ->
+                    if (!offline) {
+                        cacheAttempt {
+                            cacheManager.put(readKey, data, CacheManager.FEED)
+                            if (page == 1 && data.items.isNotEmpty()) {
+                                cacheManager.put(fallbackKey, data, 7L * 24 * 60 * 60 * 1000)
+                            }
+                        }
+                    }
+                    val feed = data.toFeedPage(fromCache = offline, platform = platform)
+                    Result.success(if (offline) feed.copy(isOffline = true, hasMore = false) else feed)
                 },
                 onFailure = { error ->
-                    runCatching { cacheManager.getStale<BackendFeedResponse>(readKey) }
-                        .getOrNull()
-                        ?.let { return@withContext Result.success(it.toFeedPage(fromCache = true, platform = platform)) }
-
                     if (page == 1) {
                         fetchOffline(platform)?.let { return@withContext Result.success(it) }
                     }
@@ -164,4 +174,33 @@ class FeedRepositoryImpl(
     companion object {
         private const val ALL_TOKEN = "all"
     }
+}
+
+private suspend fun <T> cacheAttempt(read: suspend () -> T): T? =
+    try {
+        read()
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (_: Exception) {
+        null
+    }
+
+internal suspend fun loadFeedWithFallback(
+    fetch: suspend () -> Result<BackendFeedResponse>,
+    cached: suspend () -> BackendFeedResponse?,
+    timeoutMs: Long = 7000,
+): Result<Pair<BackendFeedResponse, Boolean>> {
+    val live = try {
+        kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { fetch() }
+            ?: Result.failure(IllegalStateException("信息流请求超时"))
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+    val failure = live.exceptionOrNull()
+    if (failure is CancellationException) throw failure
+    if (failure == null) return live.map { it to false }
+    val saved = cacheAttempt(cached) ?: return Result.failure(failure)
+    return Result.success(saved to true)
 }

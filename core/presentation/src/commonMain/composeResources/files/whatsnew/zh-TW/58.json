@@ -1,0 +1,26 @@
+{
+  "versionCode": 58,
+  "versionName": "2.2.9",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "應用資訊頁新增星樞原始碼、問題回報與線上服務說明。"
+      ]
+    },
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "更新記錄依版本由新到舊排列，簡繁中文說明可離線閱讀。"
+      ]
+    },
+    {
+      "type": "FIXED",
+      "bullets": [
+        "翻譯連線逾時後，使用原服務自動重試一次。"
+      ]
+    }
+  ]
+}

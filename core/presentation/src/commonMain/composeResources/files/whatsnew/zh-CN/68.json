@@ -1,0 +1,14 @@
+{
+  "versionCode": 68,
+  "versionName": "2.3.9",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "桌面版点击登录后自动打开 GitHub 官方设备授权页，星枢直接查询授权结果，避免中转服务异常导致登录卡住。"
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import java.net.ServerSocket
 import java.net.Socket
 
 object DesktopDeepLink {
+    const val SHOW_WINDOW = "starnexus:show-window"
     private const val SINGLE_INSTANCE_PORT = 47632
     private const val SCHEME = "githubstore"
     private const val DESKTOP_FILE_NAME = "github-store-deeplink"
@@ -126,10 +127,12 @@ object DesktopDeepLink {
                     while (true) {
                         val client = server.accept()
                         try {
+                            client.soTimeout = 2000
                             val reader = BufferedReader(InputStreamReader(client.getInputStream()))
                             val uri = reader.readLine()
                             if (!uri.isNullOrBlank()) {
                                 onUri(uri.trim())
+                                if (uri.trim() == SHOW_WINDOW) PrintWriter(client.getOutputStream(), true).println("OK")
                             }
                         } catch (_: Exception) {
                         } finally {

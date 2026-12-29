@@ -10,7 +10,6 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_zip_error
 import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
 import java.awt.Window
 import javax.swing.JFileChooser
-import javax.swing.JOptionPane
 import javax.swing.filechooser.FileNameExtensionFilter
 
 internal suspend fun Window.extractPortableZip() {
@@ -38,12 +37,12 @@ internal suspend fun Window.extractPortableZip() {
             "${preview.bytes} B · EXE × ${preview.programs.size}",
             preview.programs.take(5).joinToString("\n"),
         ).joinToString("\n")
-        if (JOptionPane.showConfirmDialog(this, message, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        if (DesktopForms.confirm(message, title) != DesktopForms.OK) return
         val result = PortableZip.unpack(source, parent, preview)
         offerPortableRegistration(result, preview, getString(Res.string.zentra_zip_done))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_zip_error), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.zentra_zip_error), title)
     }
 }

@@ -1,0 +1,20 @@
+{
+  "versionCode": 65,
+  "versionName": "2.3.6",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "Control the Windows detail pane in Appearance. By default it opens only after selecting a repository."
+      ]
+    },
+    {
+      "type": "FIXED",
+      "bullets": [
+        "Fixed a crash when switching sidebar tabs."
+      ]
+    }
+  ]
+}

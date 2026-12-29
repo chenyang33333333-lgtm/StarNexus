@@ -1,0 +1,14 @@
+{
+  "versionCode": 64,
+  "versionName": "2.3.5",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "Fix a crash when dragging either bottom corner to resize the Windows app."
+      ]
+    }
+  ]
+}

@@ -16,6 +16,14 @@ class SetupCheckTest {
     private val arch = SystemArchitecture.X86_64
 
     @Test
+    fun restoredInstallerMustMatchCurrentMachine() {
+        assertTrue(SetupCheck.canRestoreInstaller(exe, arch))
+        assertFalse(SetupCheck.canRestoreInstaller(exe, SystemArchitecture.UNKNOWN))
+        assertFalse(SetupCheck.canRestoreInstaller(exe.copy(name = "tool-arm64.exe"), arch))
+        assertFalse(SetupCheck.canRestoreInstaller(exe.copy(name = "tool-x64.zip"), arch))
+    }
+
+    @Test
     fun evidenceUsesStableAuthorAndIndependentPushDate() {
         val author = zed.rainxch.core.domain.model.account.github.GithubUser(1, "release-bot", "", "")
         val stable = release.copy(author = author, publishedAt = "2025-01-01T00:00:00Z")

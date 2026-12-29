@@ -90,6 +90,7 @@ class GitHubAuthApi(
 
     private fun buildValidationHttp(proxyConfig: ProxyConfig): HttpClient =
         createPlatformHttpClient(proxyConfig).config {
+            followRedirects = false
             install(ContentNegotiation) { json(json) }
             install(HttpTimeout) {
                 requestTimeoutMillis = 10_000
@@ -124,8 +125,7 @@ class GitHubAuthApi(
                         append(status.value)
                         append(" ")
                         append(status.description)
-                        append(". Body: ")
-                        append(text.take(300))
+
                     },
                 )
             }
@@ -137,7 +137,7 @@ class GitHubAuthApi(
                     val err = json.decodeFromString(GithubDeviceTokenErrorDto.serializer(), text)
                     error("${err.error}: ${err.errorDescription ?: ""}".trim())
                 } catch (_: Throwable) {
-                    error("Unexpected response from GitHub: $text")
+                    error("GitHub 授权响应格式异常")
                 }
             }
         }
@@ -148,7 +148,8 @@ class GitHubAuthApi(
     ): Result<GithubDeviceTokenSuccessDto> {
         return try {
             val res =
-                http.post("https://github.com/login/oauth/access_token") {
+                // 由授权流程控制间隔，避免 HTTP 层在同一轮重复提交。
+                validationHttp.post("https://github.com/login/oauth/access_token") {
                     accept(ContentType.Application.Json)
                     headers.append(HttpHeaders.UserAgent, "GithubStore/1.0 (DeviceFlow)")
                     contentType(ContentType.Application.FormUrlEncoded)
@@ -170,6 +171,8 @@ class GitHubAuthApi(
             val status = res.status
             val text = res.bodyAsText()
 
+            if (status.value == 429) return Result.failure(IllegalStateException("slow_down"))
+            if (status.value in 500..599) return Result.failure(java.io.IOException("GitHub HTTP ${status.value}"))
             if (status !in HttpStatusCode.OK..HttpStatusCode.MultipleChoices) {
                 return Result.failure(
                     IllegalStateException(
@@ -196,6 +199,8 @@ class GitHubAuthApi(
 
                 Result.failure(IllegalStateException(message))
             }
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -300,6 +305,8 @@ class GitHubAuthApi(
                     }.trim()
                 Result.failure(IllegalStateException(message))
             }
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (e: Exception) {
             Result.failure(e)
         }

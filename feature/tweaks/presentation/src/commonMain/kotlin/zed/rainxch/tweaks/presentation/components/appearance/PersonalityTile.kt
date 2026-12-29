@@ -79,7 +79,7 @@ fun PersonalityTile(
                 Modifier
                     .fillMaxWidth()
                     .height(96.dp)
-                    .background(if (isManga) colors.background else ClassicBg)
+                    .background(if (isManga || colors.isDark) colors.background else ClassicBg)
                     .then(
                         if (isManga) {
                             Modifier.gridPaper(colors.onSurface, colors.gridOpacity + 0.02f, cell = 14.dp)
@@ -147,6 +147,7 @@ private fun BoxScope.MiniCard(
     onSurface: Color,
     surface: Color,
 ) {
+    val dark = LocalPersonality.current.colors.isDark
     Row(
         modifier =
             Modifier
@@ -163,8 +164,8 @@ private fun BoxScope.MiniCard(
                     } else {
                         Modifier
                             .shadow(4.dp, RoundedCornerShape(14.dp))
-                            .background(ClassicCard, RoundedCornerShape(14.dp))
-                            .border(1.dp, ClassicBorder, RoundedCornerShape(14.dp))
+                            .background(if (dark) Color(0xFF25262B) else ClassicCard, RoundedCornerShape(14.dp))
+                            .border(1.dp, if (dark) Color(0xFF484951) else ClassicBorder, RoundedCornerShape(14.dp))
                     },
                 ).padding(9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -177,7 +178,7 @@ private fun BoxScope.MiniCard(
                         if (isManga) {
                             Modifier.rotate(-3f).background(accent).border(2.dp, onSurface)
                         } else {
-                            Modifier.background(ClassicAccent, RoundedCornerShape(8.dp))
+                            Modifier.background(if (dark) accent else ClassicAccent, RoundedCornerShape(8.dp))
                         },
                     ),
         )
@@ -192,7 +193,7 @@ private fun BoxScope.MiniCard(
                             if (isManga) {
                                 Modifier.background(onSurface)
                             } else {
-                                Modifier.background(ClassicBar, RoundedCornerShape(4.dp))
+                                Modifier.background(if (dark) Color(0xFFF5F5F7) else ClassicBar, RoundedCornerShape(4.dp))
                             },
                         ),
             )
@@ -206,7 +207,7 @@ private fun BoxScope.MiniCard(
                             if (isManga) {
                                 Modifier.background(onSurface.copy(alpha = 0.45f))
                             } else {
-                                Modifier.background(ClassicBarFaint, RoundedCornerShape(3.dp))
+                                Modifier.background(if (dark) Color(0xFF9D9EA8) else ClassicBarFaint, RoundedCornerShape(3.dp))
                             },
                         ),
             )

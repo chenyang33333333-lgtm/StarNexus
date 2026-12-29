@@ -1,9 +1,29 @@
 package zed.rainxch.githubstore
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.githubstore.core.presentation.res.Res
+import zed.rainxch.githubstore.core.presentation.res.starnexus
+import zed.rainxch.githubstore.core.presentation.res.app_name
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import org.koin.compose.koinInject
+import zed.rainxch.core.domain.getSystemLocaleTag
+import zed.rainxch.core.domain.repository.TweaksRepository
+import zed.rainxch.core.presentation.components.cards.LocalSummaryTranslator
+import zed.rainxch.core.presentation.components.cards.SummaryTranslator
+import zed.rainxch.core.presentation.components.cards.summaryLanguage
+import zed.rainxch.details.domain.repository.TranslationRepository
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,11 +62,48 @@ import zed.rainxch.githubstore.utils.HandleKeyboardEvents
 import zed.rainxch.profile.presentation.whatsnew.WhatsNewViewModel
 
 @Composable
+internal fun NexusStartup(mode: GlassMode, dark: Boolean) {
+    val progress = remember(mode) { androidx.compose.animation.core.Animatable(if (mode == GlassMode.FULL) 0f else 1f) }
+    if (mode == GlassMode.FULL) {
+        LaunchedEffect(progress) {
+            progress.animateTo(1f, androidx.compose.animation.core.tween(620))
+        }
+    }
+    Box(
+        modifier = Modifier.fillMaxSize().background(if (dark) Color(0xFF031712) else Color(0xFFF0FAF6)),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        if (mode == GlassMode.FULL) {
+            androidx.compose.foundation.Canvas(Modifier.size(480.dp, 200.dp)) {
+                val p = progress.value
+                val path = Path()
+                for (side in listOf(-1f, 1f)) for (i in -14..14) {
+                    val reach = center.x * side
+                    val rise = center.y * (i / 15f)
+                    path.moveTo(center.x + reach, center.y + rise)
+                    path.cubicTo(
+                        center.x + reach * .64f, center.y + rise,
+                        center.x + reach * .48f, center.y + rise * (1f - p),
+                        center.x + reach * .45f * (1f - p), center.y + rise * .32f * (1f - p),
+                    )
+                }
+                drawPath(path, if (dark) Color(0x627AE6BC) else Color(0x5103755E),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(0.7.dp.toPx()))
+            }
+        }
+        androidx.compose.foundation.Image(
+            painterResource(Res.drawable.starnexus), stringResource(Res.string.app_name), Modifier.size(88.dp),
+        )
+    }
+}
+
+@Composable
 fun App(
     deepLinkUri: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
     onResolvedDarkTheme: (Boolean) -> Unit = {},
     onChromeTint: (Int) -> Unit = {},
+    desktopOverlay: @Composable () -> Unit = {},
     onContentPainted: () -> Unit = {},
 ) {
     val mainViewModel: MainViewModel = koinViewModel()
@@ -71,7 +128,7 @@ fun App(
     }
 
     if (!mainState.isAppearanceLoaded) {
-        Box(modifier = Modifier.fillMaxSize())
+        NexusStartup(LocalGlassMode.current, isSystemInDarkTheme())
         return
     }
 
@@ -135,59 +192,77 @@ fun App(
             }
         }
 
-    PersonalityTheme(personality, languageTag = mainState.appLanguageTag) {
-        val tint = personality.colors.primary.toArgb()
-        LaunchedEffect(tint) { onChromeTint(tint) }
-        AppNavigation(
-            navController = navController,
-            isScrollbarEnabled = mainState.isScrollbarEnabled,
-            contentWidth = mainState.contentWidth,
-        )
-
-        if (mainState.showRateLimitDialog && mainState.rateLimitInfo != null && !onAuthScreen) {
-            RateLimitDialog(
-                rateLimitInfo = mainState.rateLimitInfo!!,
-                isAuthenticated = mainState.isLoggedIn,
-                onDismiss = {
-                    mainViewModel.onAction(MainAction.DismissRateLimitDialog)
-                },
-                onSignIn = {
-                    mainViewModel.onAction(MainAction.DismissRateLimitDialog)
-
-                    navController.navigate(GithubStoreGraph.AuthenticationScreen)
-                },
-            )
+    val preferences = koinInject<TweaksRepository>()
+    val repository = koinInject<TranslationRepository>()
+    val summaries by remember(preferences) { preferences.translateSummaries() }.collectAsStateWithLifecycle(false)
+    val provider by remember(preferences) { preferences.getTranslationProvider() }.collectAsStateWithLifecycle(null)
+    val backups by remember(preferences) { preferences.translationBackups() }.collectAsStateWithLifecycle(null)
+    val target = summaryLanguage(mainState.appLanguageTag ?: getSystemLocaleTag())
+    val translator = remember(summaries, target, provider, backups, repository) {
+        if (!summaries || provider == null || backups == null) null else SummaryTranslator(target, retryRequest = { text, language ->
+            repository.translate(text, language, retry = true).translatedText
+        }) { text, language ->
+            repository.translate(text, language).translatedText
         }
-
-        if (mainState.showSessionExpiredDialog) {
-            SessionExpiredDialog(
-                onDismiss = {
-                    mainViewModel.onAction(MainAction.DismissSessionExpiredDialog)
-                },
-                onSignIn = {
-                    mainViewModel.onAction(MainAction.DismissSessionExpiredDialog)
-                    navController.navigate(GithubStoreGraph.AuthenticationScreen)
-                },
+    }
+    CompositionLocalProvider(LocalSummaryTranslator provides translator) {
+        PersonalityTheme(personality, languageTag = mainState.appLanguageTag) {
+            val tint = personality.colors.primary.toArgb()
+            LaunchedEffect(tint) { onChromeTint(tint) }
+            CompositionLocalProvider(zed.rainxch.core.presentation.locals.LocalScrollbarEnabled provides mainState.isScrollbarEnabled) {
+                desktopOverlay()
+            }
+            AppNavigation(
+                navController = navController,
+                isScrollbarEnabled = mainState.isScrollbarEnabled,
+                contentWidth = mainState.contentWidth,
             )
-        }
 
-        val pendingEntry by whatsNewViewModel.pendingEntry.collectAsStateWithLifecycle()
+            if (mainState.showRateLimitDialog && mainState.rateLimitInfo != null && !onAuthScreen) {
+                RateLimitDialog(
+                    rateLimitInfo = mainState.rateLimitInfo!!,
+                    isAuthenticated = mainState.isLoggedIn,
+                    onDismiss = {
+                        mainViewModel.onAction(MainAction.DismissRateLimitDialog)
+                    },
+                    onSignIn = {
+                        mainViewModel.onAction(MainAction.DismissRateLimitDialog)
 
-        pendingEntry?.let { entryToShow ->
-            val onHomeScreen = currentScreen is GithubStoreGraph.ExploreScreen
-
-            if (onHomeScreen && !mainState.showRateLimitDialog) {
-                val hasHistory by whatsNewViewModel.hasHistory.collectAsStateWithLifecycle()
-
-                WhatsNewSheet(
-                    entry = entryToShow,
-                    showHistoryAction = hasHistory,
-                    onDismiss = { whatsNewViewModel.markSeen() },
-                    onViewHistory = {
-                        whatsNewViewModel.markSeen()
-                        navController.navigate(GithubStoreGraph.WhatsNewHistoryScreen)
+                        navController.navigate(GithubStoreGraph.AuthenticationScreen)
                     },
                 )
+            }
+
+            if (mainState.showSessionExpiredDialog) {
+                SessionExpiredDialog(
+                    onDismiss = {
+                        mainViewModel.onAction(MainAction.DismissSessionExpiredDialog)
+                    },
+                    onSignIn = {
+                        mainViewModel.onAction(MainAction.DismissSessionExpiredDialog)
+                        navController.navigate(GithubStoreGraph.AuthenticationScreen)
+                    },
+                )
+            }
+
+            val pendingEntry by whatsNewViewModel.pendingEntry.collectAsStateWithLifecycle()
+
+            pendingEntry?.let { entryToShow ->
+                val onHomeScreen = currentScreen is GithubStoreGraph.ExploreScreen
+
+                if (onHomeScreen && !mainState.showRateLimitDialog) {
+                    val hasHistory by whatsNewViewModel.hasHistory.collectAsStateWithLifecycle()
+
+                    WhatsNewSheet(
+                        entry = entryToShow,
+                        showHistoryAction = hasHistory,
+                        onDismiss = { whatsNewViewModel.markSeen() },
+                        onViewHistory = {
+                            whatsNewViewModel.markSeen()
+                            navController.navigate(GithubStoreGraph.WhatsNewHistoryScreen)
+                        },
+                    )
+                }
             }
         }
     }

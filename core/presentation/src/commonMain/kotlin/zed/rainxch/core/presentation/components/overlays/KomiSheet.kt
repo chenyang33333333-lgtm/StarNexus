@@ -493,12 +493,17 @@ private fun ClassicCenterDialog(
         Surface(
             modifier = Modifier.widthIn(max = maxWidth).heightIn(max = screenHeight * 0.9f),
             shape = RoundedCornerShape(LocalPersonality.current.shape.corner),
-            color = colors.surfaceContainerHigh.copy(alpha = if (LocalGlassMode.current == GlassMode.OFF) 1f else 0.94f),
+            color = colors.surfaceContainerHigh.copy(alpha = when {
+                colors.background == androidx.compose.ui.graphics.Color.Black -> 1f
+                LocalGlassMode.current == GlassMode.FULL -> 0.94f
+                LocalGlassMode.current == GlassMode.LIGHT -> 0.98f
+                else -> 1f
+            }),
             border = if (LocalGlassMode.current == GlassMode.OFF) null else glassEdge(colors),
             contentColor = colors.onSurface,
             tonalElevation = 6.dp,
         ) {
-            Column(modifier = Modifier.fillMaxWidth().then(if (LocalGlassMode.current == GlassMode.OFF) Modifier else Modifier.glassSheen(colors)).padding(24.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().then(if (LocalGlassMode.current == GlassMode.FULL && colors.background != androidx.compose.ui.graphics.Color.Black) Modifier.glassSheen(colors) else Modifier).padding(24.dp)) {
                 if (title != null) {
                     KomiText(
                         text = title,

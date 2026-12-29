@@ -82,10 +82,10 @@ import zed.rainxch.core.presentation.utils.ObserveAsEvents
 import zed.rainxch.core.presentation.utils.constrainedContentWidth
 import zed.rainxch.githubstore.core.presentation.res.Res
 import zed.rainxch.githubstore.core.presentation.res.auth_use_device_code_instead
-import zed.rainxch.githubstore.core.presentation.res.app_icon
+import zed.rainxch.githubstore.core.presentation.res.starnexus
 import zed.rainxch.githubstore.core.presentation.res.auth_check_status
 import zed.rainxch.githubstore.core.presentation.res.auth_polling_status
-import zed.rainxch.githubstore.core.presentation.res.auth_rate_limited
+import zed.rainxch.githubstore.core.presentation.res.sn_auth_check_wait
 import zed.rainxch.githubstore.core.presentation.res.auth_hide_signin_options
 import zed.rainxch.githubstore.core.presentation.res.auth_more_signin_options
 import zed.rainxch.githubstore.core.presentation.res.continue_as_guest
@@ -109,6 +109,8 @@ import zed.rainxch.githubstore.core.presentation.res.signed_in
 import zed.rainxch.githubstore.core.presentation.res.try_again
 import zed.rainxch.githubstore.core.presentation.res.unlock_full_experience
 import zed.rainxch.githubstore.core.presentation.res.waiting_for_authorization
+import zed.rainxch.githubstore.core.presentation.res.sn_browser_login
+import zed.rainxch.core.domain.isDesktop
 
 @Composable
 fun AuthenticationRoot(
@@ -167,7 +169,7 @@ fun AuthenticationScreen(
                 )
 
                 Image(
-                    painter = painterResource(Res.drawable.app_icon),
+                    painter = painterResource(Res.drawable.starnexus),
                     contentDescription = null,
                     modifier = Modifier
                         .size(96.dp)
@@ -210,7 +212,7 @@ fun AuthenticationScreen(
                             onAction = onAction,
                         )
 
-                        is AuthLoginState.Pending -> StatePending()
+                        is AuthLoginState.Pending -> StatePending(onAction)
 
                         is AuthLoginState.LoggedIn -> StateLoggedIn()
 
@@ -252,6 +254,11 @@ private fun StateLoggedOut(
         Spacer(Modifier.height(20.dp))
 
         BenefitsCard()
+        if (isDesktop()) {
+            Spacer(Modifier.height(10.dp))
+            KomiText(text = stringResource(Res.string.sn_browser_login), role = KomiTextRole.Caption,
+                color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
 
         Spacer(Modifier.weight(1f))
 
@@ -524,11 +531,12 @@ private fun StateDevicePrompt(
                 .height(48.dp),
         )
 
+        CancelDeviceLogin(onAction)
         if (state.pollIntervalSec > 0) {
             Spacer(Modifier.height(8.dp))
 
             KomiText(
-                text = stringResource(Res.string.auth_rate_limited, state.pollIntervalSec),
+                text = stringResource(Res.string.sn_auth_check_wait, state.pollIntervalSec),
                 role = KomiTextRole.Caption,
                 color = colors.onSurfaceVariant,
             )
@@ -539,7 +547,7 @@ private fun StateDevicePrompt(
 }
 
 @Composable
-private fun StatePending() {
+private fun StatePending(onAction: (AuthenticationAction) -> Unit) {
     val colors = LocalPersonality.current.colors
 
     Column(
@@ -557,7 +565,18 @@ private fun StatePending() {
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (isDesktop()) CancelDeviceLogin(onAction)
     }
+}
+
+@Composable
+private fun CancelDeviceLogin(onAction: (AuthenticationAction) -> Unit) {
+    KomiButton(
+        label = stringResource(Res.string.pat_cancel),
+        onClick = { onAction(AuthenticationAction.CancelLogin) },
+        variant = KomiButtonVariant.Text,
+        size = KomiButtonSize.Sm,
+    )
 }
 
 @Composable
@@ -665,7 +684,7 @@ private fun StateError(
 
         PrimaryPillButton(
             text = stringResource(Res.string.try_again),
-            onClick = { onAction(AuthenticationAction.StartLogin) },
+            onClick = { onAction(if (isDesktop()) AuthenticationAction.StartWebAuth else AuthenticationAction.StartLogin) },
         )
 
         Spacer(Modifier.height(6.dp))

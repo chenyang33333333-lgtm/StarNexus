@@ -28,6 +28,10 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.core.presentation.components.surfaces.glassEdge
+import zed.rainxch.core.presentation.components.surfaces.glassSheen
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -149,7 +153,13 @@ fun KomiListContainer(
                     modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(personality.shape.corner))
-                        .background(color = colors.surfaceContainer)
+                        .then(
+                            if (colors.isDark && LocalGlassMode.current != GlassMode.OFF) {
+                                Modifier.background(colors.surfaceContainer.copy(alpha = LocalGlassMode.current.cardAlpha))
+                                    .border(glassEdge(colors), RoundedCornerShape(personality.shape.corner))
+                                    .glassSheen(colors)
+                            } else Modifier.background(colors.surfaceContainer),
+                        )
                         .padding(6.dp),
                 content = content,
             )

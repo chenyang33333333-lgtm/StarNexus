@@ -1,0 +1,15 @@
+{
+  "versionCode": 60,
+  "versionName": "2.3.1",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "NEW",
+      "bullets": [
+        "从“文件 → 通知中心”查看本次运行的下载进度、搜索异常、备份与同步结果。",
+        "多源搜索可单独重试失败来源，保留已加载的结果。"
+      ]
+    }
+  ]
+}

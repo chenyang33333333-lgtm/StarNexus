@@ -8,16 +8,16 @@ import java.nio.file.attribute.PosixFilePermission
 
 class DesktopFileLocationsProvider(
     private val platform: Platform,
+    private val windowsData: File = File(
+        System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home") + "\\AppData\\Local",
+        "GithubStore",
+    ),
+    private val windowsDownloads: File = File(System.getenv("USERPROFILE") ?: System.getProperty("user.home"), "Downloads"),
 ) : FileLocationsProvider {
     override fun appDownloadsDir(): String {
         val baseDir =
             when (platform) {
-                Platform.WINDOWS -> {
-                    val appData =
-                        System.getenv("LOCALAPPDATA")
-                            ?: (System.getProperty("user.home") + "\\AppData\\Local")
-                    File(appData, "GithubStore\\Downloads")
-                }
+                Platform.WINDOWS -> File(windowsData, "Downloads")
 
                 Platform.MACOS -> {
                     val home = System.getProperty("user.home")
@@ -66,16 +66,18 @@ class DesktopFileLocationsProvider(
         }
     }
 
+    val downloadFolders: WindowsDownloadFolders? by lazy {
+        if (platform != Platform.WINDOWS) null else WindowsDownloadFolders(
+            File(File(appDownloadsDir()).parentFile, "download-folders.properties"),
+            windowsDownloads,
+        )
+    }
+
     override fun userDownloadsDir(): String {
         val appSubdirName = "Komi Store Downloads"
         val downloadsDir =
             when (platform) {
-                Platform.WINDOWS -> {
-                    val userProfile =
-                        System.getenv("USERPROFILE")
-                            ?: System.getProperty("user.home")
-                    File(userProfile, "Downloads").resolve(appSubdirName)
-                }
+                Platform.WINDOWS -> return requireNotNull(downloadFolders).root.absolutePath
 
                 Platform.MACOS -> {
                     val home = System.getProperty("user.home")
@@ -106,18 +108,17 @@ class DesktopFileLocationsProvider(
         return downloadsDir.absolutePath
     }
 
+    override fun translationCacheDir(): String = File(File(appDownloadsDir()).parentFile, "translations-v1").absolutePath
+
     override fun getCacheSizeBytes(): Long {
         val appDir = File(appDownloadsDir())
-        val userDir = File(userDownloadsDir())
-        return calculateDirSize(appDir) + calculateDirSize(userDir)
+        return calculateDirSize(File(translationCacheDir())) + calculateDirSize(appDir)
     }
 
     override fun clearCacheFiles(): Boolean {
         val appDir = File(appDownloadsDir())
-        val userDir = File(userDownloadsDir())
         val appCleared = deleteDirectoryContents(appDir)
-        val userCleared = deleteDirectoryContents(userDir)
-        return appCleared && userCleared
+        return deleteDirectoryContents(File(translationCacheDir())) and appCleared
     }
 
     private fun calculateDirSize(dir: File): Long {

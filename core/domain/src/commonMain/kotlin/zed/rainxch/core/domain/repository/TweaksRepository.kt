@@ -129,6 +129,14 @@ interface TweaksRepository {
 
     suspend fun setAppLanguage(tag: String?)
 
+    fun translateSummaries(): Flow<Boolean>
+
+    suspend fun setTranslateSummaries(enabled: Boolean)
+
+    fun translationBackups(): Flow<List<TranslationProvider>>
+
+    suspend fun setTranslationBackups(providers: List<TranslationProvider>)
+
     fun getAutoTranslateEnabled(): Flow<Boolean>
 
     suspend fun setAutoTranslateEnabled(enabled: Boolean)

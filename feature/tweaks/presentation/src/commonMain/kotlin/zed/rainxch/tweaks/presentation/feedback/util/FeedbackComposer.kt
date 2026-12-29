@@ -8,8 +8,7 @@ import zed.rainxch.tweaks.presentation.feedback.model.FeedbackChannel
 import zed.rainxch.tweaks.presentation.feedback.model.FeedbackTopic
 
 object FeedbackComposer {
-    const val FEEDBACK_EMAIL = "admin@komistore.app"
-    const val FEEDBACK_REPO = "komi-store/komi-store"
+    const val ISSUES_URL = zed.rainxch.tweaks.presentation.utils.Constants.SOURCE_CODE_URL + "/issues"
     const val BODY_MAX_CHARS = 7_500
 
     fun composeUrl(
@@ -126,7 +125,7 @@ object FeedbackComposer {
     ): String {
         val subject = title.encodeURLParameter()
         val encodedBody = body.encodeURLParameter()
-        return "mailto:$FEEDBACK_EMAIL?subject=$subject&body=$encodedBody"
+        return "mailto:?subject=$subject&body=$encodedBody"
     }
 
     private fun buildGithubIssueUrl(
@@ -135,7 +134,7 @@ object FeedbackComposer {
         state: FeedbackState,
     ): String {
         val labels = listOf(state.category.githubLabel, state.topic.githubLabel).joinToString(",")
-        return URLBuilder("https://github.com/$FEEDBACK_REPO/issues/new")
+        return URLBuilder("$ISSUES_URL/new")
             .apply {
                 parameters.append("title", title)
                 parameters.append("body", body)

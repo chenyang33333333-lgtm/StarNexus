@@ -121,9 +121,8 @@ class DefaultDownloadOrchestrator(
         val name = AssetFileName.scoped(spec.repoOwner, spec.repoName, spec.asset.name)
         val path = downloader.getDownloadedFilePath(name)
         val initial = initialEntry(spec, generateId())
-        val file = path?.let { java.io.File(it) }
         val intact =
-            file != null && file.isFile && file.name == name && file.length() == spec.asset.size &&
+            path != null && zed.rainxch.core.domain.system.matchesLocalDownload(path, name, spec.asset.size) &&
                 digestVerifier.verify(path, requireNotNull(spec.asset.digest)) == null
         return when {
             path == null -> initial.copy(stage = DownloadStage.Paused)
@@ -252,7 +251,7 @@ class DefaultDownloadOrchestrator(
 
     private fun OrchestratedDownload.lostItsFile(): Boolean =
         (stage == DownloadStage.AwaitingInstall || stage == DownloadStage.Installing) &&
-            filePath?.let { !java.io.File(it).exists() } == true
+            filePath?.let { !zed.rainxch.core.domain.system.localFileExists(it) } == true
 
     private suspend fun awaitDownloadSlot() {
         while (true) {
@@ -395,7 +394,7 @@ class DefaultDownloadOrchestrator(
             "Orchestrator: digest mismatch for ${spec.asset.name} ($mismatch); " +
                 "re-fetching from the source"
         }
-        runCatching { java.io.File(filePath).delete() }
+        runCatching { zed.rainxch.core.domain.system.deleteLocalFile(filePath) }
         runCatching { downloader.discardPartial(scopedName) }
         updateEntry(spec.packageName) {
             it.copy(progressPercent = 0, bytesDownloaded = 0L)
@@ -443,7 +442,7 @@ class DefaultDownloadOrchestrator(
                 "Orchestrator: digest still mismatched after the source re-fetch for " +
                     "${spec.asset.name}: $stillMismatched"
             }
-            runCatching { java.io.File(refetched).delete() }
+            runCatching { zed.rainxch.core.domain.system.deleteLocalFile(refetched) }
             markFailed(
                 spec.packageName,
                 "Checksum mismatch — file may have been tampered with",
@@ -466,6 +465,10 @@ class DefaultDownloadOrchestrator(
                 originalName = spec.asset.name,
             )
 
+        if (!downloader.prepareDestination(scopedName, spec.repoName)) {
+            updateEntry(spec.packageName) { it.copy(stage = DownloadStage.Paused) }
+            return
+        }
         updateEntry(spec.packageName) {
             it.copy(
                 stage = DownloadStage.Downloading,
@@ -912,10 +915,7 @@ class DefaultDownloadOrchestrator(
             if (entry.stage == DownloadStage.AwaitingInstall || entry.stage == DownloadStage.Failed) {
                 entry.filePath?.let { path ->
                     try {
-                        java.io
-                            .File(path)
-                            .takeIf { it.exists() }
-                            ?.delete()
+                        zed.rainxch.core.domain.system.deleteLocalFile(path)
                     } catch (e: Exception) {
                         Logger.w(e) { "Orchestrator: could not delete finished file $path" }
                     }

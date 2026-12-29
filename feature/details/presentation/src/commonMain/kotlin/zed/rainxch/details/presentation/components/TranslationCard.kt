@@ -20,6 +20,22 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import org.koin.compose.koinInject
+import zed.rainxch.details.domain.repository.TranslationRepository
+import zed.rainxch.githubstore.core.presentation.res.sn_tr_service
+import zed.rainxch.githubstore.core.presentation.res.sn_tr_ok
+import zed.rainxch.githubstore.core.presentation.res.sn_tr_failed
+import zed.rainxch.githubstore.core.presentation.res.sn_tr_paused
+import zed.rainxch.githubstore.core.presentation.res.sn_tr_unknown
+import zed.rainxch.githubstore.core.presentation.res.sn_tr_cache
+import zed.rainxch.githubstore.core.presentation.res.sn_tr_clear
+import zed.rainxch.githubstore.core.presentation.res.sn_tr_confirm
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +91,7 @@ fun TranslationCard(
     ) {
         Column {
             Header(state = state, displayName = effectiveTargetName)
+            ServicePanel(state.isTranslating)
 
             Spacer(Modifier.height(14.dp))
 
@@ -115,6 +132,53 @@ fun TranslationCard(
                     color = colors.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ServicePanel(busy: Boolean) {
+    val repository = koinInject<TranslationRepository>()
+    var expanded by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    var clear by remember { mutableStateOf(false) }
+    var count by remember { mutableIntStateOf(-1) }
+    var services by remember { mutableStateOf(emptyMap<String, String>()) }
+    val colors = LocalPersonality.current.colors
+    LaunchedEffect(expanded, busy, clear) {
+        if (!expanded) return@LaunchedEffect
+        count = repository.cacheEntries(clear)
+        clear = false
+        while (true) {
+            services = repository.serviceStatus()
+            kotlinx.coroutines.delay(3000)
+        }
+    }
+    KomiText(
+        text = stringResource(Res.string.sn_tr_service) + if (expanded) " −" else " +",
+        role = KomiTextRole.Body,
+        color = colors.onSurfaceVariant,
+        modifier = Modifier.clickable(enabled = !clear) { expanded = !expanded; confirm = false }.padding(vertical = 8.dp),
+    )
+    if (!expanded) return
+    services.forEach { (name, status) ->
+        val label = when (status) {
+            "ok" -> Res.string.sn_tr_ok
+            "failed" -> Res.string.sn_tr_failed
+            "paused" -> Res.string.sn_tr_paused
+            else -> Res.string.sn_tr_unknown
+        }
+        KomiText(text = "$name · " + stringResource(label), role = KomiTextRole.Body, color = colors.onSurfaceVariant)
+    }
+    if (count >= 0) {
+        KomiText(text = stringResource(Res.string.sn_tr_cache) + " · $count", role = KomiTextRole.Body, color = colors.onSurfaceVariant)
+        if (count > 0 && !busy) {
+            KomiText(
+                text = stringResource(if (confirm) Res.string.sn_tr_confirm else Res.string.sn_tr_clear),
+                role = KomiTextRole.Body,
+                color = colors.onSurface,
+                modifier = Modifier.clickable(enabled = !clear) { clear = confirm; confirm = !confirm }.padding(vertical = 8.dp),
+            )
         }
     }
 }

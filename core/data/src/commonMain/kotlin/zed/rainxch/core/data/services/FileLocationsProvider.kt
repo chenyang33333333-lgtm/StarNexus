@@ -7,6 +7,8 @@ interface FileLocationsProvider {
 
     fun setExecutableIfNeeded(path: String)
 
+    fun translationCacheDir(): String? = null
+
     fun getCacheSizeBytes(): Long
 
     fun clearCacheFiles(): Boolean

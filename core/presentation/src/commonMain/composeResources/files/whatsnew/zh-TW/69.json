@@ -1,0 +1,14 @@
+{
+  "versionCode": 69,
+  "versionName": "2.4.0",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "在連線設定中開啟儲存庫簡介翻譯，卡片與詳情跟隨介面語言。支援本機快取和依序啟用備用翻譯服務。"
+      ]
+    }
+  ]
+}

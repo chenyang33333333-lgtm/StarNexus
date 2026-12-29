@@ -1,0 +1,15 @@
+{
+  "versionCode": 59,
+  "versionName": "2.3.0",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "Search desktop tools and collapse groups in settings.",
+        "More desktop tools use themed dialogs. Scrollbars fade after scrolling."
+      ]
+    }
+  ]
+}

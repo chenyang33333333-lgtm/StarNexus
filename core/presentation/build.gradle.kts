@@ -37,6 +37,7 @@ kotlin {
         jvmTest {
             dependencies {
                 implementation(kotlin("test"))
+                runtimeOnly(compose.desktop.currentOs)
             }
         }
     }

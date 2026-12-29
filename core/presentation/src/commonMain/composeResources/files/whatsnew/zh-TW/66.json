@@ -1,0 +1,14 @@
+{
+  "versionCode": 66,
+  "versionName": "2.3.7",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "Windows 標題列改為置中顯示星樞名稱。按左側星號開啟快速選單，右側可搜尋、查看下載佇列和通知。"
+      ]
+    }
+  ]
+}

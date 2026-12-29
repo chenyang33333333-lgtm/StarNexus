@@ -1,0 +1,14 @@
+{
+  "versionCode": 57,
+  "versionName": "2.2.8",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "修正深色側欄泛白和預覽配色，純黑模式下隱藏背景光暈。"
+      ],
+      "type": "FIXED"
+    }
+  ]
+}

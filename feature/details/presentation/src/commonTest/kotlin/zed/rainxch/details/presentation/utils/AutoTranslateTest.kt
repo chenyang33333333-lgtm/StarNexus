@@ -8,6 +8,15 @@ import kotlin.test.assertTrue
 
 class AutoTranslateTest {
     @Test
+    fun follows_cards_only_when_enabled_and_respects_explicit_language() {
+        assertNull(pageTarget(null, null))
+        assertEquals("zh-CN", pageTarget(null, "zh-CN", "en"))
+        assertEquals("zh-TW", pageTarget("zh", "zh-TW"))
+        assertEquals("fr", pageTarget("fr", "zh-CN"))
+        assertNull(pageTarget(null, "zh-TW", "zh-Hant"))
+    }
+
+    @Test
     fun the_explicit_target_wins_over_the_app_and_device_languages() {
         assertEquals(
             "fr",

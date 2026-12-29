@@ -1,0 +1,14 @@
+{
+  "versionCode": 30,
+  "versionName": "2.0.1",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "详情页集中展示软件来源信息。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

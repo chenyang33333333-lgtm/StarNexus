@@ -26,6 +26,7 @@ kotlin {
         }
 
         androidMain {
+            kotlin.srcDir("src/jvmSharedMain/kotlin")
             dependencies {
                 implementation(projects.core.dataAidl)
 
@@ -44,6 +45,7 @@ kotlin {
         }
 
         jvmMain {
+            kotlin.srcDir("src/jvmSharedMain/kotlin")
             dependencies {
                 implementation(libs.ktor.client.okhttp)
             }

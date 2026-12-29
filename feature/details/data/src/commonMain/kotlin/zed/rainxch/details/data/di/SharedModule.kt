@@ -26,6 +26,7 @@ val detailsModule =
 
         single<TranslationRepository> {
             TranslationRepositoryImpl(
+                locations = get(),
                 localizationManager = get(),
                 clientProvider = get(),
                 tweaksRepository = get(),
@@ -34,6 +35,7 @@ val detailsModule =
 
         single<AttestationVerifier> {
             AttestationVerifierImpl(
+                digestVerifier = get(),
                 detailsRepository = get(),
                 logger = get(),
             )

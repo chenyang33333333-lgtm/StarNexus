@@ -33,6 +33,7 @@ fun WhatsNewHistoryScreen(
     onNavigateBack: () -> Unit,
 ) {
     val colors = LocalPersonality.current.colors
+    val cards = androidx.compose.runtime.remember(entries) { historyCards(entries) }
     KomiScaffold(
         topBar = {
             KomiTopBar(
@@ -65,7 +66,7 @@ fun WhatsNewHistoryScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                items(entries) { entry ->
+                items(cards) { entry ->
                     WhatsNewEntryCard(entry)
                 }
             }
@@ -104,4 +105,26 @@ fun WhatsNewEntryCard(entry: WhatsNewEntry) {
             }
         }
     }
+}
+
+// 仅汇总旧的开发批次，保留以后用户指定的每次发布。
+fun historyCards(entries: List<WhatsNewEntry>): List<WhatsNewEntry> {
+    val batches = listOf(53..58, 59..62, 63..65, 66..68, 69..70, 79..80)
+    return entries.sortedByDescending { it.versionCode }
+        .groupBy { item ->
+            val batch = batches.firstOrNull { item.versionCode in it }
+            (batch?.first ?: item.versionCode) to item.releaseDate
+        }.values.map { group ->
+            val latest = group.first()
+            if (group.size == 1) return@map latest
+            val versions = if (latest.versionCode - group.last().versionCode == group.size - 1) {
+                group.last().versionName + " – " + latest.versionName
+            } else {
+                group.joinToString(" / ") { it.versionName }
+            }
+            val sections = group.flatMap { it.sections }.groupBy { it.type }.values.map { sameType ->
+                sameType.first().copy(bullets = sameType.flatMap { it.bullets }.distinct())
+            }.sortedBy { it.type.ordinal }
+            latest.copy(versionName = versions, sections = sections)
+        }
 }

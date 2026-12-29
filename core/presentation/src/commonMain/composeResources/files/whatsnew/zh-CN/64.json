@@ -1,0 +1,14 @@
+{
+  "versionCode": 64,
+  "versionName": "2.3.5",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "修复拖动 Windows 窗口左下角或右下角时重绘冲突导致的崩溃。"
+      ]
+    }
+  ]
+}

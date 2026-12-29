@@ -4,6 +4,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import zed.rainxch.core.data.services.external.RuntimeCheck
 import zed.rainxch.core.data.services.external.RuntimeInventory
 import zed.rainxch.core.data.services.external.WinGetReview
@@ -38,11 +41,7 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_wgb_consent
 import java.awt.Desktop
 import java.awt.Window
 import java.net.URI
-import javax.swing.JComboBox
-import javax.swing.JOptionPane
-import javax.swing.JScrollPane
 import javax.swing.JTextArea
-import javax.swing.JTextField
 
 private fun runtimeText(value: String, rows: Int = 13) =
     JTextArea(value, rows, 66).apply {
@@ -68,36 +67,44 @@ private suspend fun scanRuntimes() = withContext(Dispatchers.IO) { WindowsInvent
 
 internal suspend fun Window.showRuntimeInventory(initial: List<WindowsInventory>? = null) {
     val title = getString(Res.string.zentra_runtime_title)
-    val product = JComboBox(RuntimeCheck.Target.entries.map { it.title }.toTypedArray())
-    val any = getString(Res.string.runtime_check_any)
-    val arch = JComboBox((listOf(any) + RuntimeCheck.Arch.entries.map { it.label }).toTypedArray())
-    val version = JTextField(18)
-    val cancel = getString(Res.string.win_cancel)
-    val choices = arrayOf(
-        cancel, getString(Res.string.runtime_check_check), getString(Res.string.zentra_dotnet_check),
+    val products = RuntimeCheck.Target.entries.map { it.title }
+    val architectures = listOf(getString(Res.string.runtime_check_any)) + RuntimeCheck.Arch.entries.map { it.label }
+    var product by mutableStateOf(0)
+    var arch by mutableStateOf(0)
+    var version by mutableStateOf("")
+    val choices = listOf(
+        getString(Res.string.win_cancel), getString(Res.string.runtime_check_check), getString(Res.string.zentra_dotnet_check),
         getString(Res.string.runtime_check_refresh),
     )
+    val productLabel = getString(Res.string.runtime_check_product)
+    val archLabel = getString(Res.string.runtime_check_arch)
+    val versionLabel = getString(Res.string.runtime_check_version)
+    val hint = getString(Res.string.runtime_check_hint)
+    val note = getString(Res.string.zentra_runtime_note)
     var snapshot = initial
     while (true) {
         try {
             val apps = snapshot ?: scanRuntimes().also { snapshot = it }
-            val content = arrayOf(
-                JScrollPane(runtimeText(inventoryText(apps))),
-                getString(Res.string.zentra_runtime_note),
-                getString(Res.string.runtime_check_hint),
-                getString(Res.string.runtime_check_product), product,
-                getString(Res.string.runtime_check_version), version,
-                getString(Res.string.runtime_check_arch), arch,
-            )
-            when (JOptionPane.showOptionDialog(this, content, title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, choices, cancel)) {
+            val inventory = inventoryText(apps)
+            val action = ToolSheets.show(title, choices) {
+                ToolNote(productLabel)
+                ToolChoices(products, { it == product }) { product = it }
+                ToolInput(versionLabel, version) { version = it }
+                ToolNote(archLabel)
+                ToolChoices(architectures, { it == arch }) { arch = it }
+                ToolNote(hint)
+                ToolPreview(inventory)
+                ToolNote(note)
+            }
+            when (action) {
                 1 -> {
                     val request = try {
                         RuntimeCheck.Request(
-                            RuntimeCheck.Target.entries[product.selectedIndex], version.text.trim(),
-                            RuntimeCheck.Arch.entries.getOrNull(arch.selectedIndex - 1),
+                            RuntimeCheck.Target.entries[product], version.trim(),
+                            RuntimeCheck.Arch.entries.getOrNull(arch - 1),
                         )
                     } catch (_: IllegalArgumentException) {
-                        JOptionPane.showMessageDialog(this, getString(Res.string.runtime_check_invalid))
+                        ToolSheets.notice(getString(Res.string.runtime_check_invalid))
                         continue
                     }
                     reviewRuntime(request, apps, title)
@@ -110,7 +117,7 @@ internal suspend fun Window.showRuntimeInventory(initial: List<WindowsInventory>
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.runtime_check_error), title, JOptionPane.ERROR_MESSAGE)
+            DesktopForms.note(getString(Res.string.runtime_check_error), title)
             if (snapshot == null) return
             snapshot = null
         }
@@ -135,14 +142,11 @@ private suspend fun Window.reviewRuntime(request: RuntimeCheck.Request, apps: Li
         if (status != RuntimeCheck.Status.MATCH) appendLine(candidate?.key ?: getString(Res.string.runtime_check_manual))
         appendLine(request.page)
     }
-    val choice = JOptionPane.showOptionDialog(
-        this, JScrollPane(runtimeText(prompt, 8)), title, JOptionPane.DEFAULT_OPTION,
-        JOptionPane.PLAIN_MESSAGE, null, options.toTypedArray(), options.first(),
-    )
+    val choice = ToolSheets.show(title, options) { ToolPreview(prompt) }
     when (choice) {
         1 -> {
             val question = getString(Res.string.runtime_check_open) + "\n" + request.page
-            if (JOptionPane.showConfirmDialog(this, question, title, JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+            if (DesktopForms.confirm(question, title) == DesktopForms.OK) {
                 withContext(Dispatchers.IO) { Desktop.getDesktop().browse(URI(request.page)) }
             }
         }
@@ -152,14 +156,14 @@ private suspend fun Window.reviewRuntime(request: RuntimeCheck.Request, apps: Li
 
 private suspend fun Window.reviewRuntimePackage(request: RuntimeCheck.Request, source: WindowsSource, title: String) {
     val prompt = source.key + "\n" + getString(Res.string.zentra_wgb_consent)
-    if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+    if (DesktopForms.confirm(prompt, title) != DesktopForms.OK) return
     val report = WinGetReview.review(source)
     if (!request.accepts(report) || request.evaluate(scanRuntimes()) !in setOf(RuntimeCheck.Status.ABSENT, RuntimeCheck.Status.DIFFERENT)) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.runtime_check_mismatch), title, JOptionPane.WARNING_MESSAGE)
+        DesktopForms.note(getString(Res.string.runtime_check_mismatch), title)
         return
     }
     val output = runtimeText(listOfNotNull(report.id, report.version, report.installed, report.details).joinToString("\n"), 20)
     val result = reviewWinGetInstall(source, report, output, title) ?: return
     val verified = request.verifyInstallation(result, ::scanRuntimes)
-    JOptionPane.showMessageDialog(this, installMessage(verified), title, JOptionPane.INFORMATION_MESSAGE)
+    DesktopForms.note(installMessage(verified), title)
 }

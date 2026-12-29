@@ -30,6 +30,9 @@ import zed.rainxch.core.domain.model.account.github.GithubDeviceStart
 import zed.rainxch.core.domain.model.account.github.GithubDeviceTokenSuccess
 import zed.rainxch.feature.auth.data.BuildKonfig
 import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.ensureActive
+import zed.rainxch.core.domain.isDesktop
 
 class AuthenticationRepositoryImpl(
     private val tokenStore: TokenStore,
@@ -47,6 +50,19 @@ class AuthenticationRepositoryImpl(
                 "Missing GitHub CLIENT_ID. Add GITHUB_CLIENT_ID to local.properties."
             }
 
+            if (isDesktop()) {
+                // 桌面版直接向 GitHub 申请设备授权，不依赖网页中转或自定义协议回调。
+                val dto = try {
+                    withTimeoutOrNull(15_000L) { gitHubAuthApi.startDeviceFlowDirect(clientId) }
+                        ?: throw TimeoutException("GitHub device authorization timed out")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw AuthException.Unreachable(e)
+                }
+                return@withContext DeviceFlowStart(dto.toDomain(), AuthPath.Direct)
+            }
+
             try {
                 val dto = gitHubAuthApi.startDeviceFlowViaBackend(BACKEND_ORIGIN)
                 logger.info(
@@ -57,12 +73,12 @@ class AuthenticationRepositoryImpl(
                 throw e
             } catch (e: Throwable) {
                 val backendClass = e::class.simpleName ?: "Throwable"
-                val backendMsg = e.message ?: "<no message>"
+
                 val backendStatus = (e as? BackendHttpException)?.statusCode
                 if (e.isBackendStartFallbackEligible()) {
                     logger.warn(
                         "Backend device/start failed → falling back to Direct. " +
-                            "class=$backendClass status=$backendStatus origin=$BACKEND_ORIGIN msg=$backendMsg",
+                            "class=$backendClass status=$backendStatus origin=$BACKEND_ORIGIN",
                     )
                     try {
                         val dto = gitHubAuthApi.startDeviceFlowDirect(clientId)
@@ -72,18 +88,16 @@ class AuthenticationRepositoryImpl(
                         throw inner
                     } catch (inner: Throwable) {
                         val innerClass = inner::class.simpleName ?: "Throwable"
-                        val innerMsg = inner.message ?: "<no message>"
+
                         logger.error(
-                            "Direct device/start ALSO failed. backendClass=$backendClass backendStatus=$backendStatus backendMsg=$backendMsg | directClass=$innerClass directMsg=$innerMsg",
-                            inner,
+                            "Direct device/start ALSO failed. backendClass=$backendClass backendStatus=$backendStatus | directClass=$innerClass",
                         )
                         throw inner.toAuthException()
                     }
                 } else {
                     logger.error(
                         "Backend device/start non-infra failure (no fallback). " +
-                            "class=$backendClass status=$backendStatus origin=$BACKEND_ORIGIN msg=$backendMsg",
-                        e,
+                            "class=$backendClass status=$backendStatus origin=$BACKEND_ORIGIN",
                     )
                     throw e.toAuthException()
                 }
@@ -115,6 +129,7 @@ class AuthenticationRepositoryImpl(
 
                 try {
                     val res = gitHubAuthApi.pollDeviceTokenDirect(clientId, start.deviceCode)
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     val success = res.getOrNull()?.toDomain()
 
                     if (success != null) {
@@ -181,7 +196,7 @@ class AuthenticationRepositoryImpl(
                             consecutiveNetworkErrors++
                             consecutiveUnknownErrors = 0
 
-                            logger.debug("⚠️ Network error ($consecutiveNetworkErrors/8): $errorMsg")
+                            logger.debug("⚠️ Network error ($consecutiveNetworkErrors/8)")
 
                             if (consecutiveNetworkErrors >= 8) {
                                 throw Exception(
@@ -199,7 +214,7 @@ class AuthenticationRepositoryImpl(
 
                         else -> {
                             consecutiveUnknownErrors++
-                            logger.debug("⚠️ Unknown error ($consecutiveUnknownErrors/5): $errorMsg")
+                            logger.debug("⚠️ Unknown error ($consecutiveUnknownErrors/5)")
 
                             if (consecutiveUnknownErrors >= 5) {
                                 throw Exception(
@@ -221,11 +236,11 @@ class AuthenticationRepositoryImpl(
                     throw e
                 } catch (e: Exception) {
                     consecutiveUnknownErrors++
-                    logger.debug("❌ Unexpected error ($consecutiveUnknownErrors/5): ${e.message}")
+                    logger.debug("❌ Unexpected error ($consecutiveUnknownErrors/5): ${e::class.simpleName}")
 
                     if (consecutiveUnknownErrors >= 5) {
                         throw Exception(
-                            "Authentication failed after multiple errors: ${e.message}",
+                            "Authentication failed after multiple errors: ${e::class.simpleName}",
                             e,
                         )
                     }
@@ -240,6 +255,7 @@ class AuthenticationRepositoryImpl(
     private suspend fun saveTokenWithVerification(token: GithubDeviceTokenSuccess) {
         repeat(5) { attempt ->
             try {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 tokenStore.save(token.toData())
 
                 delay(100)
@@ -256,9 +272,9 @@ class AuthenticationRepositoryImpl(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.debug("⚠️ Token save failed (attempt ${attempt + 1}/5): ${e.message}")
+                logger.debug("⚠️ Token save failed (attempt ${attempt + 1}/5): ${e::class.simpleName}")
                 if (attempt == 4) {
-                    throw Exception("Failed to save authentication token: ${e.message}", e)
+                    throw Exception("Failed to save authentication token: ${e::class.simpleName}", e)
                 }
                 delay(500L * (attempt + 1))
             }
@@ -282,7 +298,7 @@ class AuthenticationRepositoryImpl(
             if (path == AuthPath.Backend && primaryError != null && primaryError.isAuthInfrastructureError()) {
                 logger.debug(
                     "Backend poll infra error (${primaryError::class.simpleName}: " +
-                        "${primaryError.message}) — escalating to Direct for rest of session",
+                        "网络异常) — escalating to Direct for rest of session",
                 )
                 val fallbackResult = gitHubAuthApi.pollDeviceTokenDirect(clientId, deviceCode)
                 return@withContext PollOutcome(interpretPollResult(fallbackResult), AuthPath.Direct)
@@ -292,6 +308,7 @@ class AuthenticationRepositoryImpl(
         }
 
     private suspend fun interpretPollResult(res: Result<GithubDeviceTokenSuccessDto>): DevicePollResult {
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         val success = res.getOrNull()?.toDomain()
 
         if (success != null) {
@@ -324,7 +341,7 @@ class AuthenticationRepositoryImpl(
             }
 
             else -> {
-                logger.debug("❌ Single poll unrecognized error — surfacing as Failed: $errorMsg")
+                logger.debug("❌ Single poll unrecognized error — surfacing as Failed")
                 DevicePollResult.Failed(
                     (error ?: IllegalStateException("Poll failed without an error")).toAuthException(),
                 )
@@ -397,7 +414,7 @@ class AuthenticationRepositoryImpl(
 
                 is PatValidation.Unreachable -> {
                     logger.debug(
-                        "PAT validation unreachable (${validation.reason}), saving optimistically",
+                        "PAT validation unreachable (网络不可用), saving optimistically",
                     )
                 }
             }
@@ -420,7 +437,7 @@ class AuthenticationRepositoryImpl(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                logger.warn("PAT save failed: ${e.message}")
+                logger.warn("PAT save failed: ${e::class.simpleName}")
                 Result.failure(e)
             }
         }

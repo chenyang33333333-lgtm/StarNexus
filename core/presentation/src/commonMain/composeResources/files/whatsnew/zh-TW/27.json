@@ -1,0 +1,14 @@
+{
+  "versionCode": 27,
+  "versionName": "1.9.8",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "可從系統匣開啟或結束星樞。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

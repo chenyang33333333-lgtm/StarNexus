@@ -1,0 +1,14 @@
+{
+  "versionCode": 68,
+  "versionName": "2.3.9",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "桌面版按下登入後自動開啟 GitHub 官方裝置授權頁，星樞直接查詢授權結果，避免中轉服務異常導致登入停滯。"
+      ]
+    }
+  ]
+}

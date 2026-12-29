@@ -1,0 +1,14 @@
+{
+  "versionCode": 32,
+  "versionName": "2.0.3",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "從儲存庫安裝後可連結軟體來源。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

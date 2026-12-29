@@ -32,36 +32,14 @@ import zed.rainxch.githubstore.core.presentation.res.win_cancel
 import java.awt.Window
 import java.io.IOException
 import javax.swing.JFileChooser
-import javax.swing.JOptionPane
-import javax.swing.JTextArea
 import javax.swing.filechooser.FileNameExtensionFilter
-
-private fun sandboxText(value: String) =
-    JTextArea(value, 0, 48).apply {
-        isEditable = false
-        lineWrap = true
-        wrapStyleWord = true
-        isOpaque = false
-    }
 
 internal suspend fun Window.sandboxTrial() {
     val title = getString(Res.string.sandbox_title)
     val cancel = getString(Res.string.win_cancel)
 
-    fun accept(
-        message: String,
-        action: String,
-    ): Boolean =
-        JOptionPane.showOptionDialog(
-            this,
-            sandboxText(message),
-            title,
-            JOptionPane.DEFAULT_OPTION,
-            JOptionPane.WARNING_MESSAGE,
-            null,
-            arrayOf(cancel, action),
-            cancel,
-        ) == 1
+    suspend fun accept(message: String, action: String): Boolean =
+        ToolSheets.show(title, listOf(cancel, action)) { ToolPreview(message) } == 1
 
     try {
         val checks = withContext(Dispatchers.IO) { SandboxTrial.inspect() }
@@ -90,7 +68,7 @@ internal suspend fun Window.sandboxTrial() {
                 }.joinToString("\n") + "\n\n"
         if (checks.values.any { it != true }) {
             val text = report + getString(Res.string.sandbox_blocked)
-            JOptionPane.showMessageDialog(this, sandboxText(text), title, JOptionPane.WARNING_MESSAGE)
+            ToolSheets.notice(text, title)
             return
         }
         if (!accept(report + getString(Res.string.sandbox_notice), getString(Res.string.sandbox_pick))) return
@@ -112,12 +90,12 @@ internal suspend fun Window.sandboxTrial() {
                 withContext(Dispatchers.IO) { SandboxTrial.clean(root) }
             } catch (_: IOException) {
                 val text = getString(Res.string.sandbox_cleanup) + "\n$root"
-                JOptionPane.showMessageDialog(this, sandboxText(text), title, JOptionPane.ERROR_MESSAGE)
+                ToolSheets.notice(text, title)
             }
         }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.sandbox_error), title, JOptionPane.ERROR_MESSAGE)
+        ToolSheets.notice(getString(Res.string.sandbox_error), title)
     }
 }

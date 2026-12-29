@@ -14,16 +14,25 @@ import zed.rainxch.core.domain.model.repository.Runnability
 import zed.rainxch.core.presentation.components.text.KomiText
 import zed.rainxch.core.presentation.components.text.KomiTextRole
 import zed.rainxch.core.presentation.locals.LocalPersonality
+import zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands
 import zed.rainxch.githubstore.core.presentation.res.Res
+import zed.rainxch.githubstore.core.presentation.res.zentra_search_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_alt_title
+import zed.rainxch.githubstore.core.presentation.res.zentra_zip_title
+import zed.rainxch.githubstore.core.presentation.res.source_build_title
+import zed.rainxch.githubstore.core.presentation.res.sandbox_title
+import zed.rainxch.githubstore.core.presentation.res.sn_portable_candidate
+import zed.rainxch.githubstore.core.presentation.res.sn_no_package_help
 import zed.rainxch.githubstore.core.presentation.res.runnability_architecture
 import zed.rainxch.githubstore.core.presentation.res.runnability_asset
 import zed.rainxch.githubstore.core.presentation.res.runnability_no_match
 import zed.rainxch.githubstore.core.presentation.res.runnability_platform
+import zed.rainxch.githubstore.core.presentation.res.no_releases_published
 import zed.rainxch.githubstore.core.presentation.res.runnability_ready
 import zed.rainxch.githubstore.core.presentation.res.runnability_title
 import zed.rainxch.githubstore.core.presentation.res.runnability_unknown
 
-fun LazyListScope.runnability(verdict: Runnability) {
+fun LazyListScope.runnability(verdict: Runnability, noRelease: Boolean = false) {
     item(key = "runnability") {
         val colors = LocalPersonality.current.colors
         Spacer(Modifier.height(20.dp))
@@ -38,9 +47,9 @@ fun LazyListScope.runnability(verdict: Runnability) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             KomiText(
-                text = stringResource(verdict.status.text),
+                text = stringResource(if (noRelease) Res.string.no_releases_published else verdict.status.text),
                 role = KomiTextRole.Body,
-                color = if (verdict.status == Runnability.Status.NO_MATCH) colors.onError else colors.onBackground,
+                color = if (verdict.status == Runnability.Status.NO_MATCH) colors.error else colors.onBackground,
             )
             verdict.assetName?.let { asset ->
                 KomiText(
@@ -49,12 +58,34 @@ fun LazyListScope.runnability(verdict: Runnability) {
                     color = colors.outline,
                 )
             }
+            verdict.portableName?.let { name ->
+                KomiText(stringResource(Res.string.sn_portable_candidate, name), role = KomiTextRole.Body)
+            }
             verdict.reason?.let { reason ->
                 KomiText(
                     text = stringResource(reason.text),
                     role = KomiTextRole.Caption,
-                    color = colors.onError,
+                    color = colors.error,
                 )
+            }
+            val tools = LocalDesktopCommands.current?.tools
+            if (tools != null && verdict.status != Runnability.Status.READY) {
+                KomiText(stringResource(Res.string.sn_no_package_help), role = KomiTextRole.Caption)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val options = buildList {
+                        if (verdict.portableName != null) add(Res.string.zentra_zip_title)
+                        add(Res.string.zentra_alt_title)
+                        add(Res.string.zentra_search_title)
+                        add(Res.string.source_build_title)
+                        add(Res.string.sandbox_title)
+                    }
+                    for (label in options) {
+                        val open = tools[label] ?: continue
+                        androidx.compose.material3.OutlinedButton(onClick = open) {
+                            androidx.compose.material3.Text(stringResource(label))
+                        }
+                    }
+                }
             }
         }
     }

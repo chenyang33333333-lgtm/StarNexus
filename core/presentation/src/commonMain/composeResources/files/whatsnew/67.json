@@ -1,0 +1,14 @@
+{
+  "versionCode": 67,
+  "versionName": "2.3.8",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "The setup queue and desktop tools now use the same in-app panels as Notifications. Download progress and actions appear on each task."
+      ]
+    }
+  ]
+}

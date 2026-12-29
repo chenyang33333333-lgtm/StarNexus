@@ -21,20 +21,16 @@ import zed.rainxch.githubstore.core.presentation.res.pc_missing
 import zed.rainxch.githubstore.core.presentation.res.pc_left
 import zed.rainxch.githubstore.core.presentation.res.pc_failed
 import java.awt.Desktop
-import java.awt.Dimension
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import zed.rainxch.githubstore.core.presentation.res.sn_recheck
 import java.awt.Window
 import java.io.File
 import java.net.URI
 import java.time.Instant
-import javax.swing.JList
-import javax.swing.JOptionPane
-import javax.swing.JScrollPane
-import javax.swing.JTextArea
 
-private fun reviewText(text: String) =
-    JScrollPane(JTextArea(text).apply { isEditable = false }).apply { preferredSize = Dimension(760, 340) }
-
-internal suspend fun Window.reviewInstalled() {
+internal suspend fun Window.reviewInstalled(targetId: String? = null) {
     val title = getString(Res.string.pc_review)
     val history = getString(Res.string.pc_history)
     val cancel = getString(Res.string.win_cancel)
@@ -43,7 +39,7 @@ internal suspend fun Window.reviewInstalled() {
         val log = File(DesktopAppDataPaths.appDataDir(), "removal-checks.txt")
         while (true) {
             val (apps, commands) = withContext(Dispatchers.IO) {
-                WindowsInventory.scan() to ProcessHandle.allProcesses().use { stream ->
+                WindowsInventory.scan().filter { targetId == null || it.id == targetId } to ProcessHandle.allProcesses().use { stream ->
                     stream.map { it.info().command().orElse("") }.toList()
                 }
             }
@@ -57,21 +53,24 @@ internal suspend fun Window.reviewInstalled() {
                     it.directory,
                 ).joinToString("  ·  ")
             }
-            val list = JList(labels.toTypedArray()).apply {
-                cellRenderer = javax.swing.DefaultListCellRenderer().apply { putClientProperty("html.disable", true) }
+            var checked by mutableStateOf(emptySet<Int>())
+            val action = ToolSheets.show(title, listOf(cancel, history, open), { it != 2 || checked.isNotEmpty() }) {
+                ToolResults(labels, checked) { index ->
+                    checked = if (index in checked) checked - index else checked + index
+                }
             }
-            val pane = JScrollPane(list).apply { preferredSize = Dimension(820, 440) }
-            when (JOptionPane.showOptionDialog(this, pane, title, 0, -1, null, arrayOf(cancel, history, open), cancel)) {
+            when (action) {
                 1 -> {
                     val data = withContext(Dispatchers.IO) { if (log.exists()) log.readLines().takeLast(500).joinToString("\n") else "—" }
-                    JOptionPane.showMessageDialog(this, reviewText(data), history, -1)
+                    ToolSheets.notice(data, history)
                 }
                 2 -> {
-                    val selected = list.selectedIndices.map { apps[it] }
+                    val selected = checked.sorted().map { apps[it] }
                     if (selected.isEmpty()) continue
                     Desktop.getDesktop().browse(URI("ms-settings:appsfeatures"))
-                    val prompt = getString(Res.string.pc_check) + "\n\n" + list.selectedValuesList.joinToString("\n")
-                    if (JOptionPane.showConfirmDialog(this, reviewText(prompt), title, JOptionPane.OK_CANCEL_OPTION) != 0) return
+                    val prompt = getString(Res.string.pc_check) + "\n\n" + checked.sorted().map(labels::get).joinToString("\n")
+                    val options = listOf(cancel, getString(Res.string.sn_recheck))
+                    if (ToolSheets.show(title, options) { ToolPreview(prompt) } != 1) return
                     val result = withContext(Dispatchers.IO) {
                         val ids = WindowsInventory.scan().map { it.id }.toSet()
                         val time = Instant.now()
@@ -84,7 +83,7 @@ internal suspend fun Window.reviewInstalled() {
                             listOfNotNull(time, it.label, it.version, status, left).joinToString("  ·  ")
                         }.joinToString("\n").also { log.appendText(it + "\n") }
                     }
-                    JOptionPane.showMessageDialog(this, reviewText(result), history, -1)
+                    ToolSheets.notice(result, history)
                 }
                 else -> return
             }
@@ -92,6 +91,6 @@ internal suspend fun Window.reviewInstalled() {
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.pc_failed))
+        ToolSheets.notice(getString(Res.string.pc_failed))
     }
 }

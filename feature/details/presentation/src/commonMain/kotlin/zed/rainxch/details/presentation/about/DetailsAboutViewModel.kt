@@ -3,7 +3,11 @@ package zed.rainxch.details.presentation.about
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import zed.rainxch.core.presentation.components.cards.summaryLanguage
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -15,6 +19,7 @@ import zed.rainxch.details.presentation.model.TranslationState
 import zed.rainxch.githubstore.core.presentation.res.Res
 import zed.rainxch.githubstore.core.presentation.res.failed_to_load
 import zed.rainxch.githubstore.core.presentation.res.translation_failed
+import zed.rainxch.githubstore.core.presentation.res.sn_partial_translation
 
 class DetailsAboutViewModel(
     private val repositoryId: Long,
@@ -26,7 +31,7 @@ class DetailsAboutViewModel(
 ) : ViewModel() {
     private val _state =
         MutableStateFlow(
-            DetailsAboutState(deviceLanguageCode = translationRepository.getDeviceLanguageCode()),
+            DetailsAboutState(deviceLanguageCode = summaryLanguage(translationRepository.getDeviceLanguageCode())),
         )
     val state = _state.asStateFlow()
 
@@ -38,9 +43,13 @@ class DetailsAboutViewModel(
         load()
     }
 
+    private var translationJob: Job? = null
+
     fun translate(targetLanguageCode: String) {
+        translationJob?.cancel()
         val markdown = _state.value.readmeMarkdown
         if (markdown.isBlank()) return
+        val retry = _state.value.translation.error != null
         val displayName = SupportedLanguages.all.firstOrNull { it.code == targetLanguageCode }?.displayName
         _state.update {
             it.copy(
@@ -53,10 +62,11 @@ class DetailsAboutViewModel(
                     ),
             )
         }
-        viewModelScope.launch {
+        translationJob = viewModelScope.launch {
             runCatching {
-                translationRepository.translate(markdown, targetLanguageCode)
+                translationRepository.translate(markdown, targetLanguageCode, retry = retry)
             }.onSuccess { result ->
+                ensureActive()
                 _state.update {
                     it.copy(
                         translation =
@@ -65,12 +75,14 @@ class DetailsAboutViewModel(
                                 translatedText = result.translatedText,
                                 isShowingTranslation = true,
                                 detectedSourceLanguage = result.detectedSourceLanguage,
-                                error = null,
+                                error = if (result.failedChunks > 0) getString(Res.string.sn_partial_translation) else null,
                             ),
                     )
                 }
                 rebuildDisplayed()
-            }.onFailure { _ ->
+            }.onFailure { failure ->
+                if (failure is CancellationException) throw failure
+                ensureActive()
                 _state.update {
                     it.copy(
                         translation =
@@ -97,6 +109,7 @@ class DetailsAboutViewModel(
     }
 
     fun clearTranslation() {
+        translationJob?.cancel()
         _state.update {
             it.copy(translation = TranslationState())
         }

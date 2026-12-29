@@ -668,8 +668,12 @@ fun DetailsScreen(
                             sourceEvidence(evidence)
                         }
 
-                        state.runnability?.let { verdict ->
-                            runnability(verdict)
+                        if (state.showWindowsAlternativesWithoutRelease) {
+                            runnability(zed.rainxch.core.domain.model.repository.Runnability.assess(
+                                false, emptyList(), 0, null, null,
+                            ), noRelease = true)
+                        } else if (state.selectedRelease != null) {
+                            state.runnability?.let { verdict -> runnability(verdict) }
                         }
 
                         state.projectAnalysis?.let { analysis ->

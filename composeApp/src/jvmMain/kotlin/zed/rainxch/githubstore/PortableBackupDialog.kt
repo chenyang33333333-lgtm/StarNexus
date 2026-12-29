@@ -22,7 +22,6 @@ import javax.swing.JList
 import java.awt.Window
 import java.nio.file.Path
 import javax.swing.JFileChooser
-import javax.swing.JOptionPane
 import javax.swing.JScrollPane
 import javax.swing.JTextArea
 
@@ -46,7 +45,7 @@ internal suspend fun Window.copyPortableData(
         val source = listOf(note, entry.program, backup ?: entry.data).joinToString("\n")
         val compare = JCheckBox(getString(Res.string.zentra_pb_compare))
         val consent = if (restore) arrayOf(source, compare, entry.data.toString()) else arrayOf(source)
-        if (JOptionPane.showConfirmDialog(this, consent, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        if (DesktopForms.confirm(consent, title) != DesktopForms.OK) return
         val plan = PortableBackup.preview(entry, backup)
         val names = if (restore) selectBackupEntries(plan, compare.isSelected, title) ?: return else null
         val approved = PortableBackup.selected(plan, names)
@@ -57,13 +56,13 @@ internal suspend fun Window.copyPortableData(
             caretPosition = 0
         }
         val prompt = arrayOf(source, "→ $parent", "${approved.sumOf { it.bytes }} B", JScrollPane(output))
-        if (JOptionPane.showConfirmDialog(this, prompt, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        if (DesktopForms.confirm(prompt, title) != DesktopForms.OK) return
         val result = PortableBackup.copy(library, plan, parent, names)
-        JOptionPane.showMessageDialog(this, getString(Res.string.win_saved) + "\n" + result)
+        DesktopForms.note(getString(Res.string.win_saved) + "\n" + result)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_backup_failed), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.zentra_backup_failed), title)
     }
 }
 
@@ -90,6 +89,6 @@ private suspend fun Window.selectBackupEntries(plan: PortableBackup.Plan, compar
         content.add(getString(Res.string.zentra_pb_local_only))
         content.add(JScrollPane(JTextArea(local.joinToString("\n"), 4, 60).apply { isEditable = false }))
     }
-    if (JOptionPane.showConfirmDialog(this, content.toTypedArray(), title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return null
+    if (DesktopForms.confirm(content.toTypedArray(), title) != DesktopForms.OK) return null
     return picker.selectedIndices.map { plan.files[it].name }.toSet().takeIf { it.isNotEmpty() }
 }

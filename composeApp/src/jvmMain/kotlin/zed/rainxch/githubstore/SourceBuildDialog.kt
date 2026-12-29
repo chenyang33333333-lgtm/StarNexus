@@ -40,7 +40,6 @@ import zed.rainxch.githubstore.core.presentation.res.source_build_tools
 import zed.rainxch.githubstore.core.presentation.res.source_build_unsafe
 import java.awt.Window
 import javax.swing.JFileChooser
-import javax.swing.JOptionPane
 import javax.swing.JScrollPane
 import javax.swing.JTextArea
 import javax.swing.filechooser.FileNameExtensionFilter
@@ -97,14 +96,11 @@ internal suspend fun Window.inspectSourceArchive() {
         getString(Res.string.source_build_official),
         getString(Res.string.source_build_absent),
     )
-    val choice = JOptionPane.showOptionDialog(
-        this, getString(Res.string.source_build_status), title, JOptionPane.DEFAULT_OPTION,
-        JOptionPane.QUESTION_MESSAGE, null, choices, choices.first(),
-    )
+    val choice = DesktopForms.options(getString(Res.string.source_build_status), title, choices)
     val status = when (choice) {
         0 -> Runnability.Status.UNKNOWN
         1 -> {
-            JOptionPane.showMessageDialog(this, choices[1], title, JOptionPane.INFORMATION_MESSAGE)
+            DesktopForms.note(choices[1], title)
             return
         }
         2 -> Runnability.Status.NO_MATCH
@@ -120,14 +116,14 @@ internal suspend fun Window.inspectSourceArchive() {
         fileFilter = FileNameExtensionFilter("*.zip", "zip")
         isAcceptAllFileFilterUsed = false
     }
-    JOptionPane.showMessageDialog(this, getString(Res.string.source_build_notice), title, JOptionPane.INFORMATION_MESSAGE)
+    DesktopForms.note(getString(Res.string.source_build_notice), title)
     while (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
         val text = try {
             SourceArchive.inspect(chooser.selectedFile.toPath()).summary(status)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.source_build_unsafe), title, JOptionPane.ERROR_MESSAGE)
+            DesktopForms.note(getString(Res.string.source_build_unsafe), title)
             continue
         }
         val view = JTextArea(text, 20, 68).apply {
@@ -137,10 +133,7 @@ internal suspend fun Window.inspectSourceArchive() {
             caretPosition = 0
         }
         while (true) {
-            val action = JOptionPane.showOptionDialog(
-                this, JScrollPane(view), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-                null, options, options.first(),
-            )
+            val action = DesktopForms.options(JScrollPane(view), title, options)
             when (action) {
                 1 -> break
                 2 -> saveSourceReport(text, title)
@@ -166,5 +159,5 @@ private suspend fun Window.saveSourceReport(text: String, title: String) {
     } catch (_: Exception) {
         Res.string.source_build_save_error
     }
-    JOptionPane.showMessageDialog(this, getString(message), title, JOptionPane.INFORMATION_MESSAGE)
+    DesktopForms.note(getString(message), title)
 }

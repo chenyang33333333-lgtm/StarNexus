@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -83,6 +87,42 @@ fun translationSectionContent(
             }
         }
 
+        SettingsRow(
+            title = stringResource(Res.string.sn_translate_summary),
+            subtitle = stringResource(Res.string.sn_translate_summary_hint),
+            last = false,
+            trailing = {
+                KomiSwitch(
+                    checked = state.translateSummaries,
+                    onCheckedChange = { onAction(TweaksAction.TranslateSummaries(it)) },
+                )
+            },
+        )
+        var expanded by remember { mutableStateOf(false) }
+        val backups = state.translationBackups.filterNot { it == state.translationProvider }
+        SettingsExpandableRow(
+            title = stringResource(Res.string.sn_translate_backup),
+            subtitle = stringResource(Res.string.sn_translate_backup_hint),
+            expanded = expanded,
+            onToggle = { expanded = !expanded },
+        ) {
+            TranslationProvider.entries.filterNot { it == state.translationProvider }.forEach { entry ->
+                val rank = backups.indexOf(entry) + 1
+                SettingsRow(
+                    title = (if (rank > 0) "$rank. " else "") + providerLabel(entry),
+                    subtitle = "",
+                    last = false,
+                    trailing = {
+                        KomiSwitch(
+                            checked = rank > 0,
+                            onCheckedChange = { enabled ->
+                                onAction(TweaksAction.TranslationBackups(if (enabled) backups + entry else backups - entry))
+                            },
+                        )
+                    },
+                )
+            }
+        }
         SettingsRow(
             title = stringResource(Res.string.translation_auto_title),
             subtitle = stringResource(Res.string.translation_auto_subtitle),

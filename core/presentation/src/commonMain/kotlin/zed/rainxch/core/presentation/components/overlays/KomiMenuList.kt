@@ -1,6 +1,11 @@
 package zed.rainxch.core.presentation.components.overlays
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.core.presentation.components.surfaces.GlassMode
+import zed.rainxch.core.presentation.components.surfaces.glassEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -84,7 +89,11 @@ internal fun ClassicMenuList(
         groups.forEachIndexed { groupIndex, items ->
             DropdownMenuGroup(
                 shapes = MenuDefaults.groupShape(groupIndex, groups.size),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(
+                    if (inPopup && LocalGlassMode.current != GlassMode.OFF && groups.size == 1) {
+                        Modifier.border(glassEdge(LocalPersonality.current.colors), RoundedCornerShape(18.dp))
+                    } else Modifier,
+                ),
                 shadowElevation = if (inPopup) MenuDefaults.ShadowElevation else 0.dp,
             ) {
                 items.forEachIndexed { index, item ->

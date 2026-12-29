@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import zed.rainxch.details.presentation.utils.pageTarget
+import zed.rainxch.details.presentation.utils.pageTranslationTarget
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,10 +61,13 @@ fun AboutRoot(
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-
-    LaunchedEffect(translateTo, state.readmeMarkdown.isNotBlank()) {
-        if (translateTo != null && state.readmeMarkdown.isNotBlank()) {
-            viewModel.translate(translateTo)
+    val followed = pageTranslationTarget(state.translation.isTranslating)
+    val target = pageTarget(translateTo, followed, state.readmeLanguage)
+    LaunchedEffect(viewModel, target, state.readmeMarkdown) {
+        if (target != null && state.readmeMarkdown.isNotBlank() &&
+            state.translation.targetLanguageCode != target
+        ) {
+            viewModel.translate(target)
         }
     }
 

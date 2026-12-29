@@ -36,20 +36,10 @@ import zed.rainxch.githubstore.core.presentation.res.pc_sync_open
 import zed.rainxch.githubstore.core.presentation.res.pc_sync_save
 import java.awt.Window
 import java.util.ConcurrentModificationException
-import javax.swing.JCheckBox
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import javax.swing.JFileChooser
-import javax.swing.JOptionPane
-import javax.swing.JScrollPane
-import javax.swing.JTextArea
-
-private fun transferText(text: String) = JScrollPane(
-    JTextArea(text, 18, 68).apply {
-        isEditable = false
-        lineWrap = true
-        wrapStyleWord = true
-        caretPosition = 0
-    },
-)
 
 private suspend fun DeviceTransfer.Snapshot.describe() = buildString {
     appendLine(getString(Res.string.pc_sync_favorites) + " · " + favorites.size)
@@ -66,15 +56,18 @@ private suspend fun DeviceTransfer.Snapshot.describe() = buildString {
 internal suspend fun Window.deviceTransfer(open: (String) -> Unit) {
     val title = getString(Res.string.pc_sync_title)
     val cancel = getString(Res.string.win_cancel)
-    fun choose(body: Any, vararg actions: String): Int =
-        JOptionPane.showOptionDialog(
-            this, body, title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-            null, arrayOf(cancel, *actions), cancel,
-        )
-    val bindings = JCheckBox(getString(Res.string.pc_sync_bindings))
-    val settings = JCheckBox(getString(Res.string.pc_sync_settings))
-    val menu = arrayOf(getString(Res.string.pc_sync_note), getString(Res.string.pc_sync_privacy), bindings, settings)
-    val action = choose(menu, getString(Res.string.pc_sync_export), getString(Res.string.pc_sync_import))
+    suspend fun choose(body: String, action: String) =
+        ToolSheets.show(title, listOf(cancel, action)) { ToolPreview(body) }
+    val fields = listOf(getString(Res.string.pc_sync_bindings), getString(Res.string.pc_sync_settings))
+    val note = getString(Res.string.pc_sync_note)
+    val privacy = getString(Res.string.pc_sync_privacy)
+    var selected by mutableStateOf(emptySet<Int>())
+    val actions = listOf(cancel, getString(Res.string.pc_sync_export), getString(Res.string.pc_sync_import))
+    val action = ToolSheets.show(title, actions) {
+        ToolNote(note)
+        ToolNote(privacy)
+        ToolChoices(fields, { it in selected }) { selected = if (it in selected) selected - it else selected + it }
+    }
     if (action <= 0) return
     var applying = false
     try {
@@ -82,15 +75,15 @@ internal suspend fun Window.deviceTransfer(open: (String) -> Unit) {
         val store = DeviceTransferStore(koin.get(), koin.get())
         val chooser = JFileChooser().apply { dialogTitle = title }
         if (action == 1) {
-            val include = bindings.isSelected
+            val include = 0 in selected
             val local = withContext(Dispatchers.IO) { store.current(include) }
-            val data = local.data.copy(preferences = local.data.preferences.takeIf { settings.isSelected })
+            val data = local.data.copy(preferences = local.data.preferences.takeIf { 1 in selected })
             val summary = getString(Res.string.pc_sync_excluded) + " · " + local.excluded + "\n" + data.describe()
             if (data == DeviceTransfer.Snapshot()) {
-                JOptionPane.showMessageDialog(this, getString(Res.string.pc_sync_empty))
+                ToolSheets.notice(getString(Res.string.pc_sync_empty))
                 return
             }
-            if (choose(transferText(summary), getString(Res.string.pc_sync_save)) != 1) return
+            if (choose(summary, getString(Res.string.pc_sync_save)) != 1) return
             chooser.selectedFile = java.io.File("zentra-transfer.zentra")
             if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return
             val file = chooser.selectedFile.toPath()
@@ -98,7 +91,7 @@ internal suspend fun Window.deviceTransfer(open: (String) -> Unit) {
                 DeviceTransfer.write(file, data)
                 check(DeviceTransfer.read(file) == data)
             }
-            JOptionPane.showMessageDialog(this, getString(Res.string.win_saved))
+            DesktopInbox.history.post(title, getString(Res.string.win_saved))
             return
         }
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return
@@ -113,24 +106,34 @@ internal suspend fun Window.deviceTransfer(open: (String) -> Unit) {
             delta.conflicts.forEach { appendLine(it) }
             appendLine(changes.describe())
         }
-        val replace = JCheckBox(getString(Res.string.pc_sync_replace)).apply { isVisible = changes.preferences != null }
+        val replaceLabel = getString(Res.string.pc_sync_replace)
+        var replace by mutableStateOf(false)
         if (changes == DeviceTransfer.Snapshot()) {
-            JOptionPane.showMessageDialog(this, transferText(preview), title, JOptionPane.INFORMATION_MESSAGE)
+            ToolSheets.notice(preview, title)
             return
         }
-        if (choose(arrayOf<Any>(transferText(preview), replace), getString(Res.string.pc_sync_merge)) != 1) return
-        val prefs = replace.isSelected
-        if (!prefs && changes.copy(preferences = null) == DeviceTransfer.Snapshot()) return
+        val merge = ToolSheets.show(title, listOf(cancel, getString(Res.string.pc_sync_merge))) {
+            ToolPreview(preview)
+            if (changes.preferences != null) ToolChoices(listOf(replaceLabel), { replace }) { replace = !replace }
+        }
+        if (merge != 1) return
+        val prefs = replace && changes.preferences != null
+        if (!prefs && changes.copy(preferences = null) == DeviceTransfer.Snapshot()) {
+            DesktopInbox.history.post(title, getString(Res.string.pc_sync_empty))
+            return
+        }
         applying = true
         withContext(Dispatchers.IO) { store.apply(review, prefs) }
         applying = false
+        DesktopInbox.history.post(title, getString(Res.string.pc_sync_done))
         if (choose(getString(Res.string.pc_sync_done), getString(Res.string.pc_sync_open)) == 1) editSetupList(open)
     } catch (e: CancellationException) {
         throw e
     } catch (_: ConcurrentModificationException) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.pc_sync_stale), title, JOptionPane.WARNING_MESSAGE)
+        DesktopInbox.history.post(title, getString(Res.string.pc_sync_stale), true)
     } catch (_: Exception) {
         val error = if (applying) Res.string.pc_sync_partial else Res.string.pc_sync_failed
-        JOptionPane.showMessageDialog(this, getString(error), title, JOptionPane.ERROR_MESSAGE)
+        DesktopInbox.history.post(title, getString(error), true)
+        if (applying) ToolSheets.notice(getString(error), title)
     }
 }

@@ -34,7 +34,7 @@ import javax.swing.text.JTextComponent
 internal object DesktopGlass {
     private var listener: AWTEventListener? = null
 
-    fun install(frame: JFrame, dark: Boolean, mode: GlassMode, tint: Int) {
+    fun install(frame: JFrame, dark: Boolean, mode: GlassMode, tint: Int, actions: List<Pair<String, () -> Unit>>) {
         if (frame.isUndecorated && frame.rootPane.getClientProperty("star.rounded") == null) {
             frame.rootPane.putClientProperty("star.rounded", true)
             fun roundWindow() {
@@ -65,7 +65,7 @@ internal object DesktopGlass {
                 background = palette.base
                 border = palette.edge(3, 10, 0)
                 for (index in 0 until menuCount) getMenu(index)?.let(palette::menu)
-                if (frame.isUndecorated) palette.title(frame, this)
+                if (frame.isUndecorated) palette.title(frame, this, actions)
                 revalidate()
                 repaint()
             }
@@ -89,6 +89,62 @@ internal object DesktopGlass {
             dialog.setSize(minOf(dialog.width, bounds.width - 32), minOf(dialog.height, bounds.height - 64))
             dialog.setLocationRelativeTo(dialog.owner)
         }.also { toolkit.addAWTEventListener(it, AWTEvent.WINDOW_EVENT_MASK) }
+    }
+
+    fun updateInbox(frame: JFrame, label: String, unread: Int) {
+        frame.rootPane.putClientProperty("star.unread", unread)
+        val button = frame.rootPane.getClientProperty("star.inbox") as? JButton ?: return
+        button.toolTipText = if (unread == 0) label else "$label ($unread)"
+        button.accessibleContext.accessibleName = button.toolTipText
+        button.repaint()
+    }
+
+    private class TitleIcon(val kind: Int, val frame: JFrame) : javax.swing.Icon {
+        override fun getIconWidth() = if (kind == 2) 32 else 22
+        override fun getIconHeight() = 22
+        override fun paintIcon(c: Component, g: Graphics, x: Int, y: Int) {
+            val p = g.create() as Graphics2D
+            try {
+                p.translate(x, y)
+                p.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+                p.color = c.foreground
+                p.stroke = java.awt.BasicStroke(1.65f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND)
+                when (kind) {
+                    -1 -> zed.rainxch.githubstore.desktop.paintNexusMark(p, 22)
+                    0 -> {
+                        p.drawOval(3, 3, 12, 12)
+                        p.drawLine(14, 14, 19, 19)
+                    }
+                    1 -> {
+                        p.drawLine(11, 3, 11, 14)
+                        p.drawLine(6, 9, 11, 14)
+                        p.drawLine(16, 9, 11, 14)
+                        p.drawLine(4, 15, 4, 18)
+                        p.drawLine(4, 18, 18, 18)
+                        p.drawLine(18, 15, 18, 18)
+                    }
+                    2 -> {
+                        p.translate(3, 0)
+                        p.drawArc(5, 4, 12, 12, 0, 180)
+                        p.drawPolyline(intArrayOf(5, 5, 3, 19, 17, 17), intArrayOf(10, 12, 16, 16, 12, 10), 6)
+                        p.drawArc(9, 17, 4, 3, 180, 180)
+                        p.drawLine(11, 2, 11, 4)
+                        val count = frame.rootPane.getClientProperty("star.unread") as? Int ?: 0
+                        if (count > 0) {
+                            val value = if (count > 99) "99+" else count.toString()
+                            p.font = Font("Dialog", Font.BOLD, 9)
+                            val width = maxOf(14, p.fontMetrics.stringWidth(value) + 5)
+                            p.color = Color(0xBD2748)
+                            p.fillRoundRect(29 - width, 0, width, 13, 13, 13)
+                            p.color = Color.WHITE
+                            p.drawString(value, 29 - (width + p.fontMetrics.stringWidth(value)) / 2, 10)
+                        }
+                    }
+                }
+            } finally {
+                p.dispose()
+            }
+        }
     }
 
     private fun updateMaximize(frame: JFrame, button: JButton) {
@@ -128,23 +184,43 @@ internal object DesktopGlass {
             return Color(channel(a.red, b.red), channel(a.green, b.green), channel(a.blue, b.blue))
         }
 
-        val base = mix(if (dark) Color(0x191A20) else Color.WHITE, tint, if (dark) 12 else 9)
-        private val ink = Color(if (dark) 0xF3F6FF else 0x172335)
+        val base = mix(if (dark) Color(0x16171B) else Color.WHITE, tint, if (dark) 3 else 9)
+        private val ink = Color(if (dark) 0xF5F5F7 else 0x172335)
         private val field = mix(base, if (dark) Color.BLACK else Color.WHITE, 50)
         private val accent = mix(tint, ink, 20)
-        private val selected = mix(base, tint, 22)
+        private val selected = mix(base, tint, if (dark) 16 else 22)
         private val font = Font("Microsoft YaHei UI", Font.PLAIN, 13)
 
-        fun title(frame: JFrame, bar: javax.swing.JMenuBar) {
+        fun title(frame: JFrame, bar: javax.swing.JMenuBar, actions: List<Pair<String, () -> Unit>>) {
             val existing = bar.getClientProperty("star.title") as? JPanel
             if (existing != null) {
                 bar.remove(existing)
             }
-            val row = JPanel(java.awt.BorderLayout()).apply { isOpaque = false }
-            val caption = JLabel(frame.title, JLabel.CENTER).apply {
+            bar.getMenu(0)?.apply {
+                icon = TitleIcon(-1, frame)
+                foreground = accent
+                toolTipText = "StarNexus"
+                accessibleContext.accessibleName = "StarNexus"
+                border = EmptyBorder(5, 10, 5, 10)
+            }
+            val controls = JPanel(java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 2, 2)).apply { isOpaque = false }
+            val brand = if (frame.title == "StarNexus") frame.title else "StarNexus  ·  ${frame.title}"
+            val caption = JLabel(brand, JLabel.CENTER).apply {
                 foreground = ink
                 font = this@Palette.font.deriveFont(Font.BOLD)
             }
+            val row = object : JPanel(null) {
+                override fun getPreferredSize() = java.awt.Dimension(360, 34)
+                override fun getMinimumSize() = preferredSize
+                override fun doLayout() {
+                    val right = width - controls.preferredSize.width
+                    controls.setBounds(right, 0, width - right, height)
+                    caption.setBounds(0, 0, right, height)
+                    val center = bar.width / 2 - this.x
+                    val inset = (center * 2 - right).coerceIn(0, (right - 145).coerceAtLeast(0))
+                    if (caption.insets.left != inset) caption.border = EmptyBorder(0, inset, 0, 0)
+                }
+            }.apply { isOpaque = false }
             fun maximize() {
                 frame.extendedState = if (frame.extendedState and JFrame.MAXIMIZED_BOTH != 0) JFrame.NORMAL else JFrame.MAXIMIZED_BOTH
             }
@@ -168,7 +244,20 @@ internal object DesktopGlass {
             caption.addMouseListener(drag)
             caption.addMouseMotionListener(drag)
             row.add(caption)
-            val controls = JPanel(java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 1)).apply { isOpaque = false }
+            actions.forEachIndexed { index, (label, action) ->
+                controls.add(JButton(TitleIcon(index, frame)).apply {
+                    toolTipText = label
+                    accessibleContext.accessibleName = label
+                    preferredSize = java.awt.Dimension(if (index == 2) 40 else 34, 30)
+                    putClientProperty("star.control", true)
+                    addActionListener { action() }
+                    style(this)
+                    border = EmptyBorder(0, 0, 0, 0)
+                    if (index == 2) frame.rootPane.putClientProperty("star.inbox", this)
+                })
+            }
+            updateInbox(frame, actions.last().first, frame.rootPane.getClientProperty("star.unread") as? Int ?: 0)
+            controls.add(javax.swing.Box.createHorizontalStrut(8))
             fun control(symbol: String, key: String, action: () -> Unit) {
                 controls.add(JButton(symbol).apply {
                     toolTipText = UIManager.getString("InternalFrame.$key" + "ButtonToolTip")
@@ -206,6 +295,23 @@ internal object DesktopGlass {
         }
 
         fun menu(menu: JMenu) {
+            if (menu.isTopLevelMenu) {
+                menu.setUI(object : javax.swing.plaf.basic.BasicMenuUI() {
+                    override fun paintBackground(g: Graphics, item: javax.swing.JMenuItem, bg: Color) {
+                        if (!item.isSelected && !item.model.isRollover && !item.isArmed) return
+                        val canvas = g.create() as Graphics2D
+                        try {
+                            canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+                            canvas.color = selected
+                            val arc = if (mode == GlassMode.OFF) 0 else 12
+                            canvas.fillRoundRect(3, 3, item.width - 6, item.height - 6, arc, arc)
+                        } finally {
+                            canvas.dispose()
+                        }
+                    }
+                })
+                menu.isRolloverEnabled = true
+            }
             menu.font = font
             menu.foreground = ink
             menu.isOpaque = false
@@ -364,7 +470,7 @@ internal object DesktopGlass {
                         if (control && !hot && !c.hasFocus()) return
                         val fill = if (hot) selected else if (button != null || c is JScrollPane || c is javax.swing.JTextField) field else base
                         val arc = if (mode == GlassMode.OFF) 0 else radius
-                        val top = mix(fill, if (dark) tint else Color.WHITE, if (dark) 12 else 85)
+                        val top = mix(fill, if (dark) tint else Color.WHITE, if (dark) 4 else 85)
                         canvas.paint = if (mode == GlassMode.FULL && !hot) {
                             GradientPaint(0f, 0f, top, width * 0.28f, height.toFloat(), fill)
                         } else fill
@@ -377,7 +483,14 @@ internal object DesktopGlass {
                             )
                             canvas.fillRoundRect(x, y, width, height, arc, arc)
                         }
-                        if (c is javax.swing.JMenuBar || (control && !c.hasFocus())) return
+                        if (c is javax.swing.JMenuBar) {
+                            if (mode == GlassMode.FULL) {
+                                canvas.color = Color(255, 255, 255, if (dark) 22 else 120)
+                                canvas.drawLine(x, y, x + width - 1, y)
+                            }
+                            return
+                        }
+                        if (control && !c.hasFocus()) return
                         canvas.color = if (c.hasFocus() || button?.isDefaultButton == true) accent else Color(128, 146, 175, 90)
                         canvas.drawRoundRect(x, y, width - 1, height - 1, arc, arc)
                     } finally {

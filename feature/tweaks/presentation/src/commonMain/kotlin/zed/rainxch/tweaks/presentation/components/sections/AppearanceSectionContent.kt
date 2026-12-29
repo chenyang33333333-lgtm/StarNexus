@@ -8,7 +8,11 @@ import zed.rainxch.githubstore.core.presentation.res.pc_glass_off
 import zed.rainxch.githubstore.core.presentation.res.star_wallpaper
 import zed.rainxch.core.presentation.components.surfaces.GlassMode
 import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
+import zed.rainxch.core.presentation.components.surfaces.DetailPaneMode
 import zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands
+import zed.rainxch.githubstore.core.presentation.res.sn_detail_pane
+import zed.rainxch.githubstore.core.presentation.res.sn_pane_auto
+import zed.rainxch.githubstore.core.presentation.res.sn_pane_pinned
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import zed.rainxch.core.domain.isDesktop
@@ -167,6 +171,24 @@ fun appearanceSectionContent(
                 )
             },
         )
+
+        LocalDesktopCommands.current?.let { commands ->
+            SettingsRow(
+                title = stringResource(Res.string.sn_detail_pane),
+                trailing = {
+                    KomiSegmented(
+                        selected = commands.detailPane,
+                        onSelect = commands.selectDetailPane,
+                        size = KomiIconButtonSize.Sm,
+                        items = persistentListOf(
+                            KomiSegmentedItem(value = DetailPaneMode.AUTO, title = stringResource(Res.string.sn_pane_auto)),
+                            KomiSegmentedItem(value = DetailPaneMode.PINNED, title = stringResource(Res.string.sn_pane_pinned)),
+                            KomiSegmentedItem(value = DetailPaneMode.OFF, title = stringResource(Res.string.pc_glass_off)),
+                        ),
+                    )
+                },
+            )
+        }
 
         if (displayModes.isNotEmpty()) {
             val displayModeEntries =

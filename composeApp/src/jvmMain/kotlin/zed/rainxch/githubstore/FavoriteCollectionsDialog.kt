@@ -29,7 +29,6 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_list_add
 import java.awt.Window
 import javax.swing.JComboBox
 import javax.swing.JList
-import javax.swing.JOptionPane
 import javax.swing.JScrollPane
 
 internal suspend fun Window.favoriteCollections() {
@@ -63,9 +62,7 @@ internal suspend fun Window.favoriteCollections() {
             selector.addActionListener { refresh() }
             refresh()
             val prompt = arrayOf(getString(Res.string.zentra_collection_hint), selector, status, JScrollPane(list))
-            val action = JOptionPane.showOptionDialog(
-                this, prompt, title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions.first(),
-            )
+            val action = DesktopForms.options(prompt, title, actions)
             if (action <= 0) return
             current = selectedGroup()
             if (action == 4) {
@@ -82,19 +79,19 @@ internal suspend fun Window.favoriteCollections() {
             val target = if (action == 1) {
                 val input = JComboBox(names.toTypedArray()).apply { isEditable = true; selectedItem = current ?: "" }
                 val question = arrayOf(getString(Res.string.zentra_collection_name), input)
-                if (JOptionPane.showConfirmDialog(this, question, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) continue
+                if (DesktopForms.confirm(question, title) != DesktopForms.OK) continue
                 input.editor.item.toString().trim()
             } else current ?: continue
             val preview = javax.swing.JTextArea(target + "\n" + selected.joinToString("\n") { it.url }, 10, 60)
             preview.isEditable = false
-            if (JOptionPane.showConfirmDialog(this, JScrollPane(preview), actions[action], JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) continue
+            if (DesktopForms.confirm(JScrollPane(preview), actions[action]) != DesktopForms.OK) continue
             withContext(Dispatchers.IO) { store.change(groups, target, selected, action == 1) }
             current = target
         }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_collection_error), title, JOptionPane.ERROR_MESSAGE)
+        DesktopForms.note(getString(Res.string.zentra_collection_error), title)
     }
 }
 
@@ -109,17 +106,14 @@ private suspend fun Window.manageGroups(
         getString(Res.string.zentra_collection_export), getString(Res.string.zentra_collection_merge),
     )
     val scope = current ?: getString(Res.string.zentra_collection_all)
-    val choice = JOptionPane.showOptionDialog(
-        this, javax.swing.JTextArea(scope).apply { isEditable = false }, title, JOptionPane.DEFAULT_OPTION,
-        JOptionPane.PLAIN_MESSAGE, null, options, options.first(),
-    )
+    val choice = DesktopForms.options(javax.swing.JTextArea(scope).apply { isEditable = false }, title, options)
     if (choice <= 0) return current
     if (choice == 1) {
         if (current == null) {
-            JOptionPane.showMessageDialog(this, getString(Res.string.zentra_collection_pick))
+            ToolSheets.notice(getString(Res.string.zentra_collection_pick))
             return null
         }
-        val name = JOptionPane.showInputDialog(this, options[1], current)?.trim() ?: return current
+        val name = DesktopForms.input(options[1], current)?.trim() ?: return current
         if (name == current) return current
         withContext(Dispatchers.IO) { store.rename(groups, current, name) }
         return name
@@ -135,16 +129,16 @@ private suspend fun Window.manageGroups(
         withContext(Dispatchers.IO) { FavoriteCollections.importFrom(file) }
     }
     if (items.isEmpty()) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_collection_none))
+        ToolSheets.notice(getString(Res.string.zentra_collection_none))
         return current
     }
     val text = items.entries.joinToString("\n\n") { (name, keys) -> name + "\n" + keys.joinToString("\n") }
     val preview = javax.swing.JTextArea(text, 14, 64).apply { isEditable = false; caretPosition = 0 }
     val prompt = arrayOf(getString(Res.string.zentra_collection_note), file.toString(), JScrollPane(preview))
-    if (JOptionPane.showConfirmDialog(this, prompt, options[choice], JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return current
+    if (DesktopForms.confirm(prompt, options[choice]) != DesktopForms.OK) return current
     withContext(Dispatchers.IO) {
         if (exporting) FavoriteCollections.exportTo(file, items) else store.merge(groups, items)
     }
-    JOptionPane.showMessageDialog(this, getString(Res.string.win_saved))
+    ToolSheets.notice(getString(Res.string.win_saved))
     return current
 }

@@ -1,0 +1,14 @@
+{
+  "versionCode": 47,
+  "versionName": "2.1.8",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "支援按需分析專案、摘要版本和推薦替代品。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

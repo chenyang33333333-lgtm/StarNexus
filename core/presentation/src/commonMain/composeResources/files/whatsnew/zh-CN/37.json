@@ -1,0 +1,14 @@
+{
+  "versionCode": 37,
+  "versionName": "2.0.8",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "智能分析汇总软件来源、安装条件和风险提示。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

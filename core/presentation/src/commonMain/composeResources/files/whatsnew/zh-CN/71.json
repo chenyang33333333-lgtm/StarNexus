@@ -1,0 +1,14 @@
+{
+  "versionCode": 71,
+  "versionName": "2.4.2",
+  "releaseDate": "2026-12-28",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "Windows 支持自定义下载目录、下载前询问和按项目自动建文件夹。"
+      ]
+    }
+  ]
+}

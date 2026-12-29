@@ -137,6 +137,13 @@ class DesktopDownloader(
             }.build()
     }
 
+    private val folders get() = (files as? DesktopFileLocationsProvider)?.downloadFolders
+
+    override suspend fun prepareDestination(fileName: String, project: String): Boolean =
+        folders?.prepare(fileName, project) ?: true
+
+    private fun directory(name: String): File = folders?.directory(name) ?: File(files.userDownloadsDir())
+
     override fun download(
         url: String,
         suggestedFileName: String?,
@@ -147,8 +154,6 @@ class DesktopDownloader(
         flow {
             val client = downloadClient()
 
-            val dir = File(files.userDownloadsDir())
-            if (!dir.exists()) dir.mkdirs()
 
             val rawName =
                 suggestedFileName?.takeIf { it.isNotBlank() }
@@ -164,6 +169,8 @@ class DesktopDownloader(
 
             val downloadId = UUID.randomUUID().toString()
 
+            val dir = directory(safeName)
+            require(dir.isDirectory || dir.mkdirs())
             val destination = File(dir, safeName)
             val partFile = File(dir, PartialNaming.part(safeName))
             val metaFile = File(dir, PartialNaming.meta(safeName))
@@ -565,6 +572,8 @@ class DesktopDownloader(
 
     override suspend fun reclaimOrphanedPartials(claimedNames: Set<String>): Int =
         withContext(Dispatchers.IO) {
+            // 自选目录可能含有用户文件，不按扩展名批量清理。
+            if (folders != null) return@withContext 0
             val dir = File(files.userDownloadsDir())
             if (!dir.exists()) return@withContext 0
 
@@ -636,16 +645,19 @@ class DesktopDownloader(
                 "Invalid file name: $rawName"
             }
 
-            val file = File(files.userDownloadsDir(), safeName)
+            val project = runCatching { java.net.URI(url).path.split('/').getOrNull(2) }.getOrNull()
+            check(prepareDestination(safeName, project ?: safeName.substringBeforeLast('.')))
+            val file = File(directory(safeName), safeName)
             Logger.d { "saveToFile downloading file..." }
-            download(url, suggestedFileName).collect { }
+            download(url, safeName).collect { }
 
             file.absolutePath
         }
 
     override suspend fun getDownloadedFilePath(fileName: String): String? =
         withContext(Dispatchers.IO) {
-            val file = File(files.userDownloadsDir(), fileName)
+            if (folders?.hasLocation(fileName) == false) return@withContext null
+            val file = File(directory(fileName), fileName)
             if (file.exists() && file.length() > 0) file.absolutePath else null
         }
 
@@ -665,7 +677,8 @@ class DesktopDownloader(
         withContext(Dispatchers.IO) {
             cancelDownload(fileName)
 
-            val dir = File(files.userDownloadsDir())
+            if (folders?.hasLocation(fileName) == false) return@withContext false
+            val dir = directory(fileName)
             val lock = nameLocks[fileName]
             if (lock == null) {
                 deletePartialPair(dir, fileName)

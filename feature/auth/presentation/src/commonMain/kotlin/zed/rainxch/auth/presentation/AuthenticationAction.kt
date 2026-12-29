@@ -3,6 +3,8 @@ package zed.rainxch.auth.presentation
 import zed.rainxch.auth.presentation.model.GithubDeviceStartUi
 
 sealed interface AuthenticationAction {
+    data object CancelLogin : AuthenticationAction
+
     data object StartLogin : AuthenticationAction
 
     data class CopyCode(

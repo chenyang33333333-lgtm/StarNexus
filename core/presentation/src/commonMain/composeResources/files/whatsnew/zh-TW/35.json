@@ -1,0 +1,14 @@
+{
+  "versionCode": 35,
+  "versionName": "2.0.6",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "詳細頁面顯示目前裝置能否執行軟體。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

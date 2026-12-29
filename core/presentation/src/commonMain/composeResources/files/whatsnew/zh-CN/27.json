@@ -1,0 +1,14 @@
+{
+  "versionCode": 27,
+  "versionName": "1.9.8",
+  "releaseDate": "2026-12-24",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "支持从系统托盘打开或退出星枢。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

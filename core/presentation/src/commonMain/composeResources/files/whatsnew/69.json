@@ -1,0 +1,14 @@
+{
+  "versionCode": 69,
+  "versionName": "2.4.0",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "Enable repository description translation in Connections to follow the app language. Retry failed sections with optional backup services."
+      ]
+    }
+  ]
+}

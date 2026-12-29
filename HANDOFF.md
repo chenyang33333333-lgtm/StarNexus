@@ -1,5 +1,310 @@
 # 交接
 
+## 2026-12-29 第一百二十四批 | 第 09 项软件源、共享层和 Windows 交付 | 2.5.1（80）不变
+
+- 无兼容包或加载成功但没有发布版本时，桌面详情提供多源搜索、替代品、沙盒和源码预检入口。仅匹配架构且大小有效的 HTTPS 便携 ZIP 提示本地解压。加载失败保留重试，不自动安装或执行源码。
+- 将本地文件、代理异常和 AI 配置摘要移至 JVM 与 Android 共用的 jvmSharedMain，保留已有配置键。验证器通过注入读取文件摘要。
+- Windows 11 x64，Temurin 21.0.13.1+2，Gradle 9.8.1，Kotlin 2.4.20，Compose 1.12.2。JVM 测试 954 项通过，沙盒模拟检查 19 项通过。未做真实第三方安装或联网端到端测试。
+- 从 D:/Projects/StarNexus 用 PowerShell 7，沿用 gradle/libs.versions.toml、各模块 build.gradle.kts 和已有锁文件配置，未升级依赖。D:/DevEnv/KomiBuild 下配置 JAVA_HOME 指向 jdk-21.0.13.1+2，GRADLE_USER_HOME 指向 gradle，ANDROID_USER_HOME 指向 android-user，TEMP 和 TMP 指向 tmp。源码启动沿用前文。
+- 当前进程设置 STARNEXUS_WINDOW_TEST=1 后运行 .\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3 和 .\tools\SandboxPreflight.Tests.ps1。打包在普通进程运行 .\tools\BuildWindows.ps1，确认 47632 端口空闲后执行 .\tools\TestWindowsPackage.ps1 -PackageRoot '下方最终目录'。
+- Compose 离线缺少内部 JDK 探测组件，采用 JDK 自带 jpackage app-image 和系统 %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe。两包均带 Java 运行时，跳过 URI 注册。单文件需要 .NET Framework 4.5+，首次校验解包到 %LOCALAPPDATA%\StarNexus\Runtime，需约 297 MiB 可写空间。退出后备份 %APPDATA%\Komi-Store，恢复时停机还原，排除项见第 117 批，缓存可重建。
+- 最终目录 D:/Projects/StarNexus/build/windows/StarNexus-2.5.1-20261229-082506。隔离离线启动至窗口响应，目录版 3.11 秒，仅含一个 EXE 的目录冷启动 11.89 秒、复用缓存 2.65 秒，均正常退出。两种启动器均能提取图标。
+- SHA256SUMS.txt 记录单文件、目录版启动器和全目录清单 work/files.sha256 的 SHA256。单文件 199746048 字节，SHA256 为 3B5DA77120F2EA818BF2D04906B10C32B744E1261F78E5A8EA128430CD3E75EC。未签名、未发布。
+- 按用户决定，Android 缺 SDK、Web 缺 Wasm 目标，分别列为后续专项。认证和翻译仍有 JVM 依赖。 下次先补 Android SDK 路径并复测 :androidApp:assembleDebug，Web 需先配置目标再验证跨域、收藏与下载。日志见 KomiBuild 下 sn124e.log、sn124verify.log、sn124android.log 和 sn124web.log。
+
+## 2026-12-29 第一百二十三批 | 第 08 项品牌和使用引导 | 2.5.1（80）不变
+
+桌面标题、发现页、应用信息与 Android 中英文显示名称统一为 StarNexus。登录页与应用信息复用翡翠星核，标题栏与托盘共用简化标志，托盘提供 16 至 64 像素六档。等待外观设置期间，完整模式播放最长 620 毫秒的时间线汇聚，轻量和关闭模式显示静态图标，设置就绪直接进入主页。保留上游署名、许可、旧目录和历史版本号。
+
+英、简中、繁中区分本地收藏和 GitHub 星标，纠正繁中导入按钮，兼容含下划线的中文语言标签。反馈表单原先指向上游仓库和邮箱，现与项目页共用 StarNexus Issues 地址，邮件不预填收件人，诊断信息默认不附加。打开应用信息页链接失败时可复制网址。未提交反馈或邮件。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用第 109、115 批环境、依赖与锁文件、启动打包和数据恢复方式及第 117 批排除项。设置 STARNEXUS_WINDOW_TEST=1 和 STARNEXUS_SHEET_BENCH=1，执行 .\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3，日志 D:\DevEnv\KomiBuild\sn123b.log。首次托盘图标测试遇到抗锯齿边角透明度 1/255，调整容差后重跑，949 项通过，失败、错误、跳过均为 0。覆盖启动页渲染、通知点击、反馈草稿和历史加载。5 份 XML、三语各 51 条已索引记录共 153 份 JSON、Windows ICO 的 10 档尺寸及 git diff --check 已核对。
+
+待核对实际浏览器和邮件客户端跳转、安装后任务栏及托盘显示。Android 原生图标、启动屏和自更新来源仍需复核，未构建 Android 或 Web。未升版、打包或推送。下一项为第 09 项软件源、跨平台和交付。
+
+## 2026-12-29 第一百二十二批 | 第 07 项子窗口、主题与性能 | 2.5.1（80）不变
+
+通知、装机队列、工具结果和表单共用有高度上限的列表，滚动条跟随设置，悬停或滚动时显示，离开后延迟 850 毫秒淡出。超过 10 个选项时改为按需绘制，保留禁用状态。轻量弹层跳过高光，关闭和纯黑主题使用不透明底色。托盘退出遇到后台任务时先唤回主窗，用主题弹层确认，取消不退出。托盘菜单支持上下、Home、End、Enter，保留 Esc。文件选择器仍沿用系统交互。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用第 109、115 批的环境、依赖锁定、启动打包与数据恢复方式和第 117 批排除项。设置 STARNEXUS_WINDOW_TEST=1、STARNEXUS_SHEET_BENCH=1，执行 .\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3，日志 D:\DevEnv\KomiBuild\sn122b.log。两轮通过，最终 945 项，失败、错误、跳过均为 0。git diff --check 及涉及源码行尾空格检查通过。未改依赖，未打包或推送。
+
+100 条模拟结果在 12 组组合中均滚到最后一条。读数见重构计划第 122 批。需实机复查系统文件选择器、隐藏到托盘后带真实任务退出的焦点、全键盘导航和低端显卡长时间运行。下一项为第 08 项品牌和使用引导。
+
+## 2026-12-29 第一百二十一批 | 第 06 项窗口与布局稳定性 | 2.5.1（80）不变
+
+四角与侧边拖动合并同一轮鼠标事件中的尺寸请求，延后更新窗口，卸载时丢弃待处理请求。Windows 启动按屏幕工作区修正位置和尺寸，保留最大化状态，最小化期间不保存窗口尺寸。托盘唤回时将标题栏离屏的普通窗口移回主屏。
+
+隔离 Compose 窗口四角各发送 32 次连续拖动，检查对角固定及最大化还原。分栏在 480 和 1280 宽度往返三轮，清除选择后铺满列表。模拟四档密度下两种卡片宽度、负坐标副屏和断开副屏，覆盖托盘恢复与后台退出策略。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3 成功。日志 D:\DevEnv\KomiBuild\sn121c.log。第二轮登录测试遍历日志时遇到并发写入，改用线程安全集合并等待测试协程结束，最终 943 项通过，失败、错误、跳过均为 0。
+
+待实机核对不同 DPI 显示器间拖动、长列表滚动与焦点、实际托盘菜单和带任务退出。下一项为第 07 项子窗口、主题与性能。 环境、依赖与锁文件、启动打包、数据备份恢复参见第 109、115 批，保留第 117 批排除项。未改依赖，未打包或推送。
+
+## 2026-12-29 第一百二十批 | 第 05 项下载、安装与更新恢复 | 2.5.1（80）不变
+
+下载与续传检查磁盘、目录、文件可写性和 Windows 文件名。历史任务恢复按当前架构重新筛选，单项异常加入失败清单，取消继续向上传递。备份确认前展示大小和摘要前缀，复制后比对完整摘要，分块响应取消。完整恢复和设置恢复均禁止写入备份目录及其子目录。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。STARNEXUS_WINDOW_TEST=1，执行 .\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3 成功。最终 937 项通过，失败、错误、跳过均为 0，日志 D:\DevEnv\KomiBuild\sn120b.log。
+
+使用临时目录、未挂载盘符、只读分片、本机 HTTP 服务和模拟安装包。尚未实测传输中物理拔盘、目录 ACL 拒绝写入和桌面弹窗完整操作。未对个人软件执行纳管、安装或回退。下一项为第 06 项窗口与布局稳定性。 环境、依赖清单与锁文件、启动打包、数据备份恢复沿用第 109、115 批，保留第 117 批排除项。未改依赖、未打包或推送。
+
+## 2026-12-29 第一百一十九批 | 2.5.1（80）不变 | 启动与 GitHub 登录
+
+发现页优先读取当天缓存，后端请求等待 7 秒后回退，按平台保存最近一次非空在线首页 7 天。无缓存时保留原有镜像尝试，页面整体等待上限 20 秒。离线提示提供重试，切换平台清空上一平台内容。设备登录可在申请中或等待授权时取消。空令牌不再覆盖恢复的授权页，浏览器启动移出桌面 UI 线程，手动检查与后台共用单个轮询任务。直连轮询取消 HTTP 层自动重试，限流延长间隔，连续三次网络异常返回可重试错误。清理授权日志中的原始错误内容。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。feature/feed/data/build.gradle.kts 增加已有 Kotlin test 测试依赖，版本清单和锁文件未改。STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3 通过。932 项，失败、错误、跳过均为零，含 8 项桌面登录及 3 项信息流回退测试。首次异常对象同一性断言失败，改为核对类型与消息。中途限流间隔测试读到旧值 1，重新编译授权模块后通过，最终日志 D:\DevEnv\KomiBuild\sn119d.log。三语 XML、git diff --check 通过。
+
+以独立用户数据目录和仅含 localhost 的 JVM hosts 文件模拟断网。新数据冷启动约 2.92 秒、同目录重启约 2.35 秒出现星枢窗口，均响应且退出码 0。计时仅到窗口出现。批准、拒绝、过期、取消、限流、断网恢复与已有会话采用模拟数据，未操作真实账号。未打包或推送。
+
+[登录流程](docs/agents/sign-in.md)。D:\Projects\StarNexus 下沿用第 109 批环境和 StarNexus.lnk。依赖、打包、备份恢复见第 115 和 117 批。冷启动验证使用 D:\DevEnv\KomiBuild\tmp 下独立目录，进程内 APPDATA、LOCALAPPDATA、USERPROFILE、TEMP、TMP、user.home、java.io.tmpdir 指向该目录，jdk.net.hosts.file 指向仅含 localhost 的测试文件。沿用 desktop-launch/cli.args 的类路径，主类为 zed.rainxch.githubstore.DesktopAppKt。真实登录需账号本人在 GitHub 确认，无须提供验证码或令牌。
+
+待验收：真实 GitHub 浏览器授权及登录后重启、跨日离线内容实机核对。下一项为第 05 项下载、安装与更新恢复。
+
+## 2026-12-29 第一百一十八批 | 2.5.1（80）不变 | 内置 AI 接入与推理验证
+
+「调整 → AI 与 Agent」分开显示模型获取和推理验证结果。列表可刷新，已有列表也可手填模型 ID。输入密钥防抖，切换地址取消旧请求，手动刷新失败保留已有列表。OpenRouter 支持无密钥查询公开列表。验证推理需预览地址、模型、固定提示词 Reply with OK. 及费用提示，再点击确认。可以取消等待，已送达服务商的请求仍可能计费。收到非空回复只表示推理链路可用，不验证解读质量。更换密钥、地址或模型时清除测试状态。测试不写入配置、不发送项目资料，正式解读沿用独立预览。Claude 原生地址使用 [Messages](https://platform.claude.com/docs/en/api/messages/create)，其他地址走兼容接口。推理禁用自动重定向。清除非当前端点密钥不再切换生效配置，密钥写入失败尝试恢复原配置。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2，依赖、锁文件、构建号不变。STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3 通过。922 项，失败、错误和跳过均为零。含 18 项 AI 仓库测试和 1 项快速切换流程测试，覆盖迟到响应、清除、回读、密钥写入失败、Claude 请求与解析、限流、无效回复和手动触发。三语 XML 和差异空白检查通过。日志 D:\DevEnv\KomiBuild\sn118c.log。未使用真实密钥或产生付费推理，未打包、提交或推送。
+
+### 模型列表探测记录
+
+2026-12-29 使用 curl 对预设地址追加 /models，仅发送无密钥 GET，未发送项目资料。与应用代理、凭证和客户端环境可能不同。HTTP 401/403 仅表示请求被拒绝，不能证明有效凭证可用。000 表示本次没有取得 HTTP 响应。
+
+| 服务商 | 地址或区域 | 结果 |
+| --- | --- | --- |
+| OpenAI | api.openai.com/v1 | 000 |
+| DeepSeek | api.deepseek.com 根路径、/v1 | 均 401 |
+| Claude | api.anthropic.com/v1 | 403 |
+| Gemini | generativelanguage.googleapis.com/v1beta/openai | 000 |
+| Qwen | dashscope、dashscope-intl | 均 401 |
+| GLM | open.bigmodel.cn/api/paas/v4 | 401 |
+| Kimi | api.moonshot.ai、api.moonshot.cn | 均 401 |
+| SiliconFlow | api.siliconflow.cn/v1 | 401 |
+| OpenRouter | openrouter.ai/api/v1 | 200，JSON，未验证推理 |
+| Ollama | localhost:11434/v1 | 000 |
+| LM Studio | localhost:1234/v1 | 000 |
+
+源码 D:\Projects\StarNexus，按第 109 批设置 D:\DevEnv\KomiBuild，使用 StarNexus.lnk 启动。工具链、依赖清单、打包、备份恢复沿用第 115 批及第 117 批会话排除说明。凭证只在应用内输入，勿复制到日志。复测时先用模拟服务确认列表、手填和切换，真实推理需用户确认。
+
+下一项为第 04 项启动与 GitHub 登录。保留第 01 项在线翻译、第 02 项客户端实机流程及第 03 项各服务商真实推理和桌面布局验收。
+
+## 2026-12-29 第一百一十七批 | 2.5.1（80）不变 | CLI、MCP 与本机 Agent
+
+新增 [接入手册](docs/AGENT.md)、tools/starnexus.ps1、StarCli.kt 和 AgentBridge.kt。Windows 源码版提供 13 个命令和同名 MCP 工具。CLI 可独立查询公开 GitHub、Windows 清单及历史。桌面会话默认关闭，开启后共享预检和装机队列，支持确认、暂停、恢复、取消、脱敏记录和撤权。安装、更新、卸载、回退交给管理界面复核，禁止以交接状态冒充执行成功。AI 与 Agent 页生成 TOML 和 JSON，三语文案已补。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用第 109 批环境，依赖清单、锁文件与版本不变。STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3 通过，917 项无失败、错误或跳过。构建日志 D:\DevEnv\KomiBuild\sn117d.log。GitHub 实测搜索返回 10 项，info 返回 octocat/Hello-World。独立 stdio 进程验证握手、诊断、关闭状态拒绝与非法参数。使用 composeApp/build 下独立 CODEX_HOME，已安装的 Codex CLI 0.180.0-alpha.5.1 app-server 发现 13 个工具。临时会话及模拟队列覆盖撤销、重连、拒绝、去重、暂停、恢复和取消。未改个人客户端配置，未安装软件、打包或推送。
+
+复现见接入手册。在 D:\Projects\StarNexus 运行上述构建，执行 .\tools\starnexus.ps1 doctor，再由 StarNexus.lnk 启动，在 AI 与 Agent → 外部 Agent 查看配置并按需开启。cli.args 由 composeApp/build.gradle.kts 生成，移动源码后重建。打包、依赖和数据恢复沿用第 115 批，备份排除 %APPDATA%\Komi-Store\agent-session。本次接入按本机用户共享，退出或撤销后失效。
+
+待验收：真实客户端授权、受控下载与摘要回查、四类管理页交接、其他客户端兼容性、分发包入口。第 01 项在线翻译仍待复测。下一开发项为第 03 项内置 AI 助手。
+
+## 2026-12-29 第一百一十六批 | 2.5.1（80）不变 | 翻译稳定性
+
+仓库简介可手动重试。README、Markdown 与发布说明部分失败时保留原文，重试复用已有缓存。请求单次限时 12 秒，IO 异常重试一次，仅按已启用服务回退，手动重试可提前探测暂停中的服务。中文目标保留地区差异。翻译卡展开“翻译服务”可查看最近请求状态、缓存段数，二次确认清除译文缓存。清除仅匹配缓存目录内的哈希文本文件。未新增服务或启用 AI 转发。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2，版本、依赖和锁文件未变。首次构建期间提取分段函数，测试编译未识别新函数。改动完成后重新运行两次通过。STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3 成功，913 项无失败、错误或跳过，含翻译管线 10 项和语言 3 项。三语 XML 解析和差异空白检查通过。Google 合成短句探测 8 秒连接超时，未确认线上新译文。未打包或推送。
+
+环境、启动、依赖清单、打包及备份恢复沿用下方第 115 批。构建日志 D:\DevEnv\KomiBuild\sn116c.log。下次用 StarNexus.lnk 启动，切换跟随系统、简繁及关闭重启，检查未缓存简介与详情。打开 README 和发布说明，模拟断网再恢复，复查手动重试、服务状态和清除确认。勿清除个人缓存，使用隔离测试目录。
+
+下一步复测未缓存译文、简繁切换、关闭后重启及断网恢复。第 02 项尚未开始。
+
+## 2026-12-28 第一百一十五批 | 2.5.1（80）不变 | 九项计划交接
+
+从[九项执行计划](docs/REFACTOR_PLAN.md)第 01 项开始，完成整个翻译模块后集中汇报，再推进 CLI、MCP 和外部 Agent。九项均待整体验收。本批仅整理文档，不升版、不写应用更新卡片。历史页三语排版复查归第 08 项。
+
+第 110 批验证的是旧缓存命中。Google 曾返回验证页，默认 LibreTranslate 地址曾返回 404，新内容在线翻译仍未验收。先从 SummaryTranslation.kt 跟踪到 TranslationRepositoryImpl.kt 和 TranslationPipeline.kt，用 TranslationPipelineTest.kt 覆盖未缓存、异常响应、授权顺序与恢复，再实测切换语言及原文回看。模拟结果与在线结果分开记录，禁止用真实凭证做自动测试。
+
+Windows 11 x64，源码 D:\Projects\StarNexus。沿用第 109 批 tools\StartStarNexus.ps1 的 D:\DevEnv\KomiBuild 环境，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。依赖见 gradle/libs.versions.toml 和各模块 build.gradle.kts，锁定配置未改。启动用 StarNexus.lnk。按脚本配置环境后设置 STARNEXUS_WINDOW_TEST=1，执行 .\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3。正式打包另备 WiX，使用 :composeApp:packageMsi 和 :composeApp:packageExe，单文件另验。停机后加密备份 %APPDATA%\Komi-Store，恢复前另存当前目录，同用户兼容版本还原。未提交源码独立备份。本批仅核对文档和版本，未构建、打包或推送。
+
+## 2026-12-28 第一百一十四批 | 2.5.1（80）不变 | 手动升版和历史汇总
+
+按用户要求修改项目 AGENTS.md，仅在用户明确要求时升版并汇总三语更新。日常只记开发日志和交接。更新历史页将构建 53–58、59–62、63–65、66–68、69–70、79–80 按组汇总，同类内容去重。原始版本、资源、发布索引和新版本提示不变。未来发布独立展示。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2，沿用 tools\StartStarNexus.ps1 环境、依赖、备份与打包方式。STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:desktopLaunchClasspath :composeApp:jvmTest --offline --max-workers=3 成功，应用模块 9 项通过，无失败、错误或跳过。下一步复查历史页三语排版。未打包或推送。
+
+## 2026-12-28 第一百一十三批 | 2.5.0（79）→ 2.5.1（80） | 桌面调整页分类
+
+左栏直接进入语言与翻译、下载目录、AI 与 Agent 和反馈；网络与软件源、隐私与缓存分别归组。18 项工具按用途分六组，搜索覆盖分类、原名与常用词。切换分类回到内容顶部，Windows 缓存名称改为应用缓存。GitHub 登录保留在个人资料。三语资源及更新记录已同步。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用 tools\StartStarNexus.ps1 的 D:\DevEnv\KomiBuild 环境和原备份打包流程，gradle/libs.versions.toml 仅升版本，依赖及锁文件不变。STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3 通过 908 项，失败、错误、跳过均为零。核对 18 个工具标识互不重复且都有回调，三语 XML、80.json 和 git diff --check 通过。桌面快捷方式重启后窗口响应。下一步实机逐项复查搜索、返回和高缩放长文案。未打包或推送。
+
+## 2026-12-28 第一百一十二批 | 2.4.9（78）→ 2.5.0（79） | AI 下拉菜单对齐
+
+按十进制进位，本版仅调整 AI 设置，Agent 完整接入仍待开发。表单居中限宽 720 dp，服务商、地址和模型菜单按实际控件宽度展开，当前项置顶勾选，长列表固定搜索框。首次交互测试发现动态列表无法提供菜单要求的固有尺寸，改为按数量明确高度，最多六行。320 和 660 两种宽度、500 项列表右侧点击均通过。下一步手测跨屏 DPI、深色模式及键盘导航。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用 tools\StartStarNexus.ps1 的 D:\DevEnv\KomiBuild 环境，STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:desktopLaunchClasspath jvmTest --offline --max-workers=3 成功，908 项通过，无失败、错误或跳过。三语资源、79.json 和差异检查通过，桌面快捷方式重启后窗口响应。gradle/libs.versions.toml 仅升版本，依赖、锁文件、备份恢复和打包流程不变。未打包或推送。
+
+## 2026-12-28 第一百一十一批 | 2.4.8（77）→ 2.4.9（78） | AI 服务商和模型选择
+
+调整 → 连接 → AI 与 Agent 新增 11 个预设及自定义兼容地址。密钥输入停顿后自动查询模型，支持搜索、刷新、手填、接口独立保存及历史配置回读。仅查询列表，未验证推理。沿用加密存储，备份恢复沿用既有本机流程，不导出凭证。Windows 外部 Agent 检测 PATH 中的 codex、claude、opencode、openclaw EXE，仅点击后执行版本检查。未接通授权、MCP 或任务执行。
+
+Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。按 tools\StartStarNexus.ps1 设置环境，STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=3 成功，907 项通过，未失败或跳过。模拟验证密钥隔离、切换回读、列表去重、异常响应和限流。三语 XML、78.json 校验通过，桌面快捷方式启动窗口响应。沿用第 109 批构建和打包流程，gradle/libs.versions.toml 只升版本，锁文件不变。未使用真实密钥、未打包或推送。下一步逐家验证列表与推理能力，复查快速切换、长列表和外部 Agent 授权。部分端点可能不提供兼容列表。
+
+## 2026-12-28 第一百一十批 | 2.4.7（76）→ 2.4.8（77） | 卡片翻译缓存
+
+备用列表变化导致旧缓存失配。保留旧整组缓存读取，按启用顺序复用单服务缓存，新译文按实际服务保存。未配置密钥的异常不再覆盖上游请求错误。54 项测试全部通过，禁用网络回调后 Codex、Tailwind CSS、yt-dlp 三条简介均命中中文。桌面启动成功，运行副本与构建 JAR 哈希一致。独立探测 Google 返回验证页、默认 LibreTranslate 地址返回 404，未改变服务配置，未验收未缓存新内容在线翻译及界面。下一步在服务恢复后复测新简介。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用第 109 批启动环境和备份打包步骤，gradle/libs.versions.toml 仅升版本，锁文件不变。按 tools\StartStarNexus.ps1 设置 D:\DevEnv\KomiBuild 环境，测试进程 STARNEXUS_WINDOW_TEST=1，运行 .\gradlew.bat :feature:details:data:jvmTest :core:presentation:jvmTest :feature:details:presentation:jvmTest :composeApp:desktopLaunchClasspath --offline --max-workers=3。退出后可备份 %LOCALAPPDATA%\GithubStore\translations-v1 并原位恢复。
+
+## 2026-12-28 第一百零九批 | 2.4.6（75）→ 2.4.7（76） | 快捷方式单实例唤醒
+
+原脚本重复启动竞争 star-source.log 并弹出记事本。旧实例同时报 NoClassDefFoundError，获用户确认后仅结束 PID 30600。新入口先发本机 47632 唤醒消息，互斥量保护启动期，取消最小化、显示窗口并请求前置，错误只记日志。运行时复制项目 JAR，避免编译时替换。桌面与核心 JVM 测试通过。桌面快捷方式启动后窗口响应，再执行两次退出码均为 0、PID 14792 不变、构建日志未重写、未打开记事本。唤醒 ACK 通过，171 条类路径不再引用项目构建目录。尚未手动验证隐藏到托盘再恢复和前台焦点。未打包。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2，无新增依赖，gradle/libs.versions.toml 仅升版本，锁文件和数据备份沿用前批。D:\Projects\StarNexus 下 tools\StartStarNexus.vbs 调用 tools\StartStarNexus.ps1。本机 Windows PowerShell 默认 Restricted，初次未执行，现仅该进程指定 RemoteSigned，系统策略未改。脚本设置 JAVA_HOME、GRADLE_USER_HOME、ANDROID_USER_HOME、TEMP、TMP 后运行 .\gradlew.bat :composeApp:desktopLaunchClasspath --offline --max-workers=3。D:\DevEnv\KomiBuild\StarNexusRuntime 是独立运行副本，日志见其 session.log 和上一级 star-source.log、star-launch.log。验证进程设置 STARNEXUS_WINDOW_TEST=1 后执行 .\gradlew.bat :core:domain:jvmTest :composeApp:jvmTest --offline --max-workers=3。桌面入口仍为 StarNexus.lnk。
+
+## 2026-12-28 第一百零八批 | 2.4.5（74）→ 2.4.6（75） | Windows 托盘中文菜单
+
+原 AWT PopupMenu 中文显示为方框。改用 Swing 自绘圆角浮窗，优先微软雅黑并按实际标签检查字形，跟随深浅色、强调色及玻璃透明度，保留打开、恢复询问与退出。支持失焦及 Esc 关闭，按当前屏幕可用区定位。首轮测试因多余 Unit 表达式触发 -Werror，移除后复测 412 项通过，失败、错误和跳过均为零。已检查深浅两版离屏 PNG、字形、文字宽度、点击回调和副屏边界。下一步完全退出后重开星枢，实测 Windows 托盘右键、失焦、混合缩放及三项操作。未打包。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用第 105 批 D:\DevEnv\KomiBuild 环境、桌面入口及第 104 批打包备份说明，gradle/libs.versions.toml 仅升项目版本，锁文件和用户数据不变。D:\Projects\StarNexus 下测试进程设置 STARNEXUS_WINDOW_TEST=1，STARNEXUS_TRAY_PREVIEW 指向 D:\DevEnv\KomiBuild 可生成 tray-108-false.png 和 tray-108-true.png。执行 .\gradlew.bat :core:domain:jvmTest :composeApp:jvmTest --offline --max-workers=3。
+
+## 2026-12-28 第一百零七批 | 2.4.4（73）→ 2.4.5（74） | Windows 关闭窗口选择
+
+原先空闲时关闭即退出。托盘安装成功后，关闭窗口显示 420 dp 宽度上限的居中主题弹窗，可最小化到托盘或直接退出。默认不记忆，勾选后保存操作，取消不写入。托盘菜单可恢复关闭询问。显式退出绕过偏好，有下载或安装任务时保留保护确认。Windows 桌面与核心领域共 410 项测试通过，无失败、错误或跳过，包含勾选框与文字点击、记忆策略及托盘不可用分支。英简繁 XML 解析和新增键核对通过。下一步实机复测窗口关闭、托盘还原、跨启动记忆与有任务退出，未打包。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。依赖版本清单 gradle/libs.versions.toml，锁文件未改，无新增依赖。沿用第 105 批 D:\DevEnv\KomiBuild 环境和桌面入口、第 104 批打包步骤。在 D:\Projects\StarNexus 仅为测试进程设置 STARNEXUS_WINDOW_TEST=1，运行 .\gradlew.bat :core:domain:jvmTest :composeApp:jvmTest --offline --max-workers=3。退出后备份 %APPDATA%\Komi-Store\window-close.txt，恢复至原处。TRAY 表示隐藏，EXIT 表示退出，ASK 或文件缺失表示询问。
+
+## 2026-12-28 第一百零六批 | 2.4.3（72）→ 2.4.4（73） | 关于与更新页按需翻译
+
+原关于页依赖外部传入语种，更新页仅手动处理第一条。两页现跟随卡片翻译开关与语种，进入并取得正文后发起请求。明确指定的语种优先，中文区分简繁。正文首个请求期间暂停排队卡片，不中断在途请求。更新先处理首条非空说明，显示译文后历史版本按列表加载，最多并行两项。切换语言或取消会停止旧任务。原详情预览独立自动翻译设置不变。桌面编译和三模块 JVM 测试通过，52 项无失败、错误或跳过。未连接真实翻译服务，截图中的服务失败原因未复现。下一步用 RustDesk 核对两页、历史版本、断网重试和原文切换。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。依赖及锁文件未变，版本见 gradle/libs.versions.toml。沿用第 105 批 D:\DevEnv\KomiBuild 环境及桌面入口、第 104 批备份与打包说明。仅在验证进程设置 STARNEXUS_WINDOW_TEST=1，运行 .\gradlew.bat :core:presentation:jvmTest :feature:details:presentation:jvmTest :feature:details:data:jvmTest :composeApp:compileKotlinJvm --offline --max-workers=3。未打包、提交或推送。
+
+## 2026-12-28 第一百零五批 | 2.4.2（71）→ 2.4.3（72） | Windows 启动与图标
+
+原快捷方式直接运行 cmd，主窗口和托盘仍读取旧图标。桌面 StarNexus.lnk 改用 wscript.exe //Nologo 调用 tools\StartStarNexus.vbs，隐藏命令行，保留离线 Gradle 启动和日志。窗口与托盘使用翡翠星光 v2 的 256 像素 PNG，Windows 打包配置使用同源 ICO。:composeApp:jvmJar 构建通过，核对 JAR 资源、ICO 哈希和快捷方式。替换为短命令的独立启动测试中 cmd 主窗口句柄为 0，退出码 0。未重启用户实例，未打包。下一步完全退出星枢后双击桌面入口，核对任务栏和托盘。
+
+Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2，依赖清单 gradle/libs.versions.toml，锁文件与打包流程沿用第 104 批。使用系统 Windows Script Host 和 VBScript。按 tools\StartStarNexus.vbs 设置 D:\DevEnv\KomiBuild 下的进程环境，在 D:\Projects\StarNexus 运行 .\gradlew.bat :composeApp:jvmJar --offline --max-workers=3 验证，双击快捷方式运行 :composeApp:run。失败查看 D:\DevEnv\KomiBuild\star-source.log。需恢复原入口时将 D:\DevEnv\KomiBuild\StarNexus-before-105.lnk 复制到桌面并命名为 StarNexus.lnk。用户数据路径及备份方式未变。
+
+## 2026-12-28 简化内置 AI 接入计划 | 2.4.2（71）版本不变
+
+新增 P1「简化内置 AI 接入」。预设流程仅手填 API Key。实施前核对各服务商官方接口，先用模拟端点验证下拉联动、密钥隔离和异常回退。现有 AI 设置仍按原流程工作，未验证真实服务。 详见[重构计划](docs/REFACTOR_PLAN.md)。沿用第 104 批环境、依赖及交付步骤。
+
+## 2026-12-28 计划整理 | 2.4.2（71）版本不变
+
+已在[重构计划](docs/REFACTOR_PLAN.md)顶部汇总既有能力、实机待验收项、Agent 接入、品牌与跨平台待办。建议保留一键 AI 解读，暂缓独立聊天助手。CLI、MCP 和权限页面尚未实现。下一步按 P0 复测，再从只读 CLI 开始。仅更新文档，核对本地桌面入口、AI 仓库接口及文档链接，未运行构建或测试。Windows 11 x64、Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2 和构建、打包、备份方式沿用第 104 批。
+
+## 2026-12-28 功能第一百零四批 | 2.4.1（70）→ 2.4.2（71） | Windows 按项目保存下载
+
+- 调整 → 应用支持选择、打开和恢复下载目录，按次询问默认关闭。新下载在所选目录下按项目名称建子目录，默认使用 %USERPROFILE%\Downloads\StarNexus Downloads。普通下载、装机队列和纳管更新接入，保留原文件命名。选择取消时普通任务暂停。旧 Komi Store Downloads 内容不迁移；按存档查找，已有部分文件沿用原位置。清缓存不再递归删除用户下载目录，Windows 不在自选目录按后缀扫除孤立临时文件，可能保留旧残片。
+- 备份与恢复时退出程序，保留下载文件及 %LOCALAPPDATA%\GithubStore\download-folders.properties，其中记录根目录、询问偏好与文件路径。恢复到相同路径，更换电脑后重新选择可用目录。该本机文件不提交。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用 JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml 和既有锁文件、打包步骤，未新增依赖。测试进程设置 STARNEXUS_WINDOW_TEST=1 运行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=3，895 项通过，失败、错误、跳过均为零。临时目录与本机 HTTP 测试覆盖项目落盘、重新加载、取消与续传、保护用户文件。三语 XML、更新 JSON 和 git diff --check 通过。桌面 StarNexus.lnk 执行 .\gradlew.bat :composeApp:run --offline --max-workers=3 后窗口响应。下一步手测真实系统目录选择器、移动磁盘及联网下载。未安装、打包、提交或推送。
+
+## 2026-12-28 本机桌面启动配置 | 2.4.1（70）版本不变
+
+同日更新：桌面快捷方式已改名为 StarNexus.lnk，采用用户选定的翡翠星光图标 D:\DevEnv\KomiBuild\StarNexus-Emerald.ico。已解码检查图标并回读核对启动目标、参数、目录和窗口模式不变，未重复启动。程序内图标及版本未改。 随后换用同目录的 StarNexus-Emerald-v2.ico 精修版，逐帧解码核对 10 种尺寸并确认快捷方式启动参数不变，原图标保留。
+
+Windows 11 x64 桌面新增“星枢（源码启动）.lnk”，工作目录 D:\Projects\StarNexus，图标 D:\DevEnv\KomiBuild\StarNexus-Source.ico。快捷方式用 cmd /d /c 在子进程设置 JAVA_HOME、GRADLE_USER_HOME、ANDROID_USER_HOME、TEMP、TMP，分别指向该工具目录的 jdk-21.0.13.1+2、gradle、android-user、tmp、tmp，再运行 gradlew.bat :composeApp:run --offline --max-workers=3，日志 star-source.log。沿用 Gradle 9.8.1、既有依赖和缓存，未改源码、打包及数据。已通过快捷方式启动并确认窗口响应。更换电脑需重建快捷方式和预备离线依赖。
+
+## 2026-12-27 功能第一百零三批 | 2.4.0（69）→ 2.4.1（70） | 简介翻译默认开启
+
+- 未设置 translate_summaries 时默认开启，保留手动关闭的选择。读取偏好前不发起翻译，备用服务仍需主动选择。已同步三语更新记录。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用 JAVA_HOME、GRADLE_USER_HOME 和 gradle/libs.versions.toml，依赖、锁文件、打包与备份恢复步骤不变。测试进程 STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=3 成功，893 项通过，无失败、错误或跳过。三语 JSON 解析通过。.\gradlew.bat :composeApp:run --offline --max-workers=3 正常结束。下一步实测新用户默认值、已关闭用户重启和在线翻译效果。未打包、提交或推送。
+
+## 2026-12-27 功能第一百零二批 | 2.3.9（68）→ 2.4.0（69） | 仓库简介跟随界面语言
+
+- 在调整 → 连接中增加“翻译仓库简介”，默认关闭以避免自动发送简介。开启后发现、排行、分类、搜索、收藏、开发者仓库和详情共用翻译服务。跟随系统或选定界面语言，区分简繁。原文先显示，短暂停留后最多三项并发，详情可切回原文或失败重试。README 和发布说明沿用各自自动翻译设置。
+- 共享分段流程按原文、语言和服务顺序匹配缓存。桌面在应用下载缓存的同级 translations-v1 保存明文译文，最多约 1024 项，纳入清缓存，不需要备份。I/O 异常同服务重试一次，随后仅向用户开启的备用服务按开启顺序转发失败段。连续三次失败暂停 30 秒，后续请求再试。保留原文。新增三语界面和更新记录。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用 JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml，依赖、锁文件、打包与原数据备份恢复步骤不变。测试进程 STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=3 成功，893 项通过，无失败、错误或跳过。模拟服务覆盖重试、暂停、取消、跨实例缓存和语言隔离，Compose 场景覆盖简繁切换和关闭。三语 XML、JSON 解析通过。.\gradlew.bat :composeApp:run --offline --max-workers=3 主窗口响应。
+- 下一步在用户开启后验收真实服务可达性、混排简介质量与代理断网恢复。未实测外部翻译和 Android，未新增 AI 或离线模型，未打包、提交或推送。
+
+## 2026-12-27 功能第一百零一批 | 2.3.8（67）→ 2.3.9（68） | 桌面 GitHub 浏览器登录
+
+- 原网页注册接口返回 HTTP 502 backend_register_failed。桌面登录及重试改为直接请求 GitHub 设备授权，15 秒获取超时，显示设备码并自动调用默认浏览器打开 GitHub 官方页面，按返回间隔轮询，无需本地协议回调。保留手动设备码及令牌入口。避免重复点击、自动覆盖剪贴板和记录设备码前缀。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用 JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml、依赖、锁文件、打包及备份恢复流程。继续使用现有 OAuth 客户端配置及设备流程 repo 权限，若要独立品牌需在 local.properties 配置已启用设备授权的 GITHUB_CLIENT_ID 后重建。
+- GitHub 设备接口独立连通性探测成功，未授权。自动审批拦截包含在线轮询测试的组合命令，改用模拟仓库与浏览器验证主按钮、重复点击及直接轮询。STARNEXUS_WINDOW_TEST=1 下 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=3 通过，887 项，失败、错误、跳过均为 0。三份 68.json 读回通过。 .\gradlew.bat :composeApp:run --offline --max-workers=3 启动响应正常。
+- 下一步由用户在官方页面核对应用名称、设备码与权限，实测批准、拒绝和重启后登录状态。尚未验证真实账号完整授权流程。
+
+## 2026-12-27 功能第一百批 | 2.3.7（66）→ 2.3.8（67） | 下载队列与桌面工具统一弹层
+
+- 装机下载队列改用通知中心同款 ToolSheets。空状态按内容收起，任务卡片订阅下载状态，提供进度和相应操作。移除前确认，操作前复核任务 ID、状态、来源和绑定。进入安装复查前释放弹层。恢复记录沿用文件复核和兼容性检查。
+- DesktopForms 将工具原有表单数据映射为 Compose 输入、选择、预览和确认控件，DesktopProgress 统一进度弹层。覆盖装机、收藏、便携应用、更新、备份、运行库、WinGet、来源检查、Windows 应用绑定等。外部系统文件选择器保持原生，主窗口隐藏时从托盘退出保留独立确认。关闭选项弹层返回取消，保留原操作序号。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。composeApp/build.gradle.kts 增加 jvmTest 的 kotlin("test")，复用项目版本，应用运行依赖及锁文件未变。JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml、打包和备份恢复流程沿用下文。
+- 测试进程设置 STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=2 通过，886 项，失败、错误、跳过均为 0。新增空队列与卡片按钮、单选与多选、确认结果映射三项测试。三份 67.json 读回通过。 .\gradlew.bat :composeApp:run --offline --max-workers=2 已启动，窗口响应正常。
+- 未操作真实安装包、移除任务或恢复用户备份。下一步逐窗复查长列表、输入焦点、缩放、后台任务切换及托盘隐藏时的退出确认。
+
+## 2026-12-27 功能第九十九批 | 2.3.6（65）→ 2.3.7（66） | Windows 一体化标题栏
+
+- Windows 取消文件、前往、帮助三个文字菜单。左侧星标菜单保留应用信息、调整、收藏、最近浏览和退出。中心显示品牌和本地化名称，窄窗让出按钮空间。右侧新增搜索、装机下载队列、带未读数量的通知按钮，保留拖动、双击及原窗口控制。桌面工具留在调整，反馈、许可和隐私可从应用信息进入。非 Windows 沿用原菜单。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用 JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml、锁文件及下文打包与备份恢复流程。未引入依赖。
+- 首次构建因下载回调冗余表达式被 -Werror 拒绝，改用原下载队列命令。重跑时测试临时结果文件缺失，待构建结束后降低并发。STARNEXUS_WINDOW_TEST=1 下 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=2 通过，883 项，失败、错误、跳过均为 0。三份 66.json 读回成功。独立 Swing 检查浅色、深色和 480～1440 宽度下的布局、三个快捷按钮回调与未读数。 .\gradlew.bat :composeApp:run --offline --max-workers=4 启动正常。
+- 下一步实机核对星标菜单点击、搜索跳转、托盘恢复、跨屏高 DPI 和弹层焦点。未在主窗口逐项点击验收。
+
+## 2026-12-27 功能第九十八批 | 2.3.5（64）→ 2.3.6（65） | 详情栏与导航边距
+
+- 崩溃日志定位到 DesktopSidebar.kt:372。选中动画回弹产生负 padding，现采用临界阻尼并将起始边距限制在 0～4 dp。
+- Windows 调整 → 外观与显示 → 右侧详情栏新增选中展开（默认）、常开、关闭。原仓库布局仍控制列表和网格。自动模式无选择时使用全宽，返回后收起，分栏按比例调整并给卡片区保留至少 580 dp。内容区不足 1190 dp 时单页导航。偏好保存在应用数据目录 glass-mode.txt 同级的 detail-pane.txt，退出后可随设置备份恢复，缺省自动模式。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2，JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml、依赖、锁文件及打包方法沿用下文。
+- 首次编译发现嵌套布局访问 maxWidth 的作用域错误，已改用外层测量值。测试进程 STARNEXUS_WINDOW_TEST=1，.\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 通过，883 项，失败、错误、跳过均为 0。新增四个 Compose 测试覆盖自动展开和收起、常开、关闭、窄窗。三份 65.json 读回成功。 .\gradlew.bat :composeApp:run --offline --max-workers=4 已启动，星枢窗口响应正常。
+- 下一步实机验证快速切换侧栏、设置重启保留、跨分栏阈值缩放与滚动位置，尚未人工逐项验收。
+
+## 2026-12-27 功能第九十七批 | 2.3.4（63）→ 2.3.5（64） | 修复底角缩放重绘崩溃
+
+- 2.3.4 的 BottomResizeHandles 在指针回调中同步调用 DesktopApp.kt:555 的 validate，触发 SkiaLayer.reshape 和 Direct3DRedrawer.renderImmediately，导致 Reentry into ignoringRedrawRequests。移除强制同步布局，底角拖动通过 EventQueue.invokeLater 合并到下一轮事件，丢弃已销毁窗口的请求，跳过无原生坐标的合成移动。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml、依赖锁定、打包和备份恢复沿用下文。测试进程设置 STARNEXUS_WINDOW_TEST=1 以启用独立 ComposeWindow 测试，需要桌面会话。
+- .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 通过，879 项，失败、错误、跳过均为 0。离屏场景每角 40 次移动合并为一次更新，验证释放后取消排队请求。独立真实窗口向左右下角各分发 32 次模拟拖动后校验布局，专项与全量各通过一次。三份 64.json 读回正常。 .\gradlew.bat :composeApp:run --offline --max-workers=4 已启动，窗口响应正常。
+- 测试使用程序分发事件，尚未验证物理鼠标在完整应用中持续拖动、跨屏切换 DPI。下一步复查长时间连续拖动及最大化往返。
+
+## 2026-12-27 功能第九十六批 | 2.3.3（62）→ 2.3.4（63） | 左右下角双轴拖动
+
+- 上批 Swing 模拟未覆盖 Compose 内容区，用户反馈两个下角仍不能斜拖。Windows 普通窗口在 Compose 左右下角各设 26 dp 拖动区，按起点和屏幕位移更新宽高。Swing 层让出这两个角，关闭内置拖动区，保留上角及边缘处理。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。首次编译因 WindowDecoration 实验 API 需显式启用而失败，已启用。离屏测试初次缺少 Skiko 本地库，在 core/presentation/build.gradle.kts 的 jvmTest 复用应用已有 compose.desktop.currentOs 运行时，未改变应用依赖或锁文件。JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml、打包与备份恢复沿用下文。
+- .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 成功，877 项，失败、错误、跳过均为 0。新增 ImageComposeScene 测试，在两个下角分别模拟按下、移动和松开，核对 1000×800 → 1050×830 和固定对角。三份 63.json 读回成功。 .\gradlew.bat :composeApp:run --offline --max-workers=4 已启动，普通窗口响应正常。
+- 离屏测试不覆盖实际系统鼠标分发。下一步实机核对底角持续斜拖、跨屏缩放、最大化还原与四边回归。
+
+## 2026-12-27 功能第九十五批 | 2.3.2（61）→ 2.3.3（62） | 四角斜向拖动
+
+- 上批仅测尺寸计算，用户反馈对角拖动仍无效。扩大圆角内侧斜向命中范围，主窗口按事件来源统一换算菜单、玻璃层和画布坐标，窗口销毁时解除监听。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml、锁文件、打包及备份恢复按下文，未改依赖。
+- .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 通过，876 项，失败、错误、跳过均为 0。新增 JFrame 菜单和 Canvas 四角模拟按下、拖动、释放及释放后停止的事件测试。三份 62.json 均读回。 .\gradlew.bat :composeApp:run --offline --max-workers=4 启动，窗口响应正常。
+- 尚未用真实鼠标验证运行中的 Skia 画布。下一步在普通窗口核对四角光标和双轴变化、跨屏缩放及关闭按钮。
+
+## 2026-12-27 功能第九十四批 | 2.3.1（60）→ 2.3.2（61） | 修复 Windows 窗口拖动缩放
+
+- 自绘窗口补齐外圈四边与四角缩放。用 Swing 逻辑坐标计算相对按下点的位移，固定对边，最小 480×600，最大化时禁用。仅外圈接收拖动，内部交给菜单和 Compose。
+- 普通窗口尺寸与最大化状态分开保存。旧记录同时保存 Maximized 和整屏尺寸，可能导致还原后看不出变化。首次识别这种记录时以普通窗口打开。此修复占用 2.3.2，启动及离线容错顺延。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1、Compose 1.12.2。沿用 JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml，依赖、锁文件、打包、备份恢复步骤沿用下文。窗口状态仍在 %APPDATA%\Komi-Store\window-state.json。
+- .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 成功，875 项，失败、错误、跳过均为 0。新增八方向命中与位移、最小尺寸锚点测试。三份 61.json 读回成功。.\gradlew.bat :composeApp:run --offline --max-workers=4 启动正常，窗口状态从最大化 2560×1440 变为普通 1280×840。
+- 桌面自动化工具工作目录失效（错误 267），未实测鼠标拖动。下一步复查各边角、菜单、滚动条、跨屏 DPI 和最大化往返。
+
+## 2026-12-27 功能第九十三批 | 2.3.0（59）→ 2.3.1（60） | Windows 通知中心与异常反馈
+
+- 文件 → 通知中心。菜单显示未读计数，普通结果浮动提示 5 秒，可点击进入。进度与通知分开，保留本次运行最近 100 条，打开标记已读，清空仅影响通知。装机下载队列入口沿用原有范围。初始下载快照及重复状态不触发提醒，交给 Windows 不视为安装成功。
+- 多源搜索在结果页重试失败来源，保留成功来源与已加载页。同步、更新备份接入结果通知，保留路径展示、部分写入警告与操作确认。历史不保存搜索词、备份路径或原始异常。新增英文、简繁中文资源和 60 号更新说明。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1。沿用 JAVA_HOME、GRADLE_USER_HOME 和 gradle/libs.versions.toml，依赖、锁文件、打包与备份恢复步骤未变，详见下文。
+- .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 成功，873 项，失败、错误、跳过均为 0。新增历史容量与已读、状态去重与重试、失败页定向重试 3 项测试。三份 JSON 读回成功。.\gradlew.bat :composeApp:run --offline --max-workers=4 启动，星枢窗口响应正常。开发启动未解析 EXE 路径，跳过深链注册。
+- 未逐项验收浮层点击、托盘恢复、实际断网和备份换机写入。下一步核对高缩放与深浅色显示、批量下载期间的通知和焦点，再处理启动超时与离线缓存。未安装、卸载或回退个人软件。
+
+## 2026-12-27 功能第九十二批 | 2.2.9（58）→ 2.3.0（59） | 桌面导航与主题弹层
+
+- 调整页支持搜索桌面工具、折叠分类和空结果提示。更新标题栏高光、顶层菜单悬停、侧栏选中反馈、经典卡片分隔线与菜单边框。桌面滚动条空闲淡出。
+- 13 个工具的 41 处提示接入共用弹层，迁移背景图片设置、安装复查、发布者记录、沙盒提示、全局热键、同步与换机及发布证据相关交互。保留系统文件选择和敏感操作确认。登记 59 号更新内容并读回英语、简繁中文 JSON。
+- Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1。沿用 JAVA_HOME、GRADLE_USER_HOME 和 gradle/libs.versions.toml，依赖、锁文件、打包及备份恢复步骤沿用下文。
+- 关闭旧实例后执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4 成功，JVM 报告 870 项，失败、错误和跳过均为 0。执行 .\gradlew.bat :composeApp:run --offline --max-workers=4，星枢窗口响应正常。开发启动未解析 EXE 路径，跳过深链注册。
+- 界面自动化工作目录不可用，未逐窗验收。下一步核对深浅色、高缩放、键盘菜单、选图返回、取消及焦点恢复，再处理下载队列等剩余 Swing 窗口。未实测安装、卸载或删除记录。
+
+## 2026-12-27 功能第九十一批 | 2.2.8（57）→ 2.2.9（58） | 星枢应用信息与更新历史
+
+更新内容保留卡片与分类，KnownWhatsNewVersionCodes 从上游 15–23 改为本项目 24–58，补录 1.9.5、1.9.6 和简繁中文摘要，后续发布同步维护索引与三语资源。应用信息改为星枢星形标记、项目简介、GitHub Issues、源码和在线服务说明，保留上游署名与许可。在线服务说明不代替正式隐私政策。卡片 Read、New 已本地化。仓库自动翻译范围仍是 README 和发行说明，现有 30 分钟内存缓存之外，连接超时对当前分段在同一服务重试一次。仓库简介仍显示原文，未增加第三方传输。
+
+Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，沿用 JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml，依赖和锁文件、打包、数据备份恢复方式未改。关闭旧实例后执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4，870 项通过，无失败、错误或跳过。105 份 JSON 编号和非空内容校验通过。执行 .\gradlew.bat :composeApp:run --offline --max-workers=4 主窗口响应。下一步实测语言切换、历史卡片、反馈跳转和断网重试，评估独立的简介翻译授权开关。未打包。
+
+## 2026-12-27 功能第九十批 | 2.2.7（56）→ 2.2.8（57） | Classic 深色主题
+
+侧栏在留白前铺设主题底色，深色渐变改用不透明中性色。统一深色表面、主次文字、分割线、列表卡片、选中项及 Windows 菜单与弹窗色调。降低光晕与壁纸强度，AMOLED 纯黑底跳过壁纸与光晕。Classic 预览跟随深浅主题。保留已选强调色及默认值，未强制切换蓝色。
+
+Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，沿用 JAVA_HOME、GRADLE_USER_HOME、gradle/libs.versions.toml，依赖和锁文件、打包、备份恢复方式均未变。关闭旧实例后执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4，870 项通过，无失败、错误或跳过。新增两项测试检查中性色、主次文字对比、强调色区分和 AMOLED 底色。57.json 读回及差异检查通过。执行 .\gradlew.bat :composeApp:run --offline --max-workers=4，主窗口响应。未逐屏验收，下一步对比深浅模式、系统切换、壁纸和三档玻璃下的侧栏边缘与弹窗，检查高 DPI 和重启回读。未打包。
+
+## 2026-12-27 功能第八十九批 | 2.2.6（55）→ 2.2.7（56） | 三个桌面工具迁入 Compose
+
+复用 KomiSheet，将多源聚合搜索、运行依赖检测、开源替代品中心的首屏迁入主题弹层。覆盖搜索源、可取消进度、结果多选、GitLab 预览、清单写入前确认、运行库核对、替代品过滤与 AI 发送确认和结果。两个入口继续共用业务函数。弹层按顺序显示，取消返回值为 0。部分错误提示、外部链接确认和安装审核仍使用原有窗口。未改用户数据格式、备份恢复、启动与打包配置。
+
+Windows 11 x64，D:\Projects\StarNexus，D:\DevEnv\KomiBuild 下 Temurin 21.0.13.1+2、Gradle 9.8.1，沿用 JAVA_HOME 和 GRADLE_USER_HOME，gradle/libs.versions.toml 仅更新版本，无新增依赖或锁文件改动。关闭旧实例后执行 .\gradlew.bat :composeApp:compileKotlinJvm jvmTest --offline --max-workers=4，868 项通过，无失败、错误或跳过。composeApp 无 JVM 测试用例。执行 .\gradlew.bat :composeApp:run --offline --max-workers=4 主窗口响应。未实测全部弹层、真实发送或安装。下一步从调整左列和文件菜单验证选择状态、取消、焦点及深色高 DPI，再迁移剩余队列与确认窗口。未打包。
+
+### 2026-12-27 下一步补充（待开发）
+
+按[深色模式优化计划](docs/REFACTOR_PLAN.md)先复现“调整 → 外观与显示”左侧导航外缘露白和底部发白，再统一标题栏、卡片、菜单、弹层与主题预览。保留用户强调色，验证 AMOLED、跟随系统及三档玻璃效果。现有弹层验收与迁移待办继续保留。
+
 ## 2026-12-27 功能第八十八批 | 2.2.5（54）→ 2.2.6（55） | Windows 桌面与弹窗
 
 合并标题及菜单，常规窗口与侧栏 14 像素逻辑圆角，最大化贴边，监听窗口状态切换单框和还原双框。移除顶部硬描边，悬停显示按钮底色。调整左列直达 18 项工具，保留顶部快捷入口。外观与显示共用玻璃档位及 PNG/JPEG 背景设置。更新经典卡片、按钮、输入、提示、表单、进度和队列窗口。自绘渐变与主题色，不具备系统级背景折射。退出后备份应用数据目录 wallpaper.properties、glass-mode.txt 及原图，在相同路径恢复，换机可重新选图。

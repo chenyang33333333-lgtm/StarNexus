@@ -127,13 +127,18 @@ fun DesktopSidebar(
                         else -> ClassicRailWidth
                     },
                 ).fillMaxHeight()
+                .then(if (floating && colors.isDark) Modifier.background(colors.background) else Modifier)
                 .then(
                     if (floating) {
                         val outline = RoundedCornerShape(14.dp)
                         Modifier.padding(vertical = 10.dp, horizontal = if (rail) 2.dp else 7.dp)
                             .clip(outline)
                             .background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(colors.surface.copy(alpha = 0.92f), colors.primaryContainer.copy(alpha = 0.28f)),
+                                if (colors.isDark) {
+                                    listOf(colors.surfaceContainer, colors.surface)
+                                } else {
+                                    listOf(colors.surface.copy(alpha = 0.92f), colors.primaryContainer.copy(alpha = 0.28f))
+                                },
                             ))
                             .border(1.dp, colors.outlineVariant.copy(alpha = 0.48f), outline)
                     } else Modifier.background(colors.surface),
@@ -346,6 +351,11 @@ private fun ClassicNavRow(
     badgeCount: Int,
     onClick: () -> Unit,
 ) {
+    val offset by androidx.compose.animation.core.animateFloatAsState(
+        if (!rail && selected && LocalGlassMode.current == GlassMode.FULL) 4f else 0f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f),
+        label = "navigationInset",
+    )
     WideNavigationRailItem(
         selected = selected,
         onClick = onClick,
@@ -359,7 +369,7 @@ private fun ClassicNavRow(
             )
         },
         railExpanded = !rail,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(start = offset.coerceIn(0f, 4f).dp),
     )
 }
 

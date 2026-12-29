@@ -1,0 +1,14 @@
+{
+  "versionCode": 63,
+  "versionName": "2.3.4",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "左下角和右下角使用獨立拖曳區，同時調整視窗寬度及高度。"
+      ]
+    }
+  ]
+}

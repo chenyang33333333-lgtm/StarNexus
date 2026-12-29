@@ -11,6 +11,16 @@ object TrayExitPolicy {
 
     enum class CloseAction { EXIT, ASK }
 
+    enum class WindowAction { ASK, TRAY, EXIT }
+
+    fun windowAction(saved: String?, trayInstalled: Boolean): WindowAction =
+        when {
+            !trayInstalled -> WindowAction.EXIT
+            saved == WindowAction.TRAY.name -> WindowAction.TRAY
+            saved == WindowAction.EXIT.name -> WindowAction.EXIT
+            else -> WindowAction.ASK
+        }
+
     enum class Choice { HIDE_TO_TRAY, CANCEL_AND_EXIT, STAY }
 
     fun count(stages: Iterable<DownloadStage>): Tasks {

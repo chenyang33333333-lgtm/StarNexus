@@ -1,0 +1,14 @@
+{
+  "versionCode": 44,
+  "versionName": "2.1.5",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "還原前重新核對 MSI 產品身分。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

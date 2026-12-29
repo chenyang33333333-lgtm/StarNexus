@@ -5,9 +5,7 @@ import zed.rainxch.core.domain.model.account.github.GithubRelease
 import zed.rainxch.core.domain.model.system.SystemArchitecture
 import zed.rainxch.core.domain.system.DownloadSpec
 import zed.rainxch.core.domain.system.InstallPolicy
-import zed.rainxch.core.domain.utils.AssetArchitectureMatcher
 import zed.rainxch.core.domain.utils.AssetSelector
-import zed.rainxch.core.domain.utils.isWindowsPortableArchive
 
 data class SetupCheck(
     val state: State,
@@ -95,6 +93,9 @@ data class SetupCheck(
             }
         }
 
+        fun canRestoreInstaller(asset: GithubAsset, arch: SystemArchitecture): Boolean =
+            arch != SystemArchitecture.UNKNOWN && AssetSelector.chooseWindowsInstaller(listOf(asset), arch) != null
+
         private fun classify(
             latest: GithubRelease,
             arch: SystemArchitecture,
@@ -102,11 +103,7 @@ data class SetupCheck(
             val files = latest.assets.filter { it.size > 0 && it.downloadUrl.startsWith("https://") }
             val installer = AssetSelector.chooseWindowsInstaller(files, arch)
             if (installer != null) return SetupCheck(State.INSTALLER, latest.tagName, installer, latest.id)
-            val portable =
-                files.filter {
-                    isWindowsPortableArchive(it.name) && AssetArchitectureMatcher.isCompatible(it.name, arch)
-                }
-            val zip = AssetSelector.choose(portable, arch, listOf(".zip"))
+            val zip = AssetSelector.chooseWindowsPortable(files, arch)
             val state = if (zip != null) State.PORTABLE else State.NO_MATCH
             return SetupCheck(state, latest.tagName, zip)
         }

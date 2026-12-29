@@ -1,0 +1,14 @@
+{
+  "versionCode": 26,
+  "versionName": "1.9.7",
+  "releaseDate": "2026-12-23",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "大型檔案支援分段下載，更新前檢查發行者變更。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

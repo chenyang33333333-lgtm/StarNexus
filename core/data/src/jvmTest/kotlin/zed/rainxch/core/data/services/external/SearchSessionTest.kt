@@ -11,6 +11,24 @@ class SearchSessionTest {
     private val setup = SetupList.parse("")
 
     @Test
+    fun retriesOnlyTheFailedPage() = runBlocking {
+        val calls = mutableListOf<Pair<Source, Int>>()
+        val session = SearchSession("editor", listOf(Source.GITHUB, Source.CODEBERG)) { source, _, page ->
+            calls.add(source to page)
+            if (source == Source.CODEBERG && page == 2 && calls.count { it == (source to page) } == 1) error("offline")
+            SearchSession.Page(listOf(Hit("org/editor-$page")), if (page == 1) 2 else null)
+        }
+        session.load(setup)
+        assertEquals(3, session.load(setup).groups.size)
+        assertFalse(session.hasMore)
+        val result = session.retryFailed(setup)
+        assertEquals(emptyList(), result.failed)
+        assertEquals(4, result.groups.size)
+        assertEquals(5, calls.size)
+        assertEquals(Source.CODEBERG to 2, calls.last())
+    }
+
+    @Test
     fun retainsEarlierPagesAndFailures() = runBlocking {
         val session = SearchSession("editor", listOf(Source.GITHUB, Source.CODEBERG)) { source, _, page ->
             if (source == Source.CODEBERG && page > 1) error("offline")

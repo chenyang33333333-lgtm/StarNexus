@@ -761,8 +761,7 @@ internal enum class ParkedFileDisposal {
 }
 
 internal fun tryDeleteParkedFile(path: String): ParkedFileDisposal {
-    val file = java.io.File(path)
-    val deleted = runCatching { file.delete() }.getOrDefault(false)
+    val deleted = runCatching { zed.rainxch.core.domain.system.deleteLocalFile(path) }.getOrDefault(false)
     if (deleted) return ParkedFileDisposal.Gone
-    return if (file.exists()) ParkedFileDisposal.Survived else ParkedFileDisposal.Gone
+    return if (zed.rainxch.core.domain.system.localFileExists(path)) ParkedFileDisposal.Survived else ParkedFileDisposal.Gone
 }

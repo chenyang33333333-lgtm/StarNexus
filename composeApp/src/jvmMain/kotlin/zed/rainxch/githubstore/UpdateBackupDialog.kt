@@ -71,15 +71,12 @@ import zed.rainxch.githubstore.core.presentation.res.zentra_backup_done
 import zed.rainxch.githubstore.core.presentation.res.zentra_backup_busy
 import java.awt.Window
 import java.io.File
-import javax.swing.JDialog
 import javax.swing.JFileChooser
-import javax.swing.JOptionPane
-import javax.swing.JProgressBar
 import javax.swing.JScrollPane
 import javax.swing.JTextArea
 import javax.swing.JTextField
 
-internal suspend fun Window.manageBackups() {
+internal suspend fun Window.manageBackups(target: String? = null) {
     val title = getString(Res.string.zentra_backup_title)
     val help = getString(Res.string.zentra_backup_help)
     val options = arrayOf(
@@ -89,15 +86,9 @@ internal suspend fun Window.manageBackups() {
         getString(Res.string.zentra_backup_verify),
         getString(Res.string.zentra_rollback_check),
     )
-    val action = JOptionPane.showOptionDialog(
-        this, help, title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options.first(),
-    )
+    val action = DesktopForms.options(if (target == null) help else "$target\n$help", title, options)
     if (action <= 0) return
-    val busy = JDialog(this, getString(Res.string.zentra_backup_busy))
-    busy.defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
-    busy.add(JProgressBar().apply { isIndeterminate = true })
-    busy.setSize(380, 90)
-    busy.setLocationRelativeTo(this)
+    val busy = DesktopProgress(getString(Res.string.zentra_backup_busy))
     try {
         val destination = getString(Res.string.zentra_backup_destination)
         val operation: suspend () -> File
@@ -106,7 +97,7 @@ internal suspend fun Window.manageBackups() {
             val source = JTextField(36)
             val version = JTextField(36)
             val form = arrayOf(getString(Res.string.zentra_backup_source), source, getString(Res.string.zentra_backup_version), version)
-            if (JOptionPane.showConfirmDialog(this, form, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+            if (DesktopForms.confirm(form, title) != DesktopForms.OK) return
             val origin = requireNotNull(WindowsSource.parse(source.text))
             val tag = version.text.trim()
             require(tag.isNotBlank())
@@ -116,14 +107,18 @@ internal suspend fun Window.manageBackups() {
             if (picker.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return
             val files = picker.selectedFiles.toList()
             val folder = chooseBackupFolder(destination) ?: return
-            preview = listOf(origin.key, tag, folder.absolutePath, files.joinToString("\n") { it.absolutePath }).joinToString("\n")
-            operation = { UpdateBackup.create(folder, origin, tag, files) }
+            val reviewed = UpdateBackup.preview(origin, tag, files)
+            val details = files.zip(reviewed.files).joinToString("\n") { (file, entry) ->
+                "${file.absolutePath} · ${entry.bytes} B · ${entry.digest.take(19)}…"
+            }
+            preview = listOf(origin.key, tag, folder.absolutePath, details).joinToString("\n")
+            operation = { UpdateBackup.createReviewed(folder, reviewed, files) }
         } else {
             val input = chooseBackupFolder(getString(Res.string.zentra_backup_open)) ?: return
             val snapshot = UpdateBackup.inspect(input)
             if (action == 4) {
                 val notice = getString(Res.string.zentra_rollback_notice)
-                if (JOptionPane.showConfirmDialog(this, notice, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+                if (DesktopForms.confirm(notice, title) != DesktopForms.OK) return
                 busy.isVisible = true
                 val result = withContext(Dispatchers.IO) {
                     val report = UpdateBackup.verify(input, snapshot)
@@ -207,7 +202,7 @@ internal suspend fun Window.manageBackups() {
                     signing,
                 )
                 val details = JTextArea(lines.joinToString("\n"), 12, 65).apply { isEditable = false }
-                JOptionPane.showMessageDialog(this, JScrollPane(details), title, JOptionPane.PLAIN_MESSAGE)
+                DesktopForms.note(JScrollPane(details), title)
                 return
             }
             if (action == 3) {
@@ -229,14 +224,11 @@ internal suspend fun Window.manageBackups() {
                 val summary = JTextArea(lines.joinToString("\n"), 14, 64).apply { isEditable = false }
                 val settings = report.recoverable(snapshot)
                 if (settings.isEmpty()) {
-                    JOptionPane.showMessageDialog(this, JScrollPane(summary), title, JOptionPane.PLAIN_MESSAGE)
+                    DesktopForms.note(JScrollPane(summary), title)
                     return
                 }
                 val choices = arrayOf(options.first(), getString(Res.string.zentra_recovery_recover))
-                val choice = JOptionPane.showOptionDialog(
-                    this, JScrollPane(summary), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-                    null, choices, choices.first(),
-                )
+                val choice = DesktopForms.options(JScrollPane(summary), title, choices)
                 if (choice != 1) return
                 val folder = chooseBackupFolder(destination) ?: return
                 preview = listOf(
@@ -255,17 +247,18 @@ internal suspend fun Window.manageBackups() {
         }
         val details = JTextArea(preview, 13, 65).apply { isEditable = false }
         val content = arrayOf(help, JScrollPane(details))
-        if (JOptionPane.showConfirmDialog(this, content, title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        if (DesktopForms.confirm(content, title) != DesktopForms.OK) return
         busy.isVisible = true
         val result = operation()
         busy.dispose()
+        DesktopInbox.history.post(title, getString(Res.string.zentra_backup_done))
         val path = JTextField(result.absolutePath, 52).apply { isEditable = false }
-        JOptionPane.showMessageDialog(this, arrayOf(getString(Res.string.zentra_backup_done), path), title, JOptionPane.INFORMATION_MESSAGE)
+        DesktopForms.note(arrayOf(getString(Res.string.zentra_backup_done), path), title)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         busy.dispose()
-        JOptionPane.showMessageDialog(this, getString(Res.string.zentra_backup_failed), title, JOptionPane.ERROR_MESSAGE)
+        DesktopInbox.history.post(title, getString(Res.string.zentra_backup_failed), true)
     } finally {
         busy.dispose()
     }

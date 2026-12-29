@@ -10,47 +10,28 @@ import zed.rainxch.githubstore.core.presentation.res.hotkey_conflict
 import zed.rainxch.githubstore.core.presentation.res.hotkey_enabled
 import zed.rainxch.githubstore.core.presentation.res.hotkey_hint
 import zed.rainxch.githubstore.core.presentation.res.hotkey_title
-import java.awt.GridLayout
-import java.awt.Window
-import javax.swing.JCheckBox
-import javax.swing.JComboBox
-import javax.swing.JLabel
-import javax.swing.JOptionPane
-import javax.swing.JPanel
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import zed.rainxch.githubstore.core.presentation.res.win_cancel
+import zed.rainxch.githubstore.core.presentation.res.sn_apply
 
-internal suspend fun editGlobalHotkey(
-    owner: Window?,
-    current: HotkeyPreference,
-): HotkeyPreference? =
+internal suspend fun editGlobalHotkey(current: HotkeyPreference): HotkeyPreference? =
     withContext(Dispatchers.Main) {
-        val enabled = JCheckBox(getString(Res.string.hotkey_enabled), current.enabled)
-        val combos = (GlobalHotkey.PRESETS + current.combo).distinct().map { it.serialize() }.toTypedArray()
-        val combo = JComboBox(combos).apply { selectedItem = current.combo.serialize() }
-        val panel = JPanel(GridLayout(0, 1, 0, 8))
-        panel.add(enabled)
-        panel.add(combo)
-        panel.add(JLabel(getString(Res.string.hotkey_hint)))
-        val result =
-            JOptionPane.showConfirmDialog(
-                owner,
-                panel,
-                getString(Res.string.hotkey_title),
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-            )
-        if (result != JOptionPane.OK_OPTION) return@withContext null
-        val selected = GlobalHotkey.parse(combo.selectedItem as? String) ?: return@withContext null
-        HotkeyPreference(enabled.isSelected, selected)
+        val combos = (GlobalHotkey.PRESETS + current.combo).distinct()
+        var index by mutableStateOf(combos.indexOf(current.combo))
+        var enabled by mutableStateOf(current.enabled)
+        val label = getString(Res.string.hotkey_enabled)
+        val hint = getString(Res.string.hotkey_hint)
+        val buttons = listOf(getString(Res.string.win_cancel), getString(Res.string.sn_apply))
+        val choice = ToolSheets.show(getString(Res.string.hotkey_title), buttons) {
+            ToolNote(hint)
+            ToolChoices(listOf(label), { enabled }) { enabled = !enabled }
+            ToolChoices(combos.map { it.serialize() }, { it == index }, { enabled }) { index = it }
+        }
+        if (choice == 1) HotkeyPreference(enabled, combos[index]) else null
     }
 
-internal suspend fun showHotkeyConflict(
-    owner: Window?,
-    combo: GlobalHotkey,
-) = withContext(Dispatchers.Main) {
-    JOptionPane.showMessageDialog(
-        owner,
-        getString(Res.string.hotkey_conflict, combo.serialize()),
-        getString(Res.string.hotkey_title),
-        JOptionPane.WARNING_MESSAGE,
-    )
+internal suspend fun showHotkeyConflict(combo: GlobalHotkey) {
+    ToolSheets.notice(getString(Res.string.hotkey_conflict, combo.serialize()), getString(Res.string.hotkey_title))
 }

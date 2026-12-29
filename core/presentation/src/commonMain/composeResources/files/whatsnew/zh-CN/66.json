@@ -1,0 +1,14 @@
+{
+  "versionCode": 66,
+  "versionName": "2.3.7",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "Windows 标题栏改为居中显示星枢名称。点击左侧星标打开快捷菜单，右侧可搜索、查看装机下载队列和通知。"
+      ]
+    }
+  ]
+}

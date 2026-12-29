@@ -82,7 +82,7 @@ fun LazyListScope.profileSections(
                 if (state.isUserLoggedIn) {
                     add(
                         KomiListItem(
-                            title = stringResource(Res.string.stars),
+                            title = stringResource(Res.string.starred_repositories),
                             subtitle = stringResource(Res.string.profile_stars_description),
                             icon = Icons.Outlined.Star,
                             onClick = { onAction(ProfileAction.OnStarredReposClick) },

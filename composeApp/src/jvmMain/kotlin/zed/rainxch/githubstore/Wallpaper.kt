@@ -17,10 +17,12 @@ import java.awt.Window
 import java.io.File
 import java.util.Properties
 import javax.imageio.ImageIO
-import javax.swing.JButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import zed.rainxch.githubstore.core.presentation.res.win_cancel
+import zed.rainxch.githubstore.core.presentation.res.sn_apply
 import javax.swing.JFileChooser
-import javax.swing.JOptionPane
-import javax.swing.JSlider
 
 private fun settings(file: File) = Properties().apply {
     if (file.isFile) file.inputStream().use { load(it) }
@@ -52,34 +54,48 @@ internal fun readWallpaper(file: File) = decode(settings(file))
 
 internal suspend fun Window.editWallpaper(file: File, apply: (GlassWallpaper?) -> Unit) {
     val values = withContext(Dispatchers.IO) { runCatching { settings(file) }.getOrDefault(Properties()) }
-    val opacity = JSlider(0, 60, values.level("opacity", 25, 60))
-    val blur = JSlider(0, 40, values.level("blur", 12, 40))
+    var opacity by mutableStateOf(values.level("opacity", 25, 60))
+    var blur by mutableStateOf(values.level("blur", 12, 40))
+    var path by mutableStateOf(values.getProperty("path").orEmpty())
     val label = getString(Res.string.star_choose)
-    val pick = JButton(values.getProperty("path")?.let { File(it).name } ?: label)
-    pick.addActionListener {
-        val chooser = JFileChooser()
-        chooser.fileFilter = javax.swing.filechooser.FileNameExtensionFilter("PNG / JPEG", "png", "jpg", "jpeg")
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            values.setProperty("path", chooser.selectedFile.absolutePath)
-            pick.text = chooser.selectedFile.name
+    val clear = getString(Res.string.star_reset)
+    val opacityLabel = getString(Res.string.star_opacity)
+    val blurLabel = getString(Res.string.star_blur)
+    val buttons = listOf(getString(Res.string.win_cancel), getString(Res.string.sn_apply))
+    val choice = ToolSheets.show(getString(Res.string.star_wallpaper), buttons) {
+        if (path.isNotBlank()) ToolNote(File(path).name)
+        androidx.compose.foundation.layout.Row {
+            androidx.compose.material3.OutlinedButton(onClick = {
+                val chooser = JFileChooser()
+                chooser.fileFilter = javax.swing.filechooser.FileNameExtensionFilter("PNG / JPEG", "png", "jpg", "jpeg")
+                if (chooser.showOpenDialog(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow ?: this@editWallpaper) == JFileChooser.APPROVE_OPTION) {
+                    path = chooser.selectedFile.absolutePath
+                }
+            }) { androidx.compose.material3.Text(label) }
+            androidx.compose.material3.TextButton(onClick = {
+                path = ""
+                opacity = 25
+                blur = 12
+            }) { androidx.compose.material3.Text(clear) }
         }
+        ToolNote("$opacityLabel  $opacity%")
+        androidx.compose.material3.Slider(
+            value = opacity.toFloat(), onValueChange = { opacity = it.toInt() }, valueRange = 0f..60f,
+        )
+        ToolNote("$blurLabel  $blur dp")
+        androidx.compose.material3.Slider(
+            value = blur.toFloat(), onValueChange = { blur = it.toInt() }, valueRange = 0f..40f,
+        )
     }
-    val reset = JButton(getString(Res.string.star_reset))
-    reset.addActionListener {
-        values.clear()
-        pick.text = label
-        opacity.value = 25
-        blur.value = 12
-    }
-    val fields = arrayOf<Any>(pick, getString(Res.string.star_opacity), opacity, getString(Res.string.star_blur), blur, reset)
-    if (JOptionPane.showConfirmDialog(this, fields, getString(Res.string.star_wallpaper), 2, -1) != 0) return
-    values.setProperty("opacity", opacity.value.toString())
-    values.setProperty("blur", blur.value.toString())
+    if (choice != 1) return
+    if (path.isBlank()) values.clear() else values.setProperty("path", path)
+    values.setProperty("opacity", opacity.toString())
+    values.setProperty("blur", blur.toString())
     val result = withContext(Dispatchers.IO) { runCatching { decode(values) } }
     if (result.isFailure) {
-        JOptionPane.showMessageDialog(this, getString(Res.string.star_invalid))
+        ToolSheets.notice(getString(Res.string.star_invalid))
         return
     }
     val saved = withContext(Dispatchers.IO) { runCatching { file.outputStream().use { values.store(it, null) } } }
-    if (saved.isSuccess) apply(result.getOrNull()) else JOptionPane.showMessageDialog(this, getString(Res.string.pc_failed))
+    if (saved.isSuccess) apply(result.getOrNull()) else ToolSheets.notice(getString(Res.string.pc_failed))
 }

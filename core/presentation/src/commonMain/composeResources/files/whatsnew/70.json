@@ -1,0 +1,14 @@
+{
+  "versionCode": 70,
+  "versionName": "2.4.1",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "IMPROVED",
+      "bullets": [
+        "Repository descriptions now follow the app language by default. Your saved choice is preserved."
+      ]
+    }
+  ]
+}

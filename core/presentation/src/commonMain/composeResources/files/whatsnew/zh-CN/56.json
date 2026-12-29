@@ -1,0 +1,14 @@
+{
+  "versionCode": 56,
+  "versionName": "2.2.7",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "多源搜索、运行依赖检测和替代品中心改用主题弹层。"
+      ],
+      "type": "IMPROVED"
+    }
+  ]
+}

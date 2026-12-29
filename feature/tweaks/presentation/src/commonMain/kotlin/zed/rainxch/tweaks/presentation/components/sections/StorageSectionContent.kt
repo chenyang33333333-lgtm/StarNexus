@@ -9,7 +9,8 @@ import zed.rainxch.core.presentation.components.buttons.KomiButton
 import zed.rainxch.core.presentation.components.buttons.KomiButtonSize
 import zed.rainxch.core.presentation.components.buttons.KomiButtonVariant
 import zed.rainxch.githubstore.core.presentation.res.Res
-import zed.rainxch.githubstore.core.presentation.res.tweaks_storage_downloaded_apks_body
+import zed.rainxch.githubstore.core.presentation.res.nav_cache
+import zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands
 import zed.rainxch.githubstore.core.presentation.res.tweaks_storage_downloaded_apks_clear
 import zed.rainxch.githubstore.core.presentation.res.tweaks_storage_downloaded_apks_title
 import zed.rainxch.githubstore.core.presentation.res.tweaks_storage_empty_size
@@ -31,7 +32,7 @@ fun storageSectionContent(
 
     SettingsGroup(modifier = modifier) {
         SettingsRow(
-            title = stringResource(Res.string.tweaks_storage_downloaded_apks_title),
+            title = stringResource(if (LocalDesktopCommands.current != null) Res.string.nav_cache else Res.string.tweaks_storage_downloaded_apks_title),
             subtitle = stringResource(Res.string.tweaks_storage_using_label, sizeDisplay),
             last = true,
             trailing = {

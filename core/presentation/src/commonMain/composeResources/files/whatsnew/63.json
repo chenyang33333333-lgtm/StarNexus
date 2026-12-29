@@ -1,0 +1,14 @@
+{
+  "versionCode": 63,
+  "versionName": "2.3.4",
+  "releaseDate": "2026-12-27",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "type": "FIXED",
+      "bullets": [
+        "Drag the bottom-left or bottom-right corner to resize the window in both directions."
+      ]
+    }
+  ]
+}

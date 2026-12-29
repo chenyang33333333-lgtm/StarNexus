@@ -1,0 +1,14 @@
+{
+  "versionCode": 48,
+  "versionName": "2.1.9",
+  "releaseDate": "2026-12-26",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "可核对 Windows 运行库版本和处理器架构。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

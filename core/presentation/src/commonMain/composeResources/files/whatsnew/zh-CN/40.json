@@ -1,0 +1,14 @@
+{
+  "versionCode": 40,
+  "versionName": "2.1.1",
+  "releaseDate": "2026-12-25",
+  "showAsSheet": false,
+  "sections": [
+    {
+      "bullets": [
+        "在调整页配置 AI 解读服务。"
+      ],
+      "type": "NEW"
+    }
+  ]
+}

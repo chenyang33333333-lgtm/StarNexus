@@ -24,6 +24,25 @@ class UpdateBackupTest {
     }
 
     @Test
+    fun changedAfterPreviewDoesNotPublishBackup() = fixture { root, files ->
+        val preview = UpdateBackup.preview(origin, "1.0", files)
+        files.first().writeText("value=2")
+        assertFailsWith<IllegalArgumentException> { UpdateBackup.createReviewed(root, preview, files) }
+        assertEquals(files.toSet(), root.listFiles()!!.toSet())
+    }
+
+    @Test
+    fun restoreCannotWriteInsideBackup() = fixture { root, files ->
+        val folder = UpdateBackup.create(root, origin, "1.0", files)
+        val preview = UpdateBackup.inspect(folder)
+        assertFailsWith<IllegalArgumentException> { UpdateBackup.restore(folder, folder, preview) }
+        assertTrue(UpdateBackup.verify(folder, preview).intact)
+        val nested = folder.resolve("nested").apply { mkdir() }
+        assertFailsWith<IllegalArgumentException> { UpdateBackup.restore(folder, nested, preview) }
+        assertTrue(nested.listFiles()!!.isEmpty())
+    }
+
+    @Test
     fun restorationLeavesNewerSettingsAlone() = fixture { root, files ->
         val folder = UpdateBackup.create(root, origin, "1.0", files)
         files.first().writeText("value=2")

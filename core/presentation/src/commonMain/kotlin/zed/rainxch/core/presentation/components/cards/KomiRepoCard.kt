@@ -24,6 +24,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import zed.rainxch.githubstore.core.presentation.res.sn_tr_retry_summary
+import org.jetbrains.compose.resources.stringResource
+import zed.rainxch.githubstore.core.presentation.res.Res
+import zed.rainxch.githubstore.core.presentation.res.sn_read
+import zed.rainxch.githubstore.core.presentation.res.sn_new
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -177,8 +185,18 @@ fun KomiRepoCard(
                 }
             }
 
+            val retry = remember(description) { mutableIntStateOf(0) }
+            val summary = translatedSummary(description, retry.intValue)
+            if (summary.failed) {
+                KomiText(
+                    text = stringResource(Res.string.sn_tr_retry_summary),
+                    role = KomiTextRole.Overline,
+                    color = colors.onSurface,
+                    modifier = Modifier.clickable { retry.intValue++ }.padding(vertical = 6.dp),
+                )
+            }
             KomiText(
-                text = description,
+                text = summary.text,
                 role = KomiTextRole.Body,
                 color = colors.onSurface,
                 maxLines = 2,
@@ -243,8 +261,8 @@ fun KomiRepoCard(
 
             HorizontalDivider(
                 modifier = Modifier.padding(top = if (compact) 9.dp else 12.dp),
-                thickness = 2.dp,
-                color = colors.divider,
+                thickness = if (LocalPersonality.current is MangaPersonality) 2.dp else 1.dp,
+                color = if (LocalPersonality.current is MangaPersonality) colors.divider else colors.divider.copy(alpha = colors.divider.alpha * 0.65f),
             )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = if (compact) 9.dp else 11.dp),
@@ -280,7 +298,7 @@ fun KomiRepoCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (!compact) {
                         KomiText(
-                            text = "Read",
+                            text = stringResource(Res.string.sn_read),
                             role = KomiTextRole.LabelSmall,
                             color = colors.onSurface,
                             modifier = Modifier.padding(end = 2.dp),
@@ -550,7 +568,7 @@ private fun ClassicBadge(
         when (feed) {
             KomiRepoCardFeed.Popular -> "No. $rank"
             KomiRepoCardFeed.Trending -> "+${fmtCompact(dailyStars)}"
-            KomiRepoCardFeed.Release -> "New"
+            KomiRepoCardFeed.Release -> stringResource(Res.string.sn_new)
             KomiRepoCardFeed.Plain -> ""
         }
     val show =

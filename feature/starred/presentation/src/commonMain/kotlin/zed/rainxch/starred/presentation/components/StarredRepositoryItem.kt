@@ -125,7 +125,7 @@ fun StarredRepositoryItem(
             repository.repoDescription?.let { description ->
                 Spacer(Modifier.height(10.dp))
                 KomiText(
-                    text = description,
+                    text = zed.rainxch.core.presentation.components.cards.translatedSummary(description).text,
                     role = KomiTextRole.Body,
                     color = colors.onSurfaceVariant,
                     maxLines = 3,

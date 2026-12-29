@@ -33,9 +33,35 @@ data class GlassWallpaper(val image: androidx.compose.ui.graphics.ImageBitmap, v
 
 val LocalGlassWallpaper = androidx.compose.runtime.staticCompositionLocalOf<GlassWallpaper?> { null }
 
+enum class DetailPaneMode {
+    AUTO, PINNED, OFF;
+
+    fun canSplit(width: Float, threshold: Float) = this != OFF && width >= threshold
+    fun showPane(selected: Boolean) = this == PINNED || (this == AUTO && selected)
+}
+
+class DownloadFolderControls(
+    val path: String,
+    val ask: Boolean,
+    val choose: () -> Unit,
+    val open: () -> Unit,
+    val reset: () -> Unit,
+    val toggle: (Boolean) -> Unit,
+)
+
+class AgentLauncher(val name: String, val path: String, val check: suspend () -> Boolean)
+
 class DesktopCommands(
+    val detailPane: DetailPaneMode,
+    val selectDetailPane: (DetailPaneMode) -> Unit,
     val tools: Map<org.jetbrains.compose.resources.StringResource, () -> Unit>,
     val selectGlass: (GlassMode) -> Unit,
+    val downloads: DownloadFolderControls? = null,
+    val agents: List<AgentLauncher> = emptyList(),
+    val bridgeEnabled: Boolean = false,
+    val toggleBridge: (() -> Unit)? = null,
+    val bridgeHistory: () -> String = { "" },
+    val bridgeConfig: () -> String = { "" },
 )
 
 val LocalDesktopCommands = androidx.compose.runtime.staticCompositionLocalOf<DesktopCommands?> { null }
@@ -79,10 +105,10 @@ internal fun glassEdge(colors: PersonalityColors): BorderStroke {
         1.dp,
         Brush.linearGradient(
             listOf(
-                glint.copy(alpha = 0.68f),
+                glint.copy(alpha = if (colors.isDark) 0.17f else 0.68f),
                 colors.primary.copy(alpha = 0.12f),
                 colors.outline.copy(alpha = 0.28f),
-                glint.copy(alpha = 0.44f),
+                glint.copy(alpha = if (colors.isDark) 0.09f else 0.44f),
             ),
         ),
     )
@@ -94,9 +120,9 @@ internal fun Modifier.glassSheen(colors: PersonalityColors): Modifier =
         val reflection =
             Brush.linearGradient(
                 listOf(
-                    light.copy(alpha = if (colors.isDark) 0.12f else 0.52f),
+                    light.copy(alpha = if (colors.isDark) 0.045f else 0.52f),
                     light.copy(alpha = 0f),
-                    colors.primary.copy(alpha = 0.06f),
+                    colors.primary.copy(alpha = if (colors.isDark) 0.025f else 0.06f),
                 ),
             )
         onDrawBehind { drawRect(reflection) }
@@ -110,19 +136,21 @@ internal fun Modifier.glassBackdrop(colors: PersonalityColors): Modifier =
         val radius = size.maxDimension.coerceAtLeast(1f)
         val halo =
             Brush.radialGradient(
-                listOf(colors.primary.copy(alpha = 0.22f), colors.primary.copy(alpha = 0f)),
+                listOf(colors.primary.copy(alpha = if (colors.isDark) 0.075f else 0.22f), colors.primary.copy(alpha = 0f)),
                 center = Offset(size.width * HALO_CENTER.x, size.height * HALO_CENTER.y),
                 radius = radius * 0.72f,
             )
         val glow =
             Brush.radialGradient(
-                listOf(colors.primaryContainer.copy(alpha = 0.56f), colors.primaryContainer.copy(alpha = 0f)),
+                listOf(colors.primaryContainer.copy(alpha = if (colors.isDark) 0.15f else 0.56f), colors.primaryContainer.copy(alpha = 0f)),
                 center = Offset(size.width * GLOW_CENTER.x, size.height * GLOW_CENTER.y),
                 radius = radius * 0.58f,
             )
         onDrawBehind {
             drawRect(colors.background)
-            drawRect(halo)
-            drawRect(glow)
+            if (colors.background != androidx.compose.ui.graphics.Color.Black) {
+                drawRect(halo)
+                drawRect(glow)
+            }
         }
     }
