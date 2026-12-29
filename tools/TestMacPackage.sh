@@ -40,22 +40,33 @@ import Foundation
 let pid = Int(CommandLine.arguments[1])!
 for _ in 0..<60 {
     let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String:Any]] ?? []
-    if windows.contains(where: {
+    if let window = windows.first(where: {
         ($0["kCGWindowOwnerPID"] as? Int) == pid &&
         ($0["kCGWindowLayer"] as? Int) == 0 &&
         (($0["kCGWindowBounds"] as? [String:Any])?["Width"] as? Double ?? 0) > 300
-    }) { exit(0) }
+    }), let number = window["kCGWindowNumber"] as? Int {
+        print(number)
+        exit(0)
+    }
     Thread.sleep(forTimeInterval: 1)
 }
 exit(1)
 SWIFT
-if ! swift "$lab/window.swift" "$pid"; then
+if ! window=$(swift "$lab/window.swift" "$pid"); then
   tail -n 24 "$lab/start.log"
   exit 1
 fi
 sleep 5
 kill -0 "$pid"
 mkdir -p build/mac-verified
+# 仅捕获隔离构建机上已核实归属的应用窗口。没有录屏权限时跳过预览。
+if [[ "${GITHUB_ACTIONS:-}" == true && "$window" =~ ^[0-9]+$ ]]; then
+  if screencapture -x -o -l "$window" "$lab/preview.png" && test -s "$lab/preview.png"; then
+    cp "$lab/preview.png" "build/mac-verified/StarNexus-$arch.png"
+  else
+    echo '::notice::当前构建机无法截取应用窗口，跳过预览。'
+  fi
+fi
 name="$(basename "$dmg" .dmg)-$arch.dmg"
 cp "$dmg" "build/mac-verified/$name"
 (cd build/mac-verified && shasum -a 256 "$name" > "$name.sha256" && shasum -a 256 -c "$name.sha256")

@@ -20,14 +20,15 @@ class DetailPaneTest {
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     private fun checkLayout(width: Int, mode: DetailPaneMode, canSplit: Boolean) {
         val state = AdaptiveListDetailState()
-        val commands = DesktopCommands(mode, {}, emptyMap(), {})
+        val commands = DesktopAppearance(mode, {}, {}, {})
         var listWidth = 0
         var split = false
         val scene = ImageComposeScene(width = width, height = 450) {
             CompositionLocalProvider(
-                LocalDesktopCommands provides commands,
+                LocalDesktopAppearance provides commands,
                 LocalPersonality provides classicPersonality(),
             ) {
+                check(LocalDesktopCommands.current == null)
                 AdaptiveListDetailScaffold(
                     state = state,
                     list = { enabled ->
@@ -84,12 +85,13 @@ class DetailPaneTest {
     fun resizingWithSelectionRestoresDetailAndClearingFillsList() {
         val state = AdaptiveListDetailState()
         val width = androidx.compose.runtime.mutableIntStateOf(1280)
-        val commands = DesktopCommands(DetailPaneMode.AUTO, {}, emptyMap(), {})
+        val commands = DesktopAppearance(DetailPaneMode.AUTO, {}, {}, {})
         var measured = 0
         val scene = ImageComposeScene(width = 1440, height = 450) {
-            CompositionLocalProvider(LocalDesktopCommands provides commands, LocalPersonality provides classicPersonality()) {
+            CompositionLocalProvider(LocalDesktopAppearance provides commands, LocalPersonality provides classicPersonality()) {
                 Box(Modifier.width(width.intValue.dp)) {
-                    AdaptiveListDetailScaffold(
+                    check(LocalDesktopCommands.current == null)
+                AdaptiveListDetailScaffold(
                         state = state,
                         list = { Box(Modifier.fillMaxSize().onSizeChanged { measured = it.width }) },
                         detail = { Box(Modifier.fillMaxSize()) },

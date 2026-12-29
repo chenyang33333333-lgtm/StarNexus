@@ -1,7 +1,7 @@
 package zed.rainxch.core.presentation.components.adaptive
 
 import zed.rainxch.core.presentation.components.surfaces.DetailPaneMode
-import zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands
+import zed.rainxch.core.presentation.components.surfaces.LocalDesktopAppearance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -94,7 +94,7 @@ fun AdaptiveListDetailScaffold(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val totalWidthDp = maxWidth.value
-        val desktop = LocalDesktopCommands.current
+        val desktop = LocalDesktopAppearance.current
         val mode = desktop?.detailPane ?: DetailPaneMode.PINNED
         val minList = if (desktop != null) maxOf(580f, minListWidthDp.toFloat()) else minListWidthDp.toFloat()
         val effectiveBreakpoint = maxOf(expandedBreakpointDp.toFloat(), minList + minDetailWidthDp + 10f)

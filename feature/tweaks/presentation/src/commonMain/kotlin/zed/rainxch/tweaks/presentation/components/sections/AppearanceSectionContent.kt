@@ -9,7 +9,7 @@ import zed.rainxch.githubstore.core.presentation.res.star_wallpaper
 import zed.rainxch.core.presentation.components.surfaces.GlassMode
 import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
 import zed.rainxch.core.presentation.components.surfaces.DetailPaneMode
-import zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands
+import zed.rainxch.core.presentation.components.surfaces.LocalDesktopAppearance
 import zed.rainxch.githubstore.core.presentation.res.sn_detail_pane
 import zed.rainxch.githubstore.core.presentation.res.sn_pane_auto
 import zed.rainxch.githubstore.core.presentation.res.sn_pane_pinned
@@ -79,7 +79,7 @@ fun appearanceSectionContent(
     val displayModes = rememberDisplayModeOptions()
     val amoledVisible = showsAmoledToggle(state.selectedPersonality, state.isDarkTheme)
     SettingsGroup(modifier = modifier) {
-        LocalDesktopCommands.current?.let { commands ->
+        LocalDesktopAppearance.current?.let { commands ->
             SettingsRow(
                 title = stringResource(Res.string.pc_glass),
                 trailing = {
@@ -97,8 +97,8 @@ fun appearanceSectionContent(
             )
             SettingsRow(
                 title = stringResource(Res.string.star_wallpaper),
-                onClick = commands.tools[Res.string.star_wallpaper],
-                trailing = { SettingsValuePill(value = "…", onClick = commands.tools.getValue(Res.string.star_wallpaper)) },
+                onClick = commands.editWallpaper,
+                trailing = { SettingsValuePill(value = "…", onClick = commands.editWallpaper) },
             )
         }
         when (state.selectedPersonality) {
@@ -172,7 +172,7 @@ fun appearanceSectionContent(
             },
         )
 
-        LocalDesktopCommands.current?.let { commands ->
+        LocalDesktopAppearance.current?.let { commands ->
             SettingsRow(
                 title = stringResource(Res.string.sn_detail_pane),
                 trailing = {

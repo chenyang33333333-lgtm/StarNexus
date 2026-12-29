@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import zed.rainxch.core.presentation.components.surfaces.GlassMode
 import zed.rainxch.core.presentation.components.surfaces.LocalGlassMode
-import zed.rainxch.githubstore.core.presentation.res.star_wallpaper
 import zed.rainxch.core.presentation.components.surfaces.LocalGlassWallpaper
 import zed.rainxch.githubstore.core.presentation.res.pc_failed
 import androidx.compose.runtime.remember
@@ -478,7 +477,6 @@ fun main(args: Array<String>) {
                 },
                 tools = mapOf(
                     Res.string.zentra_setup_list to { desktopScope.launch { owner.editSetupList { deepLinkUri = it } } },
-                    Res.string.star_wallpaper to { desktopScope.launch { owner.editWallpaper(backgroundFile) { wallpaper = it } } },
                     Res.string.zentra_search_title to { desktopScope.launch { owner.searchProjects() } },
                     Res.string.hotkey_title to {
                         desktopScope.launch {
@@ -514,15 +512,15 @@ fun main(args: Array<String>) {
                     Res.string.zentra_runtime_title to { desktopScope.launch { owner.showRuntimeInventory() } },
                     Res.string.zentra_publishers_title to { desktopScope.launch { owner.managePublisherRecords() } },
                 ),
+            )
+            val appearance = zed.rainxch.core.presentation.components.surfaces.DesktopAppearance(
+                editWallpaper = { desktopScope.launch { owner.editWallpaper(backgroundFile) { wallpaper = it } } },
                 detailPane = detailPane,
                 selectDetailPane = { mode ->
                     runCatching { paneFile.writeText(mode.name) }
                         .onSuccess { detailPane = mode }
                         .onFailure { desktopScope.launch {
-                            DesktopInbox.history.post(
-                                org.jetbrains.compose.resources.getString(Res.string.app_name),
-                                org.jetbrains.compose.resources.getString(Res.string.pc_failed), true,
-                            )
+                            ToolSheets.notice(org.jetbrains.compose.resources.getString(Res.string.pc_failed))
                         } }
                 },
                 selectGlass = { mode ->
@@ -634,6 +632,8 @@ fun main(args: Array<String>) {
             }
             CompositionLocalProvider(
                 LocalGlassMode provides glassMode,
+                zed.rainxch.core.presentation.components.surfaces.LocalDesktopAppearance provides
+                    appearance.takeIf { DesktopOs.isWindows || DesktopOs.isMac },
                 LocalGlassWallpaper provides wallpaper,
                 zed.rainxch.core.presentation.components.surfaces.LocalDesktopCommands provides commands.takeIf { DesktopOs.isWindows },
             ) {

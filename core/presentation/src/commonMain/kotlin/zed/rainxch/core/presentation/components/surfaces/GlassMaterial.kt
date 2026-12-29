@@ -60,11 +60,17 @@ class AgentLauncher(val name: String, val path: String, val check: suspend () ->
 
 data class AgentConfig(val toml: String, val json: String)
 
-class DesktopCommands(
+class DesktopAppearance(
     val detailPane: DetailPaneMode,
     val selectDetailPane: (DetailPaneMode) -> Unit,
-    val tools: Map<org.jetbrains.compose.resources.StringResource, () -> Unit>,
     val selectGlass: (GlassMode) -> Unit,
+    val editWallpaper: () -> Unit,
+)
+
+val LocalDesktopAppearance = androidx.compose.runtime.staticCompositionLocalOf<DesktopAppearance?> { null }
+
+class DesktopCommands(
+    val tools: Map<org.jetbrains.compose.resources.StringResource, () -> Unit>,
     val downloads: DownloadFolderControls? = null,
     val agents: List<AgentLauncher> = emptyList(),
     val bridgeEnabled: Boolean = false,
