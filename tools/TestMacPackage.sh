@@ -30,8 +30,8 @@ test -f "$app/Resources/$icon" || icon="$icon.icns"
 iconutil -c iconset "$app/Resources/$icon" -o "$lab/StarNexus.iconset"
 test -s "$lab/StarNexus.iconset/icon_256x256.png"
 exe="$app/MacOS/StarNexus"
-lipo -verify_arch "$arch" "$exe"
-lipo -verify_arch "$arch" "$app/runtime/Contents/Home/lib/server/libjvm.dylib"
+lipo "$exe" -verify_arch "$arch"
+lipo "$app/runtime/Contents/Home/lib/server/libjvm.dylib" -verify_arch "$arch"
 HOME="$lab/home" JAVA_TOOL_OPTIONS="-Duser.home=$lab/home" "$exe" >"$lab/start.log" 2>&1 &
 pid=$!
 cat >"$lab/window.swift" <<'SWIFT'
