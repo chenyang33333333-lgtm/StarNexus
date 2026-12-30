@@ -5,7 +5,7 @@
 - verify-macos 分支使用 StarNexus 名称及从现有 ICO 无损封装的五档 ICNS。保留包标识和数据路径。修复 Darwin 误判，接入 Mac 设置与退出菜单，隐藏装机清单，跳过 Windows 自动更新和 EXE 探测。
 - 本机 Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Kotlin 2.4.20、Compose 1.12.2，依赖与锁文件不变。沿用第 129 批隔离运行 jvmTest 和 :composeApp:desktopLaunchClasspath，980 项通过无跳过。Git Bash 语法和 SnakeYAML 解析通过。
 - macOS 15 的 arm64 和 x86_64 图形桌面，使用 Temurin 21 和系统 Xcode 工具，设置 JAVA_HOME 后运行 ./gradlew :composeApp:run 或 ./gradlew :composeApp:packageDmg，再在独立测试机执行 bash tools/TestMacPackage.sh "$(uname -m)"。输出 build/mac-verified。退出程序后备份 ~/Library/Application Support/Komi-Store，恢复前先保留当前副本，再还原原路径。未提供开发者签名和公证，不发布正式版。
-- 第二轮将玻璃档位、壁纸、详情栏从 Windows 工具集合拆分给两个系统共用，增加无 Windows 命令时的分栏回归检查。重复运行 980 项全部通过。构建机若允许则仅保存已识别的应用窗口预览。macOS 15 两任务排队超过 8 分钟，保留此次运行，改用 macOS 26 标准构建机追加同样的双架构检查。待核对 Actions 构建与窗口结果。
+- 第二轮将玻璃档位、壁纸、详情栏从 Windows 工具集合拆分给两个系统共用，增加无 Windows 命令时的分栏回归检查。重复运行 980 项全部通过。构建机若允许则仅保存已识别的应用窗口预览。macOS 15 两任务排队超过 8 分钟，保留此次运行，改用 macOS 26 标准构建机追加同样的双架构检查。macOS 15 未获得构建机。26 首轮 arm64 因容量不足取消，Intel 合并步骤触发 45 分钟超时，未取得步骤日志。将 verify-macos 工作流分为环境、平台测试、编译、应用、DMG 和窗口验证，限制 Gradle 并发为 2，作业上限 90 分钟，分别跟踪各步。待核对重跑结果。
 
 ## 2026-12-30 第一百三十一批 | Windows 重新打包与源码同步 | 2.5.1（80）不变
 

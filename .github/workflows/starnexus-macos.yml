@@ -16,7 +16,10 @@ permissions:
 
 jobs:
   dmg:
-    timeout-minutes: 45
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false -Dorg.gradle.console=plain
+      JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
     strategy:
       fail-fast: false
       matrix:
@@ -34,11 +37,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: 核对架构并构建 DMG
+      - name: 核对架构和 Gradle 环境
+        timeout-minutes: 8
         run: |
           set -euo pipefail
           test "$(uname -m)" = "${{ matrix.arch }}"
-          ./gradlew --no-daemon --max-workers=3 :core:domain:jvmTest --tests '*DesktopOsTest' :composeApp:packageDmg
+          df -h .
+          ./gradlew --version
+      - name: 检查平台识别
+        timeout-minutes: 18
+        run: ./gradlew :core:domain:jvmTest --tests '*DesktopOsTest'
+      - name: 编译桌面应用
+        timeout-minutes: 35
+        run: ./gradlew :composeApp:jvmJar
+      - name: 生成应用和运行时
+        timeout-minutes: 15
+        run: ./gradlew :composeApp:createDistributable
+      - name: 制作磁盘镜像
+        timeout-minutes: 10
+        run: ./gradlew :composeApp:packageDmg
       - name: 校验镜像和启动窗口
         run: bash tools/TestMacPackage.sh "${{ matrix.arch }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
