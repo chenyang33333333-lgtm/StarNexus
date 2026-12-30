@@ -386,6 +386,19 @@ fun main(args: Array<String>) {
             },
         ) {
             val owner = window
+            if (DesktopOs.isMac && System.getenv("STARNEXUS_MAC_WINDOW_TEST") == "1") {
+                LaunchedEffect(owner) {
+                    // 无录屏权限的构建机也能从应用内核对窗口和帧循环。
+                    while (!owner.isShowing || owner.width <= 300 || owner.height <= 200) {
+                        kotlinx.coroutines.delay(100)
+                    }
+                    repeat(3) { androidx.compose.runtime.withFrameNanos { } }
+                    kotlinx.coroutines.delay(1500)
+                    if (owner.isShowing && owner.isDisplayable && owner.isEnabled) {
+                        println("STARNEXUS_WINDOW_READY ${ProcessHandle.current().pid()} ${owner.width}x${owner.height}")
+                    }
+                }
+            }
             LaunchedEffect(owner) {
                 if (DesktopOs.isWindows) {
                     kotlinx.coroutines.delay(5000)

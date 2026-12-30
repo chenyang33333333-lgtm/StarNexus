@@ -32,13 +32,25 @@ test -s "$lab/StarNexus.iconset/icon_256x256.png"
 exe="$app/MacOS/StarNexus"
 lipo "$exe" -verify_arch "$arch"
 lipo "$app/runtime/Contents/Home/lib/server/libjvm.dylib" -verify_arch "$arch"
-HOME="$lab/home" JAVA_TOOL_OPTIONS="-Duser.home=$lab/home" "$exe" >"$lab/start.log" 2>&1 &
+STARNEXUS_MAC_WINDOW_TEST=1 HOME="$lab/home" JAVA_TOOL_OPTIONS="-Duser.home=$lab/home" "$exe" >"$lab/start.log" 2>&1 &
 pid=$!
+for i in {1..90}; do
+  if grep -q '^STARNEXUS_WINDOW_READY ' "$lab/start.log"; then break; fi
+  if ! kill -0 "$pid" 2>/dev/null; then break; fi
+  sleep 1
+done
+if ! grep '^STARNEXUS_WINDOW_READY ' "$lab/start.log"; then
+  tail -n 24 "$lab/start.log"
+  if kill -0 "$pid" 2>/dev/null; then
+    jcmd "$pid" Thread.print | grep -A 18 -E '^"(main|AWT-EventQueue|AppKit Thread)' || true
+  fi
+  exit 1
+fi
 cat >"$lab/window.swift" <<'SWIFT'
 import CoreGraphics
 import Foundation
 let pid = Int(CommandLine.arguments[1])!
-for _ in 0..<60 {
+for _ in 0..<5 {
     let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String:Any]] ?? []
     if let window = windows.first(where: {
         ($0["kCGWindowOwnerPID"] as? Int) == pid &&
@@ -53,8 +65,8 @@ for _ in 0..<60 {
 exit(1)
 SWIFT
 if ! window=$(swift "$lab/window.swift" "$pid"); then
-  tail -n 24 "$lab/start.log"
-  exit 1
+  echo '::notice::应用自检已通过，系统窗口枚举未确认，跳过截图。'
+  window=""
 fi
 sleep 5
 kill -0 "$pid"

@@ -5,7 +5,8 @@
 - verify-macos 分支使用 StarNexus 名称及从现有 ICO 无损封装的五档 ICNS。保留包标识和数据路径。修复 Darwin 误判，接入 Mac 设置与退出菜单，隐藏装机清单，跳过 Windows 自动更新和 EXE 探测。
 - 本机 Windows 11 x64，Temurin 21.0.13.1+2、Gradle 9.8.1、Kotlin 2.4.20、Compose 1.12.2，依赖与锁文件不变。沿用第 129 批隔离运行 jvmTest 和 :composeApp:desktopLaunchClasspath，980 项通过无跳过。Git Bash 语法和 SnakeYAML 解析通过。
 - macOS 15 的 arm64 和 x86_64 图形桌面，使用 Temurin 21 和系统 Xcode 工具，设置 JAVA_HOME 后运行 ./gradlew :composeApp:run 或 ./gradlew :composeApp:packageDmg，再在独立测试机执行 bash tools/TestMacPackage.sh "$(uname -m)"。输出 build/mac-verified。退出程序后备份 ~/Library/Application Support/Komi-Store，恢复前先保留当前副本，再还原原路径。未提供开发者签名和公证，不发布正式版。
-- 第二轮将玻璃档位、壁纸、详情栏从 Windows 工具集合拆分给两个系统共用，增加无 Windows 命令时的分栏回归检查。重复运行 980 项全部通过。构建机若允许则仅保存已识别的应用窗口预览。macOS 15 两任务排队超过 8 分钟，保留此次运行，改用 macOS 26 标准构建机追加同样的双架构检查。macOS 15 未获得构建机。26 首轮 arm64 因容量不足取消，Intel 合并步骤触发 45 分钟超时，未取得步骤日志。将 verify-macos 工作流分为环境、平台测试、编译、应用、DMG 和窗口验证，限制 Gradle 并发为 2，作业上限 90 分钟，分别跟踪各步。分步构建中 Intel 已生成 DMG 并挂载，Info.plist 校验通过，lipo 将文件名当作架构参数而中止。已将启动器及 JVM 文件参数置于 -verify_arch 之前，bash -n 复查。等待重跑验证。
+- 第二轮将玻璃档位、壁纸、详情栏从 Windows 工具集合拆分给两个系统共用，增加无 Windows 命令时的分栏回归检查。重复运行 980 项全部通过。构建机若允许则仅保存已识别的应用窗口预览。macOS 15 两任务排队超过 8 分钟，保留此次运行，改用 macOS 26 标准构建机追加同样的双架构检查。macOS 15 未获得构建机。26 首轮 arm64 因容量不足取消，Intel 合并步骤触发 45 分钟超时，未取得步骤日志。将 verify-macos 工作流分为环境、平台测试、编译、应用、DMG 和窗口验证，限制 Gradle 并发为 2，作业上限 90 分钟，分别跟踪各步。分步构建中 Intel 已生成 DMG 并挂载，Info.plist 校验通过，lipo 将文件名当作架构参数而中止。已将启动器及 JVM 文件参数置于 -verify_arch 之前，bash -n 复查。重跑通过 DMG、图标和架构检查，Java 已启动，系统在 60 秒内未枚举到窗口。arm64 未取得机器。
+- 第三轮使用 STARNEXUS_MAC_WINDOW_TEST=1 检查主窗口可见、尺寸、连续三帧后仍可显示和启用，CoreGraphics 用于补充验证与预览。超时摘录线程栈。Windows 隔离 JVM 980 项通过，bash -n 通过。等待 Mac 重跑。
 
 ## 2026-12-30 第一百三十一批 | Windows 重新打包与源码同步 | 2.5.1（80）不变
 
