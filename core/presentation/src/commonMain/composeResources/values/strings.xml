@@ -1273,6 +1273,11 @@
     <string name="sn_queue_conflict">The existing file was kept. Move it or choose another download folder.</string>
     <string name="sn_queue_integrity">Package details or checksum changed. Refresh the release and verify its source before running any file.</string>
     <string name="sn_queue_retry">Check the network and download source, then retry. Valid partial downloads resume automatically.</string>
+    <string name="sn_exe_pending">Download complete. Windows could not open the file. Review it before trying again.</string>
+    <string name="sn_exe_sent">Download complete. Windows received the request to open the file.</string>
+    <string name="sn_exe_open">Open file</string>
+    <string name="sn_exe_folder">Show in folder</string>
+    <string name="sn_exe_portable">Run portable app</string>
     <string name="sn_queue_approval">Installation was not approved. Check the signature and publisher.</string>
     <string name="zentra_queue_title">Setup downloads</string>
     <string name="zentra_queue_empty">No setup downloads in this session</string>

@@ -12,6 +12,29 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WindowsPackageReviewTest {
+    @Test
+    fun unsupportedUriRetriesOnlyTheReviewedFile() = fixture { file ->
+        val attempts = mutableListOf<File>()
+        openReviewedExe(file, digest, { throw IOException("Failed to open. Error message: Unsupported URI content") }) {
+            attempts.add(it)
+        }
+        assertEquals(listOf(file.absoluteFile), attempts)
+        openReviewedExe(file, digest, {}, { error("已交给系统，不可重复打开") })
+    }
+
+    @Test
+    fun accessDeniedAndChangedFilesNeverUseFallback() = fixture { file ->
+        assertFailsWith<IOException> {
+            openReviewedExe(file, digest, { throw IOException("Access denied") }, { error("拒绝访问") })
+        }
+        assertFailsWith<IllegalStateException> {
+            openReviewedExe(file, digest, {
+                it.writeText("changed")
+                throw IOException("Unsupported URI content")
+            }, { throw AssertionError("不应打开已替换的文件") })
+        }
+    }
+
     private val digest = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     private val valid = { _: File -> listOf("Valid", "CN=Example") }
 

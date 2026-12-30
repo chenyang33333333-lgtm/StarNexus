@@ -78,6 +78,34 @@ class DefaultDownloadOrchestratorParkTest {
     )
 
     @Test
+    fun launchFailureCanReopenWithoutDownloadingAgain() = runBlocking {
+        val repo = RecordingInstalledAppsRepository()
+        var attempts = 0
+        val digest = "sha256:" + "a".repeat(64)
+        val launcher = object : Installer by FakeInstaller {
+            override suspend fun ensurePermissionsOrThrow(extOrMime: String) = Unit
+            override suspend fun install(filePath: String, extOrMime: String): InstallOutcome {
+                if (++attempts == 1) throw zed.rainxch.core.domain.system.WindowsLaunchFailure(digest, Exception())
+                return InstallOutcome.DELEGATED_TO_SYSTEM
+            }
+        }
+        val queue = orchestrator(repo, this, installer = launcher, serializer = SettledSystemInstallSerializer)
+        val request = spec(InstallPolicy.DeferUntilUserAction)
+        queue.enqueue(request.copy(asset = request.asset.copy(name = "Example.exe")))
+        withTimeout(AWAIT_PARK_MS) { repo.parked.await() }
+        val key = request.packageName
+        val original = queue.downloads.value.getValue(key)
+        assertEquals(null, queue.installPending(key))
+        val pending = queue.downloads.value.getValue(key)
+        assertEquals(DownloadStage.AwaitingInstall, pending.stage)
+        assertEquals(digest, pending.parkedFileDigest)
+        assertEquals(original.filePath, pending.filePath)
+        assertEquals(InstallOutcome.DELEGATED_TO_SYSTEM, queue.installPending(key))
+        assertEquals(original.id, queue.downloads.value.getValue(key).id)
+        assertEquals(2, attempts)
+    }
+
+    @Test
     fun changedDuringInstallWaitIsBlockedAndSlotReleased() = runBlocking {
         val repo = RecordingInstalledAppsRepository()
         repo.tracked = trackedRow().copy(

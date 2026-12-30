@@ -996,6 +996,11 @@
     <string name="sn_queue_conflict">已保留同名檔案。請移走衝突檔案或變更下載目錄。</string>
     <string name="sn_queue_integrity">安裝檔資訊或驗證結果異常。請重新整理發布記錄並核對來源，勿直接執行檔案。</string>
     <string name="sn_queue_retry">請檢查網路及下載來源後重試。可用的中斷點會自動續傳。</string>
+    <string name="sn_exe_pending">下載完成，Windows 無法開啟檔案。請核對後重新開啟。</string>
+    <string name="sn_exe_sent">下載完成，已交給 Windows 開啟。</string>
+    <string name="sn_exe_open">開啟檔案</string>
+    <string name="sn_exe_folder">開啟所在資料夾</string>
+    <string name="sn_exe_portable">執行可攜版</string>
     <string name="sn_queue_approval">安裝未獲批准。請核對數位簽章及發布者。</string>
     <string name="zentra_queue_title">裝機下載佇列</string>
     <string name="zentra_queue_empty">本次工作階段沒有裝機下載任務</string>

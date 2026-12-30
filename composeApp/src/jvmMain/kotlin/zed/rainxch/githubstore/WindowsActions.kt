@@ -21,6 +21,8 @@ import zed.rainxch.githubstore.core.presentation.res.win_lookup_failed
 import zed.rainxch.githubstore.core.presentation.res.win_matched
 import zed.rainxch.githubstore.core.presentation.res.win_notice
 import zed.rainxch.githubstore.core.presentation.res.win_proceed
+import zed.rainxch.githubstore.core.presentation.res.sn_exe_open
+import zed.rainxch.githubstore.core.presentation.res.sn_exe_portable
 import zed.rainxch.githubstore.core.presentation.res.win_publisher_changed
 import zed.rainxch.githubstore.core.presentation.res.win_publisher_match
 import zed.rainxch.githubstore.core.presentation.res.win_publisher_new
@@ -92,7 +94,12 @@ internal suspend fun Window.reviewInstaller(
             DesktopForms.note(JScrollPane(message), title)
             return@withContext false
         }
-        val options = arrayOf(getString(Res.string.win_cancel), action ?: getString(Res.string.win_proceed))
+        val verb = when {
+            !review.file.extension.equals("exe", true) -> Res.string.win_proceed
+            Regex("(?i)(^|[^a-z0-9])portable([^a-z0-9]|$)").containsMatchIn(review.file.name) -> Res.string.sn_exe_portable
+            else -> Res.string.sn_exe_open
+        }
+        val options = arrayOf(getString(Res.string.win_cancel), action ?: getString(verb))
         DesktopForms.options(JScrollPane(message), title, options) == 1
     }
 

@@ -32,6 +32,9 @@ import zed.rainxch.githubstore.core.presentation.res.sn_queue_conflict
 import zed.rainxch.githubstore.core.presentation.res.sn_queue_integrity
 import zed.rainxch.githubstore.core.presentation.res.sn_queue_retry
 import zed.rainxch.githubstore.core.presentation.res.sn_queue_approval
+import zed.rainxch.githubstore.core.presentation.res.sn_exe_open
+import zed.rainxch.githubstore.core.presentation.res.sn_exe_pending
+import zed.rainxch.core.domain.system.needsWindowsOpen
 import zed.rainxch.githubstore.core.presentation.res.pause
 import zed.rainxch.githubstore.core.presentation.res.resume
 import zed.rainxch.githubstore.core.presentation.res.retry
@@ -207,7 +210,9 @@ internal fun QueueRows(
     } else {
         ToolList(390.dp, 8.dp, scroll) {
             items(rows, key = { it.id }) { item ->
-                val action = actions[item.stage]
+                val action = if (item.needsWindowsOpen) {
+                    org.jetbrains.compose.resources.stringResource(Res.string.sn_exe_open)
+                } else actions[item.stage]
                 val removable = item.stage in removableStages
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -220,7 +225,8 @@ internal fun QueueRows(
                         val percent = item.progressPercent?.coerceIn(0, 100)
                         val active = item.stage == DownloadStage.Downloading || item.stage == DownloadStage.Paused
                         Text(
-                            labels.getValue(item.stage) + if (active && percent != null) "  $percent%" else "",
+                            if (item.needsWindowsOpen) org.jetbrains.compose.resources.stringResource(Res.string.sn_exe_pending)
+                            else labels.getValue(item.stage) + if (active && percent != null) "  $percent%" else "",
                             color = if (item.stage == DownloadStage.Failed) MaterialTheme.colorScheme.error
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelMedium,

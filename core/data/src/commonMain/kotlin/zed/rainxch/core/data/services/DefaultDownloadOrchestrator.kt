@@ -632,7 +632,7 @@ class DefaultDownloadOrchestrator(
                     .onFailure { Logger.w(it) { "Orchestrator: failed to clear pending for ${spec.packageName}" } }
             }
             Logger.e(t) { "Orchestrator: install failed for ${spec.packageName}" }
-            markFailed(spec.packageName, t.message)
+            recordInstallError(spec.packageName, t)
         }
     }
 
@@ -971,7 +971,7 @@ class DefaultDownloadOrchestrator(
         } catch (t: Throwable) {
             if (!delegated) systemInstallSerializer.markCompleted(packageName)
             Logger.e(t) { "Orchestrator: standalone install failed for $packageName" }
-            if (entryId != null) markFailed(packageName, t.message, onlyId = entryId)
+            if (entryId != null) recordInstallError(packageName, t, entryId)
             null
         }
     }
@@ -986,7 +986,7 @@ class DefaultDownloadOrchestrator(
                 return@withLock false
             }
             if (current != null) {
-                _downloads.update { it + (packageName to current.copy(stage = DownloadStage.Installing)) }
+                _downloads.update { it + (packageName to current.copy(stage = DownloadStage.Installing, errorMessage = null)) }
             }
             true
         }
@@ -1138,6 +1138,24 @@ class DefaultDownloadOrchestrator(
                 val current = state[packageName] ?: return@update state
                 if (onlyId != null && current.id != onlyId) return@update state
                 state + (packageName to transform(current))
+            }
+        }
+    }
+
+    private suspend fun recordInstallError(packageName: String, error: Throwable, onlyId: String? = null) {
+        if (error !is zed.rainxch.core.domain.system.WindowsLaunchFailure) {
+            markFailed(packageName, error.message, onlyId)
+            return
+        }
+        stateMutex.withLock {
+            val entry = _downloads.value[packageName] ?: return@withLock
+            if (entry.stage != DownloadStage.Installing || (onlyId != null && entry.id != onlyId)) return@withLock
+            _downloads.update {
+                it + (packageName to entry.copy(
+                    stage = DownloadStage.AwaitingInstall,
+                    parkedFileDigest = error.reviewedDigest,
+                    errorMessage = error.message,
+                ))
             }
         }
     }

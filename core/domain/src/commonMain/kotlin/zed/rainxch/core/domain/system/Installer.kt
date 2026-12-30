@@ -3,6 +3,11 @@ package zed.rainxch.core.domain.system
 import zed.rainxch.core.domain.model.account.github.GithubAsset
 import zed.rainxch.core.domain.model.system.SystemArchitecture
 
+class WindowsLaunchFailure(val reviewedDigest: String, cause: Throwable) : Exception("Windows EXE launch failed", cause)
+
+val OrchestratedDownload.needsWindowsOpen: Boolean
+    get() = stage == DownloadStage.AwaitingInstall && errorMessage == "Windows EXE launch failed"
+
 interface Installer {
     suspend fun isSupported(extOrMime: String): Boolean
 

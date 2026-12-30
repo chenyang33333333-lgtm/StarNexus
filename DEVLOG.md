@@ -1,5 +1,12 @@
 # 开发日志
 
+## 2026-12-30 第一百三十三批 | Windows 下载后打开 EXE | 2.5.1（80）不变
+
+- 09:55:30 会话日志显示 LenoMusic 已下载，Desktop.open 报 Unsupported URI content。仅此类错误会在复核 SHA256 后用文件绝对路径和所在目录直接启动，不拼接命令。拒绝访问、校验异常及未确认不走备用方式。打开失败时保留任务及复核摘要，通知中心可再次打开或进入目录，队列无需重新下载。显式标注 portable 的 EXE 提示运行便携版，其余 EXE 使用中性打开文案，不假定已安装。
+- Windows 11 x64、Temurin 21.0.13.1+2、Gradle 9.8.1、Kotlin 2.4.20、Compose 1.12.2，依赖与锁文件不变。沿用第 129 批隔离环境及命令，983 项 JVM 测试通过，无跳过。三语资源、差异检查通过。通过桌面源码快捷方式重启，窗口响应正常。用系统 .NET Framework 4 的 csc 在临时目录生成仅写标记文件的 EXE，模拟 URI 错误后通过实际备用路径启动成功。未运行用户的 LenoMusic，未人工点击新通知。
+- 用户指定的 GitHub 项目 Emily2040/seedance-2.0 的 v6.7.0 无发布附件。通过临时 Java 驱动调用实际 DesktopDownloader，独立配置 D:/Projects/skill，按提交 8802978eb17bea7b1fa4e8bd230d9edfbe58e0dd 下载源码，子目录 seedance-2.0。ZIP 为 20097270 字节，323 个条目可读取，269 个文件逐项匹配 GitHub 树，含根 SKILL.md。未安装或执行。测试目录 D:/DevEnv/KomiBuild/tmp/sn133-209b6912d7bd4fb1924c5ea27febe1a4，无需修改真实下载偏好。
+- 本次改动已提交并推送至 `origin/verify-macos` 分支，未发布。不改变 Mac 构建暂停跟进的状态。后续复核真实通知交互。Windows 构建、备份恢复步骤见第 131、128 批。
+
 ## 2026-12-30 第一百三十二批 | macOS 双架构适配 | 2.5.1（80）不变
 
 - verify-macos 分支使用 StarNexus 名称及从现有 ICO 无损封装的五档 ICNS。保留包标识和数据路径。修复 Darwin 误判，接入 Mac 设置与退出菜单，隐藏装机清单，跳过 Windows 自动更新和 EXE 探测。

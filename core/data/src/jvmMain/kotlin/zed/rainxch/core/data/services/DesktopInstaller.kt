@@ -22,6 +22,33 @@ import java.io.IOException
 import kotlin.collections.iterator
 import kotlin.getValue
 
+internal suspend fun openReviewedExe(
+    file: File,
+    reviewedDigest: String,
+    shellOpen: (File) -> Unit = { Desktop.getDesktop().open(it) },
+    directOpen: (File) -> Unit = {
+        ProcessBuilder(it.absolutePath)
+            .directory(it.parentFile)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start().also { process -> runCatching { process.outputStream.close() } }
+    },
+) {
+    val exe = file.absoluteFile
+    require(exe.isFile && exe.extension.equals("exe", true))
+    try {
+        shellOpen(exe)
+    } catch (e: IOException) {
+        // 只处理明确的 URI 分派错误，不重试用户取消、拒绝访问或系统拦截。
+        if (!e.message.orEmpty().endsWith("Unsupported URI content", ignoreCase = true)) throw e
+        if (zed.rainxch.core.data.network.DesktopDigestVerifier().verify(exe.path, reviewedDigest) != null) {
+            throw IllegalStateException("Checksum mismatch")
+        }
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        directOpen(exe)
+    }
+}
+
 class DesktopInstaller(
     private val platform: Platform,
     private val installerInfoExtractor: InstallerInfoExtractor,
@@ -460,9 +487,19 @@ class DesktopInstaller(
             when (platform) {
                 Platform.WINDOWS -> {
                     require(ext in listOf("msi", "exe") && file.extension.equals(ext, ignoreCase = true))
-                    if (!WindowsPackageReview.check(file, expectedDigest)) throw IOException("Windows package not approved")
+                    var reviewedDigest = ""
+                    val approved = WindowsPackageReview.check(file, expectedDigest) { review ->
+                        reviewedDigest = "sha256:" + review.sha256
+                        WindowsPackageReview.confirm(review)
+                    }
+                    if (!approved) throw IOException("Windows package not approved")
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    installWindows(file, ext)
+                    try {
+                        installWindows(file, ext, reviewedDigest)
+                    } catch (e: IOException) {
+                        if (ext != "exe") throw e
+                        throw zed.rainxch.core.domain.system.WindowsLaunchFailure(reviewedDigest, e)
+                    }
                 }
                 Platform.MACOS -> installMacOS(file, ext)
                 Platform.LINUX -> installLinux(file, ext)
@@ -642,9 +679,10 @@ class DesktopInstaller(
         ).start().waitFor()
     }
 
-    private fun installWindows(
+    private suspend fun installWindows(
         file: File,
         ext: String,
+        reviewedDigest: String,
     ) {
         when (ext) {
             "msi" -> {
@@ -652,9 +690,7 @@ class DesktopInstaller(
                 pb.start()
             }
 
-            "exe" -> {
-                Desktop.getDesktop().open(file)
-            }
+            "exe" -> openReviewedExe(file, reviewedDigest)
 
             else -> {
                 throw IllegalArgumentException("Unsupported Windows installer: .$ext")

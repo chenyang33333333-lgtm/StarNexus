@@ -977,6 +977,11 @@
     <string name="sn_queue_conflict">已保留同名文件。请先移走冲突文件，或更换下载目录。</string>
     <string name="sn_queue_integrity">安装包信息或校验结果异常。请刷新发布记录并核对来源，勿直接运行文件。</string>
     <string name="sn_queue_retry">请检查网络和下载来源后重试。可用的断点会自动续传。</string>
+    <string name="sn_exe_pending">下载完成，Windows 未能打开文件。请核对后重新打开。</string>
+    <string name="sn_exe_sent">下载完成，已交给 Windows 打开。</string>
+    <string name="sn_exe_open">打开文件</string>
+    <string name="sn_exe_folder">打开所在目录</string>
+    <string name="sn_exe_portable">运行便携版</string>
     <string name="sn_queue_approval">安装未获批准。请核对数字签名和发布者。</string>
     <string name="zentra_queue_title">装机下载队列</string>
     <string name="zentra_queue_empty">本次会话没有装机下载任务</string>

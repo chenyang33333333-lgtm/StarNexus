@@ -545,7 +545,7 @@ fun main(args: Array<String>) {
                 },
             )
             val openInbox: () -> Unit = {
-                desktopScope.launch { DesktopInbox.open { setupQueue.show() } }
+                desktopScope.launch { DesktopInbox.open(orchestrator) { setupQueue.show() } }
             }
             val searchLabel = stringResource(Res.string.bottom_nav_search_title)
             val downloadsLabel = stringResource(Res.string.zentra_queue_title)
