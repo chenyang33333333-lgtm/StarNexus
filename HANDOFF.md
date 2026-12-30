@@ -1,5 +1,12 @@
 # 交接
 
+## 2026-12-31 第一百三十四批 | Windows 单文件重打包与 Release 发布 | 2.5.1（80）不变
+
+- 基于 `verify-macos` 分支（提交 `b46c5617`）通过 `tools/BuildWindows.ps1` 重新打包 Windows x64 目录版与单文件版，覆盖第 133 批改动，依赖与锁文件不变。
+- 单文件 `StarNexus.exe` 共 `199243776` 字节，SHA256 为 `CA45C77F28731E1DFF0C1DD36A3774CFB777B05F8CCEF512A6629A46583550FA`；目录版 `StarNexus.exe` SHA256 为 `BDF9C6C574CB3F806819373F4B57621728FFB7829E2DD761F1BF8CAA983C3FC8`。未签名；首次启动需解包至 `%LOCALAPPDATA%\StarNexus\Runtime`。
+- 通过 `tools/TestWindowsPackage.ps1 -TestRepair` 隔离离线验证通过：目录版 `3.71` 秒、单文件冷启动 `12.58` 秒、缓存复用 `2.59` 秒、损坏修复 `5.29` 秒。
+- 单文件 `StarNexus.exe` 已更新为 GitHub Release `2.5.1` 附件，远端大小与 SHA256 核对一致。本次文档记录已脱敏，源码仓库与打包清单均不含个人数据库或登录凭证。后续可按需推进真机通知交互复核或合入 `main`。
+
 ## 2026-12-30 第一百三十三批 | Windows 下载后打开 EXE | 2.5.1（80）不变
 
 - 09:55:30 会话日志显示 LenoMusic 已下载，Desktop.open 报 Unsupported URI content。仅此类错误会在复核 SHA256 后用文件绝对路径和所在目录直接启动，不拼接命令。拒绝访问、校验异常及未确认不走备用方式。打开失败时保留任务及复核摘要，通知中心可再次打开或进入目录，队列无需重新下载。显式标注 portable 的 EXE 提示运行便携版，其余 EXE 使用中性打开文案，不假定已安装。
